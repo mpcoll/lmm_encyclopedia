@@ -1,0 +1,315 @@
+---
+description: Treatment, sum, deviation, Helmert, successive-difference and custom contrasts for categorical predictors in mixed models - what the intercept and each coefficient estimate under each scheme, how to set them in pymer4 and lme4, and how to choose.
+status: draft
+updated: 2026-12-18
+---
+import ContrastCodingDemo from '../../../components/demos/specification/ContrastCodingDemo.tsx';
+
+<TLDR>
+A factor with *k* levels enters the model as *k* − 1 numeric columns, and the numbers you put in them, the
+<Term id="contrast-coding">contrast coding</Term>, decide what the intercept and every coefficient estimate: a
+difference from a reference level, from the grand mean, from the previous level, or any comparison you write down.
+The fit itself does not change: the same predictions, residuals and omnibus test, whatever the coding. Choose the
+coding that makes each coefficient the comparison you want to test, say which one you used, and never read a
+coefficient without knowing its coding.
+</TLDR>
+
+## Intuition
+
+A regression model only understands numbers. To put a categorical predictor such as prime type (unrelated, related,
+identical) into a model, the software replaces it by *k* − 1 = 2 numeric columns and estimates one coefficient for
+each. With R's default, **treatment coding**, the columns are indicators: `related` is 1 for related trials and 0
+otherwise, `identical` is 1 for identical trials and 0 otherwise. The unrelated condition has 0 in both, so it
+becomes the **reference**: the intercept is the unrelated mean, and each coefficient is the difference between one
+condition and unrelated.
+
+Change the numbers and the coefficients change meaning. Put −1 in both columns for the last level instead of 0 (**sum
+coding**) and the intercept becomes the grand mean, the mean of the three condition means, while each coefficient
+becomes one condition's distance from it. Nothing else about the model changes: three condition means are still
+estimated by three parameters, and the fitted values, the residual variance and the test of "does prime type matter
+at all?" are identical. Coding is a choice of *which questions* the coefficients answer, not of how well the model
+fits.
+
+The question to ask is therefore not "which coding is correct?" but "which comparisons do I want the coefficients to
+be?". The most direct way to get them is to write those comparisons down and let the software work out the coding,
+as the last option in the demo does <Cite id="schad2020" />.
+
+<Demo
+  title="One dataset, five codings"
+  todo="Switch between the coding schemes and read the Estimates column and the arrows. Then change the First level and see which schemes change and which do not."
+  insight="The coding changes what every coefficient means, including the intercept; it never changes the fitted condition means or the overall test of the factor."
+  caption="24 simulated participants each see 20 trials of each prime type. True model: RT = condition mean (unrelated 620, related 600, identical 560 ms) + participant intercept (SD 50) + participant deviation in the related and in the identical effect (SDs 30 and 40, independent) + trial noise (SD 80). Each coding is fitted in your browser with rt ~ prime + (1 + prime | subj) by REML; df and p use Satterthwaite's method, as lmerTest. The coding applies to the fixed effects; the random-effect terms keep treatment coding (as with lmer's contrasts argument and pymer4's set_contrasts), which leaves the fit unchanged. Each combination is fitted once, which takes a fraction of a second."
+>
+  <ContrastCodingDemo client:visible />
+</Demo>
+
+Three things to notice. First, the condition means, the residual SD and the F test of prime type do not move when
+you change the coding: it is the same model. Second, the intercept is the unrelated mean only under treatment
+coding; under every other scheme here it is the grand mean. Third, Helmert coding in R's version (`contr.helmert`)
+estimates half and a third of the comparisons it is named after, a classic source of misreported effects; the
+arrows show the comparison and the label the factor that scales it.
+
+## The schemes
+
+For a factor with levels in the order A, B, C (in R, the order of the factor's levels; by default alphabetical):
+
+| Scheme | R | Codes for A, B, C | Intercept | Coefficients |
+|---|---|---|---|---|
+| **Treatment** (dummy) | `contr.treatment(3)` | (0, 0), (1, 0), (0, 1) | mean of A (the reference) | B − A; C − A |
+| **Deviation** (centred treatment) | `contr.treatment(3) - 1/3` | (−⅓, −⅓), (⅔, −⅓), (−⅓, ⅔) | grand mean | B − A; C − A |
+| **Sum** (effect coding) | `contr.sum(3)` | (1, 0), (0, 1), (−1, −1) | grand mean | A − grand mean; B − grand mean |
+| **Helmert** | `contr.helmert(3)` | (−1, −1), (1, −1), (0, 2) | grand mean | (B − A)/2; (C − mean of A, B)/3 |
+| **Successive differences** | `MASS::contr.sdif(3)` | (−⅔, −⅓), (⅓, −⅓), (⅓, ⅔) | grand mean | B − A; C − B |
+| **Polynomial** (ordered levels) | `contr.poly(3)` | (−.71, .41), (0, −.82), (.71, .41) | grand mean | linear and quadratic trends across equally spaced levels |
+| **Custom** | `MASS::ginv()` of your comparisons | whatever your comparisons imply | usually the grand mean | the comparisons you wrote |
+
+"Grand mean" means the unweighted mean of the condition means, not the mean of all observations: in unbalanced data
+the two differ.
+
+**With two levels**, the three common choices differ only in scale and centre: treatment (0, 1) gives the intercept
+at A and the coefficient B − A; **deviation** (−0.5, +0.5, also called scaled sum or effect coding with ±0.5) gives
+the grand mean and B − A; **sum** (`contr.sum(2)`, +1 for A, −1 for B) gives the grand mean and (A − B)/2, half the
+difference and with the opposite sign. Reporting a sum-coded coefficient as "the difference between conditions" halves
+the effect.
+
+**Names are not standard.** What this page calls deviation coding (treatment codes minus 1/*k*) is called "ANOVA
+coding" in some R packages, while some textbooks use "deviation coding" for sum coding. Python's patsy and formulae
+call sum coding `Sum`. Describe a coding by its codes or by what its coefficients estimate, not by its name alone.
+
+**Centred or not.** Every scheme except treatment has codes that average to zero over the levels. That is what makes
+the intercept the grand mean, and, once the factor interacts with another predictor, what makes the other predictor's
+coefficient an average ("main") effect rather than its effect in the reference level. This is the most consequential
+property of a coding, and the subject of the [comparison of contrast schemes](../compare-contrasts/).
+
+**Orthogonal or not.** Helmert and polynomial contrasts are orthogonal (in balanced data their estimates are
+uncorrelated); treatment, sum and successive differences are not. Orthogonality is not needed for valid tests: it only
+means the comparisons do not share information. Non-orthogonal comparisons, such as B − A and C − A, are often the
+ones a hypothesis calls for.
+
+### Custom contrasts: write the comparisons, then invert
+
+To test specific hypotheses, for instance "related primes are faster than unrelated ones" and "identical primes are
+faster than related ones", write each comparison as weights on the condition means: (−1, 1, 0) and (0, −1, 1). Add a
+row for the intercept, (⅓, ⅓, ⅓) for the grand mean. This is the **hypothesis matrix**. The **coding matrix** to put
+in the model is its (generalized) inverse, minus the intercept column <Cite id="schad2020" />. Writing the codes
+directly and hoping they test the intended comparison is a common error: with codes (−1, 1, 0) in the first column
+and (0, −1, 1) in the second, the first coefficient estimates ⅔ × (mean of B and C − A), not B − A. In Python, pymer4's `set_contrasts` takes the comparisons
+themselves (one row per comparison) and does the inversion for you; in R, use `MASS::ginv()` or the hypr package.
+
+<TheMath>
+Write the cell means of a *k*-level factor as $\boldsymbol\mu = (\mu_1, \ldots, \mu_k)^\top$ and the coding matrix
+as $\mathbf C$ ($k \times (k-1)$, one row per level). The fixed part of the model for an observation in level $i$ is
+$\beta_0 + \mathbf c_i^\top \boldsymbol\beta_{1:k-1}$, so
+
+$$
+\boldsymbol\mu = \mathbf X_c\, \boldsymbol\beta, \qquad \mathbf X_c = \begin{pmatrix} \mathbf 1 & \mathbf C \end{pmatrix}
+\quad (k \times k), \qquad\text{hence}\qquad \boldsymbol\beta = \mathbf X_c^{-1} \boldsymbol\mu = \mathbf H\boldsymbol\mu .
+$$
+
+Row $j$ of the **hypothesis matrix** $\mathbf H = \mathbf X_c^{-1}$ gives the weights with which coefficient $j$
+combines the cell means. For sum coding with $k = 3$,
+
+$$
+\mathbf X_c = \begin{pmatrix} 1 & 1 & 0 \\ 1 & 0 & 1 \\ 1 & -1 & -1 \end{pmatrix},
+\qquad
+\mathbf H = \begin{pmatrix} \tfrac13 & \tfrac13 & \tfrac13 \\ \tfrac23 & -\tfrac13 & -\tfrac13 \\ -\tfrac13 & \tfrac23 & -\tfrac13 \end{pmatrix},
+$$
+
+so $\beta_0$ is the grand mean and $\beta_1 = \tfrac23\mu_1 - \tfrac13\mu_2 - \tfrac13\mu_3 = \mu_1 - \bar\mu$. Note that
+$\mathbf H$ is not $\mathbf C^\top$: the codes of a column are not the weights of its coefficient unless the columns
+are orthogonal and scaled accordingly. Going the other way, the coding that estimates chosen comparisons
+$\mathbf H$ is $\mathbf C = $ the last $k - 1$ columns of $\mathbf H^{-1}$ (with fewer comparisons than $k-1$, a
+generalized inverse).
+
+Any two codings with full rank are reparameterizations of the same model: $\mathbf X_c^{(2)} = \mathbf X_c^{(1)}\mathbf
+T$ for an invertible $\mathbf T$, so the fitted values, the residuals and the ML likelihood are identical, and
+$\hat{\boldsymbol\beta}^{(2)} = \mathbf T^{-1}\hat{\boldsymbol\beta}^{(1)}$. The joint F test of all $k-1$ coefficients
+is the same under every coding. (The REML criterion differs between codings by a constant that depends on
+$\mathbf T$, so REML log-likelihoods of models with different codings are not comparable, though the estimates are.)
+
+With interactions, these identities hold for the full set of coefficients but not term by term: the test of a
+"main effect" is a test of different hypotheses under centred and uncentred codings. See the
+[comparison](../compare-contrasts/).
+</TheMath>
+
+<Choosing>
+- **Assumes:** nothing about the data; a coding is a choice of parameterization. It assumes only that you know which
+  comparisons its coefficients make.
+- **Use treatment coding when:** one level is a natural baseline (a control condition, placebo, a reference group)
+  and the questions are "how does each other level differ from it?", and the factor does not interact with others,
+  or you want simple effects at the baseline.
+- **Use a centred coding (deviation, sum, Helmert, successive differences) when:** the factor is in an interaction,
+  you want ANOVA-style main effects, or you want the intercept to be the grand mean. With two levels, ±0.5 is the
+  usual choice: centred, and the coefficient is the difference between conditions.
+- **Use custom contrasts when:** your hypotheses are specific comparisons, such as "related vs unrelated" and
+  "identical vs related", or "both active treatments vs placebo". Write the comparisons and invert.
+- **Alternatives:** fit with any coding and compute the comparisons you want afterwards with estimated marginal means
+  ([emmeans](../../inference/emmeans-contrasts/)); this gives the same estimates for planned comparisons, and is the
+  only option for comparisons beyond *k* − 1.
+</Choosing>
+
+<Decisions>
+| Decision | Recommended default | Trade-off |
+|---|---|---|
+| Two-level factor | ±0.5 (deviation) | The coefficient is the condition difference and the intercept the grand mean; 0/1 gives the same difference but moves the intercept and changes other terms in interactions; ±1 halves the coefficient |
+| Factor in an interaction | A centred coding for every factor | Treatment coding turns every lower-order term into a simple effect at the reference levels <Cite id="brehm2022" /> |
+| Factor with a baseline condition, no interaction | Treatment coding, reference = the baseline | The intercept is the baseline mean; the coefficients are the differences you care about |
+| Specific hypotheses | Custom contrasts from a hypothesis matrix <Cite id="schad2020" /> | One coefficient per hypothesis, at most *k* − 1 of them; more comparisons need emmeans and a multiplicity correction |
+| Ordered levels (doses, ages) | Successive differences or a numeric predictor; polynomial contrasts only for equally spaced levels | Polynomial contrasts assume equal spacing; a numeric predictor uses one parameter for a linear trend instead of *k* − 1 |
+| Level order | Set it explicitly | Treatment, sum, Helmert and successive differences all depend on which level is first (or last); R sorts levels alphabetically by default |
+| Coding inside random-effect terms | Leave it to the software, but know what it does | With a full `(1 + f \| g)` structure the coding of the random part does not change the fit; with `\|\|` or a subset of slopes it does, see below |
+</Decisions>
+
+### Coding and the random effects
+
+The coding also decides what the random slopes mean. In `(1 + prime | subj)` with treatment coding, the intercept
+variance is the variance of participants' unrelated means and the slope variances are variances of their related and
+identical effects relative to unrelated; with sum coding, the intercept variance is the variance of participants'
+grand means. With an unstructured covariance matrix this is only a relabelling: the model, its likelihood and the fixed
+effects are the same. With a [zero-correlation](../random-correlations/) term `(1 + prime || subj)`, or with
+slopes for only some contrasts, it is not: setting a correlation to zero is a different assumption in different
+codings, and the fixed-effect SEs can change.
+
+Software differs here. In R, `contrasts(d$prime) <- contr.sum(3)` changes the coding everywhere, inside random-effect
+terms too; `lmer(..., contrasts = list(prime = "contr.sum"))` changes the fixed effects only, and so does pymer4's
+`set_contrasts`, which passes R's `contrasts` argument. The two give the same fixed effects for a full `(1 + prime |
+subj)`, with random-effect SDs labelled in different codings. If you use `||`, make the coding of the random part
+explicit by building the numeric contrast columns yourself and using them in both parts of the formula.
+
+<Pitfalls>
+- **Reading a coefficient without knowing its coding.** The `primerelated` row of a treatment-coded model and the
+  `prime1` row of a sum-coded model answer different questions, yet many published mixed-model analyses do not say
+  clearly how their factors were coded <Cite id="brehm2022" />.
+- **"Main effects" from a treatment-coded model with an interaction.** With `rt ~ prime * group` and treatment
+  coding, the `prime` coefficients are the prime effects *in the reference group*, not averaged over groups. See the
+  [comparison](../compare-contrasts/).
+- **Half the effect.** `contr.sum(2)` codes ±1, so its coefficient is half the difference between the two conditions;
+  `contr.helmert` coefficients are scaled by 1/2, 1/3, …. Use ±0.5 for two levels, or scale explicitly.
+- **Writing codes instead of comparisons.** For more than two levels, a column of codes such as (−1, 1, 0) does not
+  estimate B − A when other columns are present (unless the columns are orthogonal and scaled to match). Write the
+  hypothesis matrix and invert it.
+- **Alphabetical reference levels.** R and pandas sort levels alphabetically, so "control" may or may not be the
+  reference depending on what the other levels are called. Set the level order explicitly.
+- **Ordered factors get polynomial contrasts silently.** In R, `factor(x, ordered = TRUE)` or `ordered(x)` makes R use
+  `contr.poly` by default, and the coefficients come out as `.L`, `.Q`, …, trends that assume equally spaced levels.
+- **Comparing REML log-likelihoods across codings.** They differ by a constant even though the models are the same;
+  compare models with different fixed effects with ML fits (see [ML vs REML](../../estimation/ml-reml/)).
+</Pitfalls>
+
+<Pitfalls title="What the warning means">
+- **`fixed-effect model matrix is rank deficient so dropping 1 column / coefficient`** (lme4) — some coding columns
+  are linear combinations of others, usually because a custom coding is not of full rank or because a combination of
+  factor levels has no data. The dropped coefficient's comparison is not estimable; fix the coding or the design.
+- **`ValueError: Too many contrasts requested`** (pymer4) — `set_contrasts` received *k* or more comparisons for a
+  *k*-level factor; at most *k* − 1 can be coefficients. Test the others afterwards with `model.emmeans()`.
+- **`ValueError: Singular contrast matrix`** (pymer4) — two requested comparisons are linearly dependent (one can be
+  computed from the others).
+</Pitfalls>
+
+## Code
+
+Simulate the priming experiment of the demo and fit it under several codings. The fixed effects differ in meaning, the
+fit does not. Python uses pymer4, which runs lme4 and lmerTest in R; `set_factors` fixes the level order and
+`set_contrasts` takes either an R coding name or the comparisons you want, one row of weights per coefficient. (In
+bambi, codings are set in the formula, e.g. `C(prime, Sum)` or `C(prime, Treatment('related'))`.)
+
+<CodeTabs>
+
+```python
+import numpy as np
+import polars as pl
+from pymer4.models import lmer
+
+# Simulate a priming experiment: 24 participants x 3 prime types x 20 trials.
+rng = np.random.default_rng(11)
+levels = ["unrelated", "related", "identical"]
+mu = np.array([620, 600, 560])               # true condition means (ms)
+n_subj, n_trial = 24, 20
+u0 = rng.normal(0, 50, n_subj)               # participant intercepts
+u_rel = rng.normal(0, 30, n_subj)            # participant deviations in the related effect
+u_ident = rng.normal(0, 40, n_subj)          # ... and in the identical effect
+s = np.repeat(np.arange(n_subj), 3 * n_trial)
+k = np.tile(np.repeat(np.arange(3), n_trial), n_subj)
+rt = mu[k] + u0[s] + np.where(k == 1, u_rel[s], 0) + np.where(k == 2, u_ident[s], 0) + rng.normal(0, 80, s.size)
+df = pl.DataFrame({"rt": rt, "prime": [levels[i] for i in k], "subj": [f"s{i}" for i in s]})
+
+def fit(contrast):
+    model = lmer("rt ~ prime + (1 + prime | subj)", data=df)
+    model.set_factors({"prime": levels})         # level order: the first level is the reference
+    model.set_contrasts({"prime": contrast})
+    model.fit()
+    return model.result_fit.select("term", "estimate", "std_error", "p_value")
+
+print(fit("contr.treatment"))   # intercept = unrelated; slopes = related - unrelated, identical - unrelated
+print(fit("contr.sum"))         # intercept = grand mean; slopes = unrelated - GM, related - GM
+print(fit("contr.helmert"))     # (related - unrelated)/2, (identical - mean of the other two)/3
+# Custom contrasts: one row of weights on the levels per comparison you want.
+print(fit([[-1, 1, 0], [-1, 0, 1]]))   # deviation coding: differences from unrelated, intercept = grand mean
+print(fit([[-1, 1, 0], [0, -1, 1]]))   # successive differences: related - unrelated, identical - related
+```
+
+```r
+library(lme4)
+library(lmerTest)
+
+# Simulate a priming experiment: 24 participants x 3 prime types x 20 trials.
+set.seed(1)
+levels <- c("unrelated", "related", "identical")
+mu <- c(620, 600, 560)                      # true condition means (ms)
+n_subj <- 24; n_trial <- 20
+d <- expand.grid(trial = 1:n_trial, k = 1:3, subj = 1:n_subj)
+u0 <- rnorm(n_subj, 0, 50)                  # participant intercepts
+u_rel <- rnorm(n_subj, 0, 30)               # participant deviations in the related effect
+u_ident <- rnorm(n_subj, 0, 40)             # ... and in the identical effect
+d$rt <- mu[d$k] + u0[d$subj] + ifelse(d$k == 2, u_rel[d$subj], 0) +
+  ifelse(d$k == 3, u_ident[d$subj], 0) + rnorm(nrow(d), 0, 80)
+d$prime <- factor(levels[d$k], levels = levels)  # level order: the first level is the reference
+d$subj <- factor(d$subj)
+
+fit_with <- function(coding) {
+  contrasts(d$prime) <- coding
+  fit <- lmer(rt ~ prime + (1 + prime | subj), data = d)
+  round(summary(fit)$coefficients[, c("Estimate", "Std. Error", "Pr(>|t|)")], 4)
+}
+fit_with(contr.treatment(3))       # intercept = unrelated; slopes = related - unrelated, identical - unrelated
+fit_with(contr.sum(3))             # intercept = grand mean; slopes = unrelated - GM, related - GM
+fit_with(contr.helmert(3))         # (related - unrelated)/2, (identical - mean of the other two)/3
+fit_with(contr.treatment(3) - 1/3) # deviation coding: differences from unrelated, intercept = grand mean
+
+# Custom contrasts: write the comparisons, then invert (Schad et al., 2020).
+H <- rbind(intercept = c(1, 1, 1) / 3,
+           rel_vs_unrel = c(-1, 1, 0),
+           ident_vs_rel = c(0, -1, 1))
+coding <- MASS::ginv(H)[, -1]      # same as MASS::contr.sdif(3)
+colnames(coding) <- rownames(H)[-1]
+fit_with(coding)
+```
+
+</CodeTabs>
+
+In one run of the Python code, treatment coding gave an intercept of 618.4 ms (the unrelated mean) and a related
+effect of −20.0 ms; every centred coding gave an intercept of 596.1 ms (the grand mean); Helmert's first coefficient
+was −10.0 ms, half the related effect, with the same p-value (.011) as the treatment-coded related coefficient, because
+it tests the same comparison. The R tab draws different random numbers and gives different values, with the same
+pattern.
+
+<Reporting>
+State the coding of every categorical predictor, with the level order, so that each coefficient can be read:
+
+> *"Prime type (unrelated, related, identical) was coded with successive-difference contrasts, so that the two
+> coefficients estimated the difference between related and unrelated primes and between identical and related
+> primes, and the intercept the grand mean <Cite id="schad2020" />. The model included by-participant random
+> intercepts and random slopes for both contrasts, with their correlations."*
+
+For two-level factors: *"Condition was deviation coded (−0.5 = congruent, +0.5 = incongruent), so its coefficient is
+the incongruent − congruent difference."* If you report "main effects" from a model with interactions, say that the
+factors were centred (sum or deviation coded).
+</Reporting>
+
+<References
+  ids={['schad2020', 'brehm2022']}
+  notes={{
+    schad2020: 'The tutorial on contrast coding for mixed models: hypothesis matrices, generalized inverses, and every scheme on this page with worked examples.',
+    brehm2022: 'How contrast coding changes the meaning of main effects in mixed models, with a survey showing how rarely papers report their coding.',
+  }}
+/>

@@ -1,0 +1,220 @@
+---
+description: Specifying the fixed effects of a mixed model - factors, continuous predictors, interactions and covariates - what each coefficient means once interactions are in the model, which terms to include, and how to write them in pymer4 and lme4.
+status: draft
+updated: 2026-12-18
+---
+import FixedEffectsDemo from '../../../components/demos/specification/FixedEffectsDemo.tsx';
+
+<TLDR>
+The <Term id="fixed-effect">fixed effects</Term> are the regression part of a mixed model: the average effects of your
+conditions and predictors, which your hypotheses are about. Include every manipulated factor and the interactions
+your design crosses, the covariates you planned, and nothing chosen after looking at the results. Once a model has an
+interaction, every lower-order coefficient is an effect **where the other predictors are zero**, so centre
+continuous predictors and use centred codes for factors before reading them; otherwise the "main effect" of a
+condition can be its effect at a stimulus intensity nobody presented.
+</TLDR>
+
+## Intuition
+
+A model formula is a compact way of writing the columns of a regression. In `rating ~ cream * intensity`, `*` expands
+to `cream + intensity + cream:intensity`: one column for the cream, one for the stimulus intensity, and one for their
+product. The model estimates one coefficient per column, plus an intercept, and the mixed model adds random effects on
+top ([random intercepts](../random-intercepts/), [random slopes](../random-slopes/)) without changing what these
+coefficients mean.
+
+Each coefficient answers a question about the predictors' columns **at the point where the other columns are zero**:
+
+- The **intercept** is the predicted outcome when every predictor is zero.
+- A **main-effect** coefficient (`cream`) is the effect of its predictor when the predictors it interacts with are
+  zero. Without an interaction, that is the same everywhere; with one, it is a *simple* effect at one point.
+- The **interaction** coefficient (`cream:intensity`) is how much the effect of one predictor changes per unit of the
+  other: here, how much larger the placebo effect becomes per step of intensity.
+
+So the coding of a factor and the centre of a continuous predictor decide which questions the lower-order coefficients
+answer ([contrast coding](../contrast-coding/), [centering](../centering-scaling/)). The interaction coefficient
+does not depend on either (up to the scale of the codes), and the fitted values never do.
+
+<Demo
+  title="What the cream coefficient means"
+  todo="With cream * intensity and raw intensity, read the cream coefficient and find it on the plot. Switch Intensity to centred at 5, then switch the Model to cream + intensity. Finally set the true change in the placebo effect to 0."
+  insight="In a model with an interaction, a main-effect coefficient is the effect at the point where the other predictor is zero: with raw intensity that is intensity 0, outside the data, where the placebo effect is near zero."
+  caption="20 simulated participants rate heat stimuli of intensity 1 to 9, twice per intensity with a control cream and twice with a placebo cream. True model: rating = 10 + 7 × intensity + placebo × (−8 + participant deviation (SD 5) + change × (intensity − 5)) + participant intercept (SD 10) + noise (SD 10). The model rating ~ cream (* or +) intensity + (1 + cream | subj) is fitted live by REML, with Satterthwaite df; its random part matches the simulation. In a real study you would also consider by-participant slopes for intensity and the interaction."
+>
+  <FixedEffectsDemo client:visible />
+</Demo>
+
+With raw intensity, the cream coefficient is the gap between the two lines at intensity 0, a stimulus nobody received,
+where the extrapolated lines nearly meet: a "placebo effect" close to zero and far from significant, although the
+placebo cream reduces pain clearly at every intensity tested. Centre intensity at 5 and the same model reports the
+placebo effect at a medium intensity. The interaction coefficient and the fitted lines do not move. The additive model
+`cream + intensity` forces the lines to be parallel; its cream coefficient is a single, averaged placebo effect,
+which is a fair summary only when the interaction is small (set the true change to 0).
+
+<TheMath>
+With $p$ indicating the placebo cream (0/1) and $x$ the intensity, the interaction model is
+
+$$
+y_{si} = \beta_0 + \beta_1 p_{si} + \beta_2 x_{si} + \beta_3 p_{si}x_{si} + u_{0s} + u_{1s}p_{si} + \varepsilon_{si}.
+$$
+
+The placebo effect at intensity $x$ is $\partial y / \partial p = \beta_1 + \beta_3 x$, so $\beta_1$ is the placebo
+effect at $x = 0$. Replacing $x$ by $x - c$ gives $\beta_1' = \beta_1 + c\,\beta_3$ (the effect at $x = c$),
+$\beta_0' = \beta_0 + c\,\beta_2$, and leaves $\beta_2$ and $\beta_3$ unchanged. Recoding $p$ as $p - \tfrac12$ gives
+$\beta_2' = \beta_2 + \tfrac12\beta_3$, the intensity slope averaged over the two creams. In general, a lower-order
+coefficient in a model with interactions is a **conditional** effect: its value and its test depend on where the
+predictors it interacts with are zero.
+
+**What `*` expands to.** In R's and pymer4's formula language, `a * b` is `a + b + a:b`; `a * b * c` adds all
+two-way products and the three-way one; `(a + b + c)^2` gives main effects and two-way interactions only; `a:b`
+alone is the product without its components. A factor with $k$ levels contributes $k-1$ columns, and its interaction
+with another factor with $m$ levels $(k-1)(m-1)$ columns.
+
+**The principle of marginality.** A model with `a:b` should normally also contain `a` and `b`. Dropping a lower-order
+term forces the corresponding conditional effect to be zero at the zero of the other predictor, an assumption that
+changes with the centring, so a model without it is not invariant to how you centre or code.
+</TheMath>
+
+<Choosing>
+- **Assumes:** the fixed part is a linear combination of the columns you specify: effects are additive unless you
+  add interactions, and continuous predictors act linearly unless you add [nonlinear terms](../nonlinear-predictors/).
+- **Include:** every manipulated factor, the interactions the design crosses (all of them, in a factorial design you
+  analyse as such), and covariates planned in advance because they predict the outcome (baseline scores, trial
+  number when there is learning or fatigue, stimulus properties).
+- **Do not include:** variables measured after the manipulation and affected by it (a post-treatment variable can
+  remove or create an effect), predictors chosen because they made an effect significant, and terms you cannot
+  estimate (a between-participant covariate with one value per participant cannot have a by-participant slope).
+- **Alternatives:** test effects in a separate step with ANOVA tables or estimated marginal means
+  ([marginal means and contrasts](../../inference/emmeans-contrasts/)); for many correlated predictors, penalized
+  or Bayesian models.
+</Choosing>
+
+<Decisions>
+| Decision | Recommended default | Trade-off |
+|---|---|---|
+| Interactions in a factorial design | All of them (`a * b`) | Dropping an interaction you designed for forces parallel effects; keep it even if it is not significant, unless your plan says otherwise |
+| Coding of factors in interactions | Centred codes: ±0.5 for two levels, see [contrast schemes](../compare-contrasts/) | Treatment coding makes every lower-order term a simple effect at the reference level |
+| Continuous predictors in interactions | Centred at a meaningful value | Uncentred, lower-order terms are effects at zero, often outside the data |
+| Covariates | Prespecified, measured before the manipulation, centred | More covariates cost degrees of freedom and can introduce bias if they are affected by the manipulation |
+| Trial number or time | Include when learning, fatigue or habituation are plausible, with a random slope if it varies within participants ([time and order effects](../../design/time-and-order/)) | Leaving out a strong time trend inflates the residual and can bias effects confounded with order |
+| Matching random slopes | One by-participant (and by-item) random slope for each fixed effect that varies within participants (items) | See [random slopes](../random-slopes/) and [choosing the structure](../random-structure-strategies/) |
+| Tests of factors with more than two levels | The F test of the whole term, then planned contrasts | Individual coefficients depend on the coding; the term test does not |
+</Decisions>
+
+<Pitfalls>
+- **Reading main effects next to an interaction without centring.** The coefficient is a simple effect at the zero
+  of the other predictors; with raw or treatment-coded predictors, often not the effect anyone asked about.
+- **Dropping lower-order terms.** `y ~ a:b` or `y ~ a + a:b` without `b` changes the meaning of the remaining terms
+  and makes the model depend on centring.
+- **Selecting covariates after looking at the result of interest.** Adding or removing covariates until an effect
+  crosses .05 invalidates the p-value. Decide them in advance, ideally preregistered
+  ([preregistration](../../reporting/preregistration/)).
+- **Interpreting covariate coefficients causally.** A covariate's coefficient is adjusted for the other predictors in
+  this model; it is not the covariate's own causal effect, which would need a different model.
+- **Too many fixed effects for the data.** Every column costs a parameter; with few participants, a model with many
+  interactions can be estimable but very imprecise. Focus on the effects the study was designed to test.
+- **Fixed effects without matching random slopes.** A within-participant predictor tested without its random slope is
+  tested against the wrong error term ([random slopes](../random-slopes/)).
+</Pitfalls>
+
+<Pitfalls title="What the warning means">
+- **`fixed-effect model matrix is rank deficient so dropping 1 column / coefficient`** (lme4) — some fixed-effect
+  columns are linear combinations of others: a covariate that is constant within the data, two predictors that carry
+  the same information, or an interaction of factors with empty cells. The dropped coefficient is not estimated;
+  check which one and whether the design can answer that question.
+- **`Some predictor variables are on very different scales: consider rescaling`** (lme4) — rescale or centre the
+  continuous predictors; see [centering and scaling](../centering-scaling/).
+</Pitfalls>
+
+## Code
+
+Simulate the placebo study and fit the interaction model with raw intensity, centred intensity, and centred
+intensity with a ±0.5-coded cream. The interaction coefficient is the same in all three; the cream and intensity
+coefficients answer different questions.
+
+<CodeTabs>
+
+```python
+import numpy as np
+import polars as pl
+from pymer4.models import lmer
+
+# Placebo study: 20 participants rate heat stimuli of intensity 1-9, twice per intensity with each cream.
+# The placebo effect is -8 points at intensity 5 and grows by -1.5 points per intensity step.
+rng = np.random.default_rng(1)
+n_subj, levels, reps = 20, np.arange(1, 10), 2
+subj, cream, intensity = (a.ravel() for a in np.meshgrid(np.arange(n_subj), [0, 1], np.repeat(levels, reps), indexing="ij"))
+u0 = rng.normal(0, 10, n_subj)                 # participant intercepts
+u1 = rng.normal(0, 5, n_subj)                  # participant deviations in the placebo effect
+rating = (10 + 7 * intensity + cream * (-8 + u1[subj] - 1.5 * (intensity - 5))
+          + u0[subj] + rng.normal(0, 10, subj.size))
+df = pl.DataFrame({"rating": rating, "intensity": intensity, "subj": [f"s{s}" for s in subj],
+                   "cream": np.where(cream == 1, "placebo", "control")})
+df = df.with_columns(
+    intensity_c=pl.col("intensity") - 5,                                   # centred at the middle of the scale
+    placebo=pl.when(pl.col("cream") == "placebo").then(0.5).otherwise(-0.5),  # cream coded -0.5 / +0.5
+)
+
+for formula in [
+    "rating ~ cream * intensity + (1 + cream | subj)",      # cream: placebo effect at intensity 0 (no such stimulus)
+    "rating ~ cream * intensity_c + (1 + cream | subj)",    # cream: placebo effect at intensity 5
+    "rating ~ placebo * intensity_c + (1 + placebo | subj)",  # intensity_c: average slope over the two creams
+]:
+    model = lmer(formula, data=df)
+    if "cream" in formula:
+        model.set_factors({"cream": ["control", "placebo"]})
+    model.fit()
+    print(formula)
+    print(model.result_fit.select("term", "estimate", "std_error", "p_value"))
+```
+
+```r
+library(lme4)
+library(lmerTest)
+
+# Placebo study: 20 participants rate heat stimuli of intensity 1-9, twice per intensity with each cream.
+# The placebo effect is -8 points at intensity 5 and grows by -1.5 points per intensity step.
+set.seed(1)
+n_subj <- 20
+d <- expand.grid(rep = 1:2, intensity = 1:9, cream = c("control", "placebo"), subj = 1:n_subj)
+u0 <- rnorm(n_subj, 0, 10)                     # participant intercepts
+u1 <- rnorm(n_subj, 0, 5)                      # participant deviations in the placebo effect
+p <- d$cream == "placebo"
+d$rating <- 10 + 7 * d$intensity + p * (-8 + u1[d$subj] - 1.5 * (d$intensity - 5)) +
+  u0[d$subj] + rnorm(nrow(d), 0, 10)
+d$cream <- factor(d$cream, levels = c("control", "placebo"))
+d$subj <- factor(d$subj)
+d$intensity_c <- d$intensity - 5               # centred at the middle of the scale
+d$placebo <- ifelse(p, 0.5, -0.5)              # cream coded -0.5 / +0.5
+
+raw <- lmer(rating ~ cream * intensity + (1 + cream | subj), data = d)        # cream: effect at intensity 0
+centred <- lmer(rating ~ cream * intensity_c + (1 + cream | subj), data = d)  # cream: effect at intensity 5
+both <- lmer(rating ~ placebo * intensity_c + (1 + placebo | subj), data = d) # intensity_c: average slope
+for (fit in list(raw, centred, both)) print(round(summary(fit)$coefficients[, c(1, 2, 5)], 4))
+```
+
+</CodeTabs>
+
+In one run of the Python code, the raw-intensity model gave a cream coefficient of 0.5 points (p = .82), the
+centred one −7.8 points (p < .001), and all three gave an interaction of −1.66 points per intensity step. The intensity
+slope was 7.26 per step with the control cream as reference and 6.43 averaged over creams. The R tab, with
+different random numbers, gave the same pattern (1.1, p = .55, against −7.1, p < .001).
+
+<Reporting>
+List every fixed effect, how factors were coded and where continuous predictors were centred, so that each
+coefficient can be read:
+
+> *"The model included cream (control = −0.5, placebo = +0.5), stimulus intensity (centred at 5, the middle of the
+> scale) and their interaction as fixed effects. The cream coefficient therefore estimates the placebo effect at
+> medium intensity, and the interaction the change in the placebo effect per intensity step."*
+
+State which covariates were included and that they were chosen in advance.
+</Reporting>
+
+<References
+  ids={['schad2020', 'brauer2018', 'barr2013']}
+  notes={{
+    schad2020: 'How the coding of factors decides what main effects and interactions estimate.',
+    brauer2018: 'A unified framework for categorical and continuous predictors that vary within or between participants and items, with the random slopes each one needs.',
+    barr2013: 'Why every within-participant fixed effect needs its random slope for a confirmatory test.',
+  }}
+/>

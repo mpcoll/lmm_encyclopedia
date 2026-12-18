@@ -1,0 +1,276 @@
+---
+description: Grand-mean centering, group-mean centering and scaling of continuous predictors in mixed models - how each changes the intercept, the slopes, the random-effect variances and the intercept-slope correlation, which ones change the model, and how to choose.
+status: draft
+updated: 2026-12-18
+---
+import CenteringDemo from '../../../components/demos/specification/CenteringDemo.tsx';
+
+<TLDR>
+Subtracting a constant from a continuous predictor (**centering**) moves the point where the intercept is defined;
+dividing it by a constant (**scaling**) changes the unit of its slope. Neither changes the fit, but both change
+numbers you may report: the intercept, its random-effect variance, the intercept–slope correlation, the lower-order
+terms of interactions, and the slope's units. **Group-mean centering** (subtracting each participant's own mean) is
+different: when participants differ in their average value of the predictor, it changes the model, and its slope
+becomes the purely within-participant effect. Centre continuous predictors at a meaningful value, usually the
+grand mean or a reference point such as the first day, and report what zero and one unit mean.
+</TLDR>
+
+## Intuition
+
+In `rt ~ days + (1 + days | subj)` the intercept is the reaction time **at days = 0**, and the random intercept is
+how much participants differ **at days = 0**. If the study starts at day 0, that is a meaningful baseline. Now
+subtract 4.5 from days. The data and the fitted lines are the same, but "zero" is now the middle of the study, so the
+intercept is the average reaction time at day 4.5 and the intercept variance is how much participants differ at day
+4.5. When participants' lines fan out over time, they differ more in the middle of the study than at its start, so the
+intercept variance grows, and the intercept–slope correlation, which says whether participants who are slow "at zero"
+also deteriorate faster, changes value and can even change sign.
+
+Scaling works on the other axis. Express the predictor in weeks instead of days and the slope becomes 7 times larger,
+as does its random-effect SD; express it in standard deviations and the slope is the change per SD of the predictor.
+The t statistic, the p-value and the fitted values do not change.
+
+**Group-mean centering** looks like centering but is not a change of origin when the clusters differ in their mean
+of the predictor. Replacing *x* by *x* − *x̄*<sub>participant</sub> removes the differences between participants'
+averages from the predictor, so the slope can only be estimated from changes within participants. That is often
+exactly what you want, but it is a different model, with a different slope when the within- and between-participant
+effects differ; it is the subject of [separating within and between effects](../within-between-decomposition/).
+
+<Demo
+  title="Moving the zero, changing the unit"
+  todo="Move Centre days at from 0 to 4.5 and then to 9, and watch the intercept, its SD and the correlation. Then switch the Unit of the predictor to Weeks and to SD units."
+  insight="Centering changes where the intercept and its variance are read off the participants' lines, so the intercept SD and the intercept-slope correlation change; scaling changes the units of the slope and its SD. The lines themselves, the slope's t value and the residual SD never move."
+  caption="18 simulated participants measured on days 0 to 9 (the design of lme4's sleepstudy). True model: RT = 250 + 10 × day + participant intercept (SD 25 ms at day 0) + participant slope (SD 6 ms per day) × day + trial noise (SD 25 ms), with intercepts and slopes uncorrelated at day 0. The predictor is (day − centre) / unit, and rt ~ x + (1 + x | subj) is refitted by REML in your browser for every setting. The true values in the table follow from the formulas in The math; SD units use the SD of day over all observations (2.88 days)."
+>
+  <CenteringDemo client:visible />
+</Demo>
+
+The thick bar on the dashed line is ±1 SD of the participants' intercepts, read where the predictor is zero. Moving
+the zero to day 4.5 widens it, because the lines have fanned out; the correlation becomes strongly positive, because
+participants who are slow mid-study are mostly those who deteriorate fast. Nothing about the participants changed:
+the correlation is a property of *where you look*, and there is a centre (here about day 0) where it is zero. Moving
+the zero far outside the data (−5 or 14) makes the intercept an extrapolation and pushes the correlation towards ±1,
+which is also when fits become unstable.
+
+## What changes and what does not
+
+| | Grand-mean or any constant centering | Scaling | Group-mean centering |
+|---|---|---|---|
+| Fitted values, residual SD, likelihood | same | same (REML criterion shifts by a constant) | **different** if cluster means of *x* differ |
+| Slope of *x* | same | multiplied by the unit | the **within-cluster** effect |
+| t, p of the slope | same | same | different |
+| Intercept | value at the new zero | same | each cluster's value at its own mean *x* |
+| Random intercept variance | variance at the new zero | same | variance of cluster values at their own mean |
+| Random slope variance | same | multiplied by the unit squared | different model |
+| Intercept–slope correlation | changes, can change sign | same | different model |
+| Lower-order terms in interactions | effects at the new zero | per new unit | effects at each cluster's own mean |
+
+The first two columns are exact reparameterizations, provided the random part has a full covariance matrix: the
+model is the same, only its parameters are expressed differently. They are **not** reparameterizations of a
+[zero-correlation model](../random-correlations/) `(1 + x || subj)`: setting the correlation to zero at one centre
+assumes a nonzero correlation at any other, so centering changes that model and its fit.
+
+<TheMath>
+Let $x' = (x - c)/s$. The random-slopes model $y_{ij} = (\beta_0 + u_{0j}) + (\beta_1 + u_{1j})x_{ij} + \varepsilon_{ij}$
+is the same model written in $x'$, with
+
+$$
+\beta_0' = \beta_0 + c\,\beta_1, \qquad \beta_1' = s\,\beta_1, \qquad
+u_{0j}' = u_{0j} + c\,u_{1j}, \qquad u_{1j}' = s\,u_{1j}.
+$$
+
+With $\operatorname{Var}(u_0) = \tau_0^2$, $\operatorname{Var}(u_1) = \tau_1^2$ and $\operatorname{Cor}(u_0, u_1) =
+\rho$ at $x = 0$,
+
+$$
+\tau_0'^2 = \tau_0^2 + 2c\rho\tau_0\tau_1 + c^2\tau_1^2, \qquad
+\tau_1' = s\,\tau_1, \qquad
+\rho' = \frac{\rho\tau_0 + c\,\tau_1}{\tau_0'}.
+$$
+
+The intercept variance is smallest, and the correlation zero, at $c^* = -\rho\tau_0/\tau_1$: the point where the
+participants' lines are closest together. The demo's truth has $\rho = 0$ at day 0, so $c^* = 0$ and, at day
+4.5, $\tau_0' = \sqrt{25^2 + 4.5^2 \cdot 6^2} = 36.8$ and $\rho' = 27/36.8 = 0.73$. In lme4 terms, the change of
+variables maps $\boldsymbol\Sigma_b$ to $\mathbf A\boldsymbol\Sigma_b\mathbf A^\top$ with $\mathbf A = \begin{pmatrix}1 &
+c\\ 0 & s\end{pmatrix}$, which keeps an unstructured covariance unstructured but turns a diagonal one into a non-diagonal
+one unless $c = 0$.
+
+**Group-mean centering** replaces $x_{ij}$ by $x_{ij} - \bar x_j$. If $\bar x_j$ varies across clusters, the model
+$y_{ij} = \beta_0 + \beta_W (x_{ij} - \bar x_j) + u_{0j} + \varepsilon_{ij}$ is not a reparameterization of
+$y_{ij} = \beta_0 + \beta x_{ij} + u_{0j} + \varepsilon_{ij}$: the second assumes one slope for within and between
+differences; the first estimates only the within slope and leaves the between differences in $u_{0j}$. Adding $\bar
+x_j$ as a predictor recovers a model that contains both, $\beta_W$ and $\beta_B$
+<Cite id="kreft1995" />; see [separating within and between effects](../within-between-decomposition/).
+</TheMath>
+
+<Choosing>
+- **Assumes:** nothing for grand-mean centering and scaling, which only re-express the model. Group-mean centering
+  assumes you want the within-cluster effect, or that you will add the cluster means back.
+- **Centre at a meaningful value when:** the intercept, the intercept variance or lower-order terms of an
+  interaction will be read or reported. Good choices: the grand mean, a baseline (first session, stimulus onset, age
+  at study entry), or a value of interest (a typical dose).
+- **Scale when:** predictors are on very different scales (the optimizer and lme4's checks then complain), or
+  coefficients for predictors in different units are to be compared. Prefer meaningful units (per 10 years, per
+  100 ms) to SD units when the unit itself is meaningful.
+- **Centre within clusters when:** the predictor varies both within and between clusters and the question is about
+  the within-cluster effect (how a participant's RT changes when *their* sleep changes), and add the cluster means if
+  the between effect matters too ([within and between effects](../within-between-decomposition/)).
+- **Leave uncentred when:** zero is already meaningful (days since start, a dose of zero) and there are no
+  interactions to read.
+</Choosing>
+
+<Decisions>
+| Decision | Recommended default | Trade-off |
+|---|---|---|
+| Centre of a continuous predictor | A meaningful zero within the data: the grand mean or a natural baseline | Zero outside the data makes the intercept an extrapolation and the intercept–slope correlation close to ±1 |
+| Which mean | The mean over observations, or over participants (they differ in unbalanced data) | Say which; the difference matters when participants contribute different numbers of observations |
+| Unit | A meaningful unit (days, 10 years, 100 ms) or 1 SD | SD units make coefficients comparable across predictors but depend on the sample's SD, which differs between studies |
+| Which SD | The total SD over observations; for a within-participant predictor, possibly the within-participant SD | In multilevel data the total SD mixes within and between variation; state which one you used |
+| Group-mean centering | Only together with the cluster means as a second predictor, unless only the within effect is of interest | Without the means, between-cluster information about *x* is discarded |
+| Centering in interactions | Centre every continuous predictor that interacts (and use centred contrasts for factors) | Otherwise the lower-order terms are effects at zero of the other predictors; see [contrast schemes](../compare-contrasts/) |
+| Zero-correlation models | Centre before using `\|\|` | The zero-correlation assumption holds at one centre only |
+</Decisions>
+
+<Pitfalls>
+- **Interpreting the intercept SD or the intercept–slope correlation without knowing where zero is.** "Participants
+  who start slower deteriorate faster" (a positive correlation at day 0) and the same data centred at day 9 make
+  different-sounding claims; both are statements about one location on the predictor.
+- **Uncentred predictors far from zero.** Year (2015–2024), age in years or trial number in the hundreds put zero far
+  from the data: the intercept is meaningless, the correlation is near ±1, and the optimizer has a harder problem.
+- **Reading "main effects" next to an interaction with uncentred predictors.** In `y ~ age * condition`, the
+  condition coefficient is the condition effect at age 0.
+- **Group-mean centering without the group means.** The slope becomes the within effect, which may be what you want,
+  but the between-participant information is gone and the intercept variance silently absorbs it.
+- **Standardizing the outcome and the predictors and calling the coefficients "effect sizes".** In mixed models it is
+  unclear which variance to standardize by; see [effect sizes](../../inference/effect-sizes/).
+</Pitfalls>
+
+<Pitfalls title="What the warning means">
+- **`Some predictor variables are on very different scales: consider rescaling`** (lme4) — the columns of the
+  fixed-effects matrix differ in scale by orders of magnitude, which can hurt the optimizer and the convergence checks.
+  Rescale (and centre) the large-scale predictors; the fit is the same model, so nothing is lost. See
+  [convergence warnings](../../estimation/convergence/).
+- **`Model failed to converge with max|grad| = …`** or a correlation estimated at ±1, with an uncentred predictor
+  whose zero lies far outside the data — the intercept and slope are nearly collinear for the optimizer. Centre the
+  predictor and refit before simplifying the random effects.
+</Pitfalls>
+
+## Code
+
+Python and R tabs fit lme4's `sleepstudy` data (shipped with pymer4 as `load_dataset("sleep")`) with days raw,
+centred and standardized, so the two tabs give identical numbers. The centred column built with `.over("Subject")`
+in Python and `ave()` in R is the group-mean centred version; here every participant has days 0 to 9, so it equals
+the grand-mean centred one.
+
+<CodeTabs>
+
+```python
+import polars as pl
+from pymer4 import load_dataset
+from pymer4.models import lmer
+
+sleep = load_dataset("sleep")   # lme4's sleepstudy: 18 participants, reaction times on days 0-9 of sleep restriction
+sleep = sleep.with_columns(
+    Days_c=pl.col("Days") - 4.5,                                                # centred at the middle of the study
+    Days_z=(pl.col("Days") - pl.col("Days").mean()) / pl.col("Days").std(),     # standardized: SD units
+    Days_w=pl.col("Days") - pl.col("Days").mean().over("Subject"),              # centred within each participant
+)
+print((sleep["Days_w"] == sleep["Days_c"]).all())   # True: everyone has days 0-9, so group mean = grand mean
+
+for x in ["Days", "Days_c", "Days_z"]:
+    model = lmer(f"Reaction ~ {x} + (1 + {x} | Subject)", data=sleep)
+    model.fit()
+    print(model.result_fit.select("term", "estimate", "std_error", "t_stat"))
+    print(model.ranef_var)       # intercept SD and the intercept-slope correlation change with the centre
+```
+
+```r
+library(lme4)
+library(lmerTest)
+
+data("sleepstudy", package = "lme4")   # 18 participants, reaction times on days 0-9 of sleep restriction
+sleepstudy$Days_c <- sleepstudy$Days - 4.5                                     # centred at the middle of the study
+sleepstudy$Days_z <- as.numeric(scale(sleepstudy$Days))                        # standardized: SD units
+sleepstudy$Days_w <- sleepstudy$Days - ave(sleepstudy$Days, sleepstudy$Subject) # centred within each participant
+all.equal(sleepstudy$Days_w, sleepstudy$Days_c)   # TRUE: everyone has days 0-9, so group mean = grand mean
+
+for (x in c("Days", "Days_c", "Days_z")) {
+  fit <- lmer(reformulate(c(x, sprintf("(1 + %s | Subject)", x)), response = "Reaction"), data = sleepstudy)
+  print(summary(fit)$coefficients[, c("Estimate", "Std. Error", "t value")])
+  print(VarCorr(fit))     # intercept SD and the intercept-slope correlation change with the centre
+}
+```
+
+</CodeTabs>
+
+The slope is 10.47 ms per day with t = 6.77 in all three fits (30.15 ms per SD of days when standardized). The
+intercept is 251.4 ms at day 0 and 298.5 ms at day 4.5; its SD is 24.7 ms at day 0 and 37.5 ms at day 4.5; and the
+intercept–slope correlation is 0.07 at day 0 and 0.75 at day 4.5. The residual SD is 25.6 ms throughout.
+
+<CodeToggle label="code to simulate the demo's data">
+
+<CodeTabs>
+
+```python
+import numpy as np
+import polars as pl
+from pymer4.models import lmer
+
+# The demo's data: 18 participants, days 0-9; random intercepts and slopes, uncorrelated at day 0.
+rng = np.random.default_rng(2)
+n_subj, days = 18, np.arange(10)
+u0 = rng.normal(0, 25, n_subj)       # participant intercepts at day 0 (ms)
+u1 = rng.normal(0, 6, n_subj)        # participant slopes (ms per day)
+subj = np.repeat(np.arange(n_subj), days.size)
+day = np.tile(days, n_subj)
+rt = 250 + u0[subj] + (10 + u1[subj]) * day + rng.normal(0, 25, day.size)
+df = pl.DataFrame({"rt": rt, "day": day, "subj": [f"p{s}" for s in subj]})
+
+centre = 4.5                          # try 0, 4.5, 9
+df = df.with_columns(x=pl.col("day") - centre)
+model = lmer("rt ~ x + (1 + x | subj)", data=df)
+model.fit()
+print(model.result_fit.select("term", "estimate", "std_error"))
+print(model.ranef_var)
+```
+
+```r
+library(lme4)
+set.seed(2)
+n_subj <- 18; days <- 0:9
+d <- expand.grid(day = days, subj = 1:n_subj)
+u0 <- rnorm(n_subj, 0, 25)            # participant intercepts at day 0 (ms)
+u1 <- rnorm(n_subj, 0, 6)             # participant slopes (ms per day)
+d$rt <- 250 + u0[d$subj] + (10 + u1[d$subj]) * d$day + rnorm(nrow(d), 0, 25)
+d$subj <- factor(d$subj)
+
+centre <- 4.5                          # try 0, 4.5, 9
+d$x <- d$day - centre
+fit <- lmer(rt ~ x + (1 + x | subj), data = d)
+summary(fit)$coefficients
+VarCorr(fit)
+```
+
+</CodeTabs>
+
+</CodeToggle>
+
+<Reporting>
+Say where each continuous predictor was centred and in what unit its slope is expressed, and read the random-effect
+correlation at that point:
+
+> *"Days of sleep restriction were centred at the middle of the study (day 4.5), so the intercept estimates the mean
+> reaction time at day 4.5 and the random-intercept SD the variation between participants at that point; slopes are
+> in ms per day. With this centring, participants' intercepts and slopes correlated at r = .75."*
+
+If you standardized, give the SD used (and whether it was the total or the within-participant SD). If you centred
+within participants, say so and say whether the participant means were included as a predictor.
+</Reporting>
+
+<References
+  ids={['enders2007', 'kreft1995', 'schad2020']}
+  notes={{
+    enders2007: 'The practical guide to grand-mean versus group-mean centering in multilevel models, and which one answers which question.',
+    kreft1995: 'The classic analysis of which forms of centering are equivalent to the raw model and which are not.',
+    schad2020: 'The same logic for categorical predictors: centred contrasts make lower-order terms average effects.',
+  }}
+/>

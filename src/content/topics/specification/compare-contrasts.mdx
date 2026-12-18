@@ -1,0 +1,288 @@
+---
+description: Treatment, deviation, sum, Helmert, successive-difference and custom contrasts compared on the same 2 x 2 mixed-model dataset with an interaction - what each coefficient and each "main effect" means under each scheme, what stays the same, and a decision guide.
+status: draft
+updated: 2026-12-18
+---
+import CompareContrastsDemo from '../../../components/demos/specification/CompareContrastsDemo.tsx';
+import DecisionGuide from '../../../components/demos/DecisionGuide.tsx';
+
+<TLDR>
+Every [contrast coding](../contrast-coding/) fits the same model; they differ in what the coefficients mean. The
+difference matters most once factors interact: a lower-order coefficient is the effect of that factor **where the
+other factors' codes are zero**. With treatment (0/1) coding that is the reference level, so the "condition"
+coefficient of `rt ~ cond * group` is the condition effect in the reference group only; with a centred coding
+(deviation ±0.5, sum, Helmert) it is the average effect across groups, the ANOVA main effect. Use ±0.5 for two-level
+factors in factorial designs, treatment coding when a baseline comparison is the question and nothing interacts with
+it, and custom contrasts for specific hypotheses. ANOVA tables from pymer4 and lmerTest test the same hypotheses
+whatever the coding; the coefficient table does not.
+</TLDR>
+
+## What differs
+
+The columns are codings of a single factor with levels A, B (and C); "two levels" rows describe a two-level factor.
+
+<div class="compare-table">
+
+| <span class="visually-hidden">Property</span> | Treatment | Deviation | Sum | Helmert | Successive differences | Custom |
+|---|---|---|---|---|---|---|
+| **R** | `contr.treatment` (default) | `contr.treatment(k) - 1/k`; ±0.5 for two levels | `contr.sum` | `contr.helmert` | `MASS::contr.sdif` | `MASS::ginv()` of a hypothesis matrix |
+| **pymer4 `set_contrasts`** | `"contr.treatment"` | rows of differences from the first level, e.g. `[-1, 1]` | `"contr.sum"` | `"contr.helmert"` | rows such as `[[-1, 1, 0], [0, -1, 1]]` | the comparisons, one row each |
+| **Codes, two levels (A, B)** | 0, 1 | −0.5, +0.5 | +1, −1 | −1, +1 | −0.5, +0.5 | any |
+| **Intercept** | mean of the reference level | grand mean | grand mean | grand mean | grand mean | usually the grand mean |
+| **Coefficient, two levels** | B − A | B − A | (A − B)/2 | (B − A)/2 | B − A | as written |
+| **Coefficients, three levels** | B − A; C − A | B − A; C − A | A − grand mean; B − grand mean | (B − A)/2; (C − mean of A, B)/3 | B − A; C − B | as written |
+| **Other factors' terms in an interaction** | simple effects at this factor's reference level | averaged over this factor's levels | averaged | averaged | averaged | averaged if the codes are centred |
+| **Interaction coefficient (2 × 2)** | difference of differences | difference of differences | ¼ × difference of differences | ¼ × difference of differences | difference of differences | depends on scaling |
+| **Depends on level order** | yes (which level is the reference) | yes (which level the differences are from) | yes (which level gets −1) | yes | yes (which neighbours) | no, the comparisons are explicit |
+| **Orthogonal (balanced data)** | no | no | no | yes | no | if you make them |
+| **Best for** | a baseline condition, no interactions | factorial designs; two-level factors | ANOVA-style effects with more levels | nested comparisons in a meaningful order | ordered levels: each step | specific hypotheses |
+
+</div>
+
+## Side by side
+
+<Demo
+  title="One 2 × 2 dataset, four codings"
+  todo="Start with Larger effect in older adults and compare the condition and group rows across the columns. Then choose Opposite effects (average 0) and read the condition row again. Press New sample of participants a few times."
+  insight="With treatment coding, the condition coefficient is the congruency effect in young adults and the group coefficient the age difference on congruent trials; with centred codings they are the averages an ANOVA reports. The interaction is the same comparison in every coding, up to a scale factor."
+  caption="40 simulated participants (20 young, 20 older), each with 10 congruent and 10 incongruent trials. True model: RT = 600 + 80 (older) + (congruency effect of the group + participant deviation, SD 40) × incongruent + participant intercept (SD 50) + trial noise (SD 80). Congruency effect: 40 ms in both groups, or 20 ms (young) and 60 ms (older), or +30 and −30 ms. The model rt ~ cond * group + (1 + cond | subj) is fitted once in your browser by REML; the coefficients of each coding are the corresponding linear combinations of that fit, with Satterthwaite df, which is exactly what refitting with that coding gives (checked in the site's tests)."
+>
+  <CompareContrastsDemo client:visible />
+</Demo>
+
+**What to look for**
+
+- **The interaction never changes meaning**, only scale: in treatment, deviation and mixed codings it is the
+  difference between the groups' congruency effects; with ±1 sum coding it is a quarter of it. Its p-value is the
+  same in every column.
+- **The lower-order rows change meaning.** With treatment coding, the condition row is the congruency effect in the
+  reference group (young) and the group row is the age difference on congruent trials only. With deviation coding, they
+  are the average congruency effect and the average age difference. With sum coding (±1), they are minus half of
+  those averages: half because the codes are 2 apart, minus because `contr.sum` gives the first level +1.
+- **It is the other factor's coding that matters.** In the mixed column, condition is centred but group is 0/1:
+  the group row is now an average (because condition is centred), but the condition row is still the effect in young
+  adults (because group is not).
+- **With opposite effects in the two groups**, the average congruency effect is near zero: the deviation-coded
+  condition row is small and non-significant, while the treatment-coded one is the young group's 30 ms effect. Both are
+  correct answers to different questions. Neither is "the main effect of congruency" in the treatment column.
+- **The ANOVA table below the coefficients does not change** with the coding, because pymer4's `anova()` (emmeans'
+  `joint_tests`) and lmerTest's `anova()` build their tests of main effects independently of the model's contrasts.
+  The coefficient table (`result_fit` in pymer4, `summary()` in R) is what changes.
+
+In one run of the Python code below (the "larger effect in older adults" pattern), the treatment-coded condition
+coefficient was 45.3 ms (the young adults' effect), the deviation-coded one 55.1 ms (the average), and the sum-coded
+one −27.5 ms; the interaction was 19.5 ms under treatment and deviation coding and 4.9 ms under sum coding, with the
+same p = .20 in all three. The R version, with different random numbers, gave a treatment-coded condition coefficient
+of 22.4 ms with p = .075 and a deviation-coded one of 40.5 ms with p < .001: reading the first as "no main effect of
+congruency" would be wrong.
+
+## Beyond the 2 × 2
+
+- **More than two levels.** Everything above applies to each coefficient: with treatment coding of a three-level
+  factor in an interaction, the other factors' coefficients are simple effects at its reference level. Deviation
+  coding (treatment minus 1/*k*) keeps the "difference from baseline" meaning of each coefficient while centring the
+  factor; see [contrast coding](../contrast-coding/).
+- **Unbalanced data.** Centred codings average over the levels of the other factor with equal weights (the
+  unweighted cell means), which is what Type III tests do. If group sizes are unequal by design and you want averages
+  weighted by group size, or Type II tests, compute them explicitly with estimated marginal means rather than relying
+  on the coding. See [ANOVA tables](../../inference/anova-tables/).
+- **Continuous predictors** in interactions follow the same rule: a lower-order coefficient is the effect where the
+  other predictor is zero, which is why [centering](../centering-scaling/) matters.
+- **Random slopes.** The coding also decides what the random-slope variances and correlations mean, and whether a
+  zero-correlation model `(1 + cond || subj)` is a sensible simplification: with ±0.5 coding, "intercept" is the
+  participant's mean over conditions; with 0/1, it is their mean in the reference condition. See
+  [random-effect correlations](../random-correlations/).
+- **Estimated marginal means as the alternative.** Whatever the coding, `emmeans` computes any comparison of cell
+  means after fitting: simple effects, averages, pairwise comparisons. Coding chooses which of these the coefficient
+  table shows; emmeans shows the rest ([marginal means and contrasts](../../inference/emmeans-contrasts/)).
+
+## What the literature says
+
+Schad and colleagues give the standard tutorial: what each common coding estimates, why the hypothesis matrix (not
+the codes) defines a coefficient, and how to build custom contrasts from hypotheses <Cite id="schad2020" />. Brehm and
+Alday show with a simulated example how treatment coding changes the meaning of "main effects" in mixed models with
+interactions, and in a survey of a decade of published mixed-model analyses found that many did not report their
+coding clearly enough for readers to know which hypotheses had been tested <Cite id="brehm2022" />.
+
+## Decision guide
+
+<Demo title="Which coding?" todo="Answer the questions for one categorical predictor." insight="Choose the coding from the comparisons you want the coefficients to be, and centre every factor that is part of an interaction.">
+  <DecisionGuide
+    client:visible
+    start="q1"
+    nodes={{
+      q1: {
+        q: 'How many levels does the factor have?',
+        options: [
+          { label: 'Two', to: 'q2' },
+          { label: 'Three or more', to: 'q3' },
+        ],
+      },
+      q2: {
+        q: 'Is the factor in an interaction, or do you want ANOVA-style main effects?',
+        help: 'For example rt ~ condition * group, or condition * a continuous covariate.',
+        options: [
+          { label: 'Yes', to: 'r_dev2' },
+          { label: 'No, it is the only factor or it is additive', to: 'q2b' },
+        ],
+      },
+      q2b: {
+        q: 'Do you want the intercept to be the mean of one condition (a baseline)?',
+        options: [
+          { label: 'Yes, one condition is a natural baseline', to: 'r_treat' },
+          { label: 'No, or it does not matter', to: 'r_dev2' },
+        ],
+      },
+      q3: {
+        q: 'Which comparisons should the coefficients be?',
+        options: [
+          { label: 'Each level against a baseline (control, placebo)', to: 'q4' },
+          { label: 'Specific comparisons I can write down in advance', to: 'r_custom' },
+          { label: 'Ordered levels: each level against the previous one', to: 'r_sdif' },
+          { label: 'Only whether the factor matters, or all pairwise differences', to: 'r_omnibus' },
+        ],
+      },
+      q4: {
+        q: 'Is the factor in an interaction?',
+        options: [
+          { label: 'Yes', to: 'r_devk' },
+          { label: 'No', to: 'r_treat' },
+        ],
+      },
+      r_dev2: {
+        result: 'Deviation coding, −0.5 / +0.5',
+        href: '../contrast-coding/',
+        body: 'The coefficient is the difference between the two conditions, the intercept is the grand mean, and other factors in interactions get average (main) effects. In pymer4: set_contrasts({"cond": [-1, 1]}); in R: contrasts(d$cond) <- c(-0.5, 0.5).',
+        caveats: ['Write down which level is −0.5: the sign of the coefficient depends on it.', 'contr.sum gives ±1, which halves the coefficient and, with R\'s order, flips its sign.'],
+      },
+      r_treat: {
+        result: 'Treatment coding, with the baseline as reference',
+        href: '../contrast-coding/',
+        body: 'Each coefficient is the difference between a level and the baseline, and the intercept is the baseline mean. Set the reference explicitly (the first level in set_factors or factor(levels = ...)).',
+        caveats: ['If you later add an interaction with this factor, the other factors\' coefficients become effects at the baseline: switch to deviation coding then.'],
+        alternatives: [{ label: 'Deviation coding (treatment − 1/k)', href: '../contrast-coding/', why: 'the same differences from baseline, with the intercept at the grand mean' }],
+      },
+      r_devk: {
+        result: 'Deviation coding (treatment codes − 1/k)',
+        href: '../contrast-coding/',
+        body: 'The coefficients are still differences from the baseline, but the factor is centred, so the other factors\' coefficients are averages over its levels. In R: contr.treatment(k) - 1/k; in pymer4: rows of differences from the baseline, e.g. [[-1, 1, 0], [-1, 0, 1]].',
+      },
+      r_custom: {
+        result: 'Custom contrasts from a hypothesis matrix',
+        href: '../contrast-coding/#custom-contrasts-write-the-comparisons-then-invert',
+        body: 'Write each comparison as weights on the level means (at most k − 1 of them), add an intercept row, and invert. pymer4\'s set_contrasts takes the comparisons directly; in R, use MASS::ginv() or the hypr package.',
+        caveats: ['Comparisons that sum to zero keep the intercept at the grand mean and the factor centred.', 'More comparisons than k − 1 cannot all be coefficients: test the rest with emmeans and correct for multiplicity.'],
+      },
+      r_sdif: {
+        result: 'Successive-difference contrasts',
+        href: '../contrast-coding/',
+        body: 'Each coefficient is the difference between adjacent levels (B − A, C − B, …), and the factor is centred. In R: MASS::contr.sdif(k); in pymer4: rows such as [[-1, 1, 0], [0, -1, 1]].',
+        alternatives: [{ label: 'A numeric predictor', href: '../nonlinear-predictors/', why: 'if the levels are quantities (doses, ages), a linear or curved trend uses fewer parameters' }],
+      },
+      r_omnibus: {
+        result: 'Any centred coding, then the ANOVA table and emmeans',
+        href: '../../inference/emmeans-contrasts/',
+        body: 'Use sum or deviation coding so that coefficients and ANOVA tests agree, test the factor with the F test of the ANOVA table, and compute pairwise differences with emmeans and a multiplicity correction.',
+      },
+    }}
+  />
+</Demo>
+
+## Reporting
+
+> *"Congruency (congruent = −0.5, incongruent = +0.5) and age group (young = −0.5, older = +0.5) were deviation coded,
+> so that the coefficients of each factor estimate its average effect across the levels of the other, and the
+> interaction coefficient estimates the difference between the groups' congruency effects."*
+
+Report the coding of every factor and its level order. If you report simple effects ("the congruency effect in young
+adults"), say how they were obtained (a treatment-coded coefficient or an emmeans contrast).
+
+## Code
+
+Fit the 2 × 2 model under three codings, then the ANOVA table, which does not depend on the coding, and the simple
+effects with emmeans. Python uses pymer4: a numeric contrast `[-1, 1]` asks for the difference second − first level,
+which pymer4 turns into the codes −0.5 / +0.5.
+
+<CodeTabs>
+
+```python
+import numpy as np
+import polars as pl
+from pymer4.models import lmer
+
+# 2 x 2: congruency (within participants) x age group (between), 20 participants per group, 10 trials per cell.
+rng = np.random.default_rng(4)
+n_per_group, n_trial = 20, 10
+effect = {"young": 20, "older": 60}          # true congruency effect in each group (ms)
+rows = []
+for s in range(2 * n_per_group):
+    group = "young" if s < n_per_group else "older"
+    u0, u1 = rng.normal(0, 50), rng.normal(0, 40)   # participant intercept and congruency-effect deviation
+    for cond, x in [("congruent", 0), ("incongruent", 1)]:
+        rt = 600 + 80 * (group == "older") + x * (effect[group] + u1) + u0 + rng.normal(0, 80, n_trial)
+        rows += [(f"s{s}", group, cond, v) for v in rt]
+df = pl.DataFrame(rows, schema=["subj", "group", "cond", "rt"], orient="row")
+
+def fit(contrasts):
+    model = lmer("rt ~ cond * group + (1 + cond | subj)", data=df)
+    model.set_factors({"cond": ["congruent", "incongruent"], "group": ["young", "older"]})
+    model.set_contrasts(contrasts)
+    model.fit()
+    return model
+
+treatment = fit({"cond": "contr.treatment", "group": "contr.treatment"})
+deviation = fit({"cond": [-1, 1], "group": [-1, 1]})   # comparison incongruent - congruent: codes -0.5/+0.5
+sum_coded = fit({"cond": "contr.sum", "group": "contr.sum"})
+for model in (treatment, deviation, sum_coded):
+    print(model.result_fit.select("term", "estimate", "std_error", "p_value"))
+
+deviation.anova()                    # F tests of main effects and interaction: the same for every coding
+print(deviation.result_anova)
+print(deviation.emmeans("cond", by="group", contrasts="pairwise"))   # the congruency effect in each group
+```
+
+```r
+library(lme4)
+library(lmerTest)
+library(emmeans)
+
+# 2 x 2: congruency (within participants) x age group (between), 20 participants per group, 10 trials per cell.
+set.seed(4)
+n_per_group <- 20; n_trial <- 10
+d <- expand.grid(trial = 1:n_trial, cond = c("congruent", "incongruent"), subj = 1:(2 * n_per_group))
+d$group <- ifelse(d$subj <= n_per_group, "young", "older")
+u0 <- rnorm(2 * n_per_group, 0, 50)        # participant intercepts
+u1 <- rnorm(2 * n_per_group, 0, 40)        # participant deviations in the congruency effect
+effect <- ifelse(d$group == "young", 20, 60)  # true congruency effect in each group (ms)
+x <- d$cond == "incongruent"
+d$rt <- 600 + 80 * (d$group == "older") + x * (effect + u1[d$subj]) + u0[d$subj] + rnorm(nrow(d), 0, 80)
+d$cond <- factor(d$cond, levels = c("congruent", "incongruent"))
+d$group <- factor(d$group, levels = c("young", "older"))
+d$subj <- factor(d$subj)
+
+fit_with <- function(cond_coding, group_coding) {
+  contrasts(d$cond) <- cond_coding
+  contrasts(d$group) <- group_coding
+  lmer(rt ~ cond * group + (1 + cond | subj), data = d)
+}
+treatment <- fit_with(contr.treatment(2), contr.treatment(2))
+deviation <- fit_with(c(-0.5, 0.5), c(-0.5, 0.5))
+sum_coded <- fit_with(contr.sum(2), contr.sum(2))
+for (fit in list(treatment, deviation, sum_coded)) print(round(summary(fit)$coefficients[, c(1, 2, 5)], 4))
+
+anova(treatment)                                # lmerTest's Type III tests: the same for every coding
+emmeans(deviation, pairwise ~ cond | group)     # the congruency effect in each group
+```
+
+</CodeTabs>
+
+emmeans reports the contrast as congruent − incongruent (negative numbers for a slower incongruent condition); use
+`revpairwise` for the other direction.
+
+<References
+  ids={['schad2020', 'brehm2022']}
+  notes={{
+    schad2020: 'What each coding estimates, the hypothesis matrix, and custom contrasts, with mixed-model examples.',
+    brehm2022: 'How treatment coding changes main effects in models with interactions, and how rarely papers report their coding.',
+  }}
+/>

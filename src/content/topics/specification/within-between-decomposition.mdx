@@ -1,0 +1,275 @@
+---
+description: Separating the within-participant and between-participant effects of a predictor in a mixed model with cluster means and deviations (the hybrid or within-between model, and Mundlak's version) - why a single slope blends the two, and how to specify, fit and report the split.
+status: draft
+updated: 2026-12-18
+---
+import WithinBetweenDemo from '../../../components/demos/specification/WithinBetweenDemo.tsx';
+
+<TLDR>
+When a predictor varies both within and between participants (sleep each night, stress each day, arousal on each
+trial), a model with one slope for it estimates a **blend** of two different effects: what happens when a person has
+more of it than usual (within), and how people who have more of it on average differ (between). The blend can
+match neither and its weights depend on the design. Split the predictor into each participant's mean and the
+deviation from that mean, and put both in the model, `y ~ x_within + x_mean + (1 + x_within | subj)`: you get both
+effects, each with its own standard error. The concept is explained on
+[within- vs between-unit effects](../../foundations/within-between/); this page is about specifying the model.
+</TLDR>
+
+## Intuition
+
+Suppose you record how long participants slept and test their reaction time the next morning, on seven days each.
+Two different questions hide in "does sleep affect RT?":
+
+- **Within:** on nights when a person sleeps less than *they* usually do, are they slower the next day? This is the
+  question about the mechanism, and the one an experiment manipulating sleep would answer.
+- **Between:** are people who habitually sleep less slower than people who habitually sleep more? This mixes
+  in everything that differs between short and long sleepers: age, chronotype, caffeine, health.
+
+The two answers need not agree. In the demo's default setting the within effect is −20 ms per hour (a short night
+makes you slower) and the between effect +20 ms per hour (the habitual long sleepers are slower on average, as they
+would be if, say, they were older). A model with a single slope for sleep, `rt ~ sleep + (1 | subj)`, has to describe
+both kinds of variation with one number, and its estimate lands somewhere in between. Where exactly depends on how
+much information each source carries: with many nights per participant the within information dominates and the
+estimate approaches the within effect; with few nights it moves towards the between effect.
+
+The fix is to give the model one predictor for each question. Compute each participant's mean sleep, `sleep_mean`
+(centred at the grand mean), and each night's deviation from it, `sleep_within`
+([group-mean centering](../centering-scaling/)). The deviation varies only within participants, so its slope can only
+be learned from within-participant changes; the mean varies only between participants, so its slope is the between
+effect. This is the **within-between** or **hybrid** model <Cite id="bell2015" />.
+
+<Demo
+  title="Within/between splitter"
+  todo="With the defaults, compare the one-slope estimate with the two effects of the hybrid model. Move Nights per participant from 3 to 30 and watch the one-slope estimate. Then set both true effects to the same value."
+  insight="A single slope for a predictor that varies within and between participants estimates a weighted blend of the within and between effects, with weights set by the design; splitting the predictor into a participant mean and a deviation recovers each effect."
+  caption="30 simulated participants, each tested after the chosen number of nights. Habitual sleep varies between participants (mean 7 h, SD 1.2 h) and sleep varies from night to night around it (SD 0.7 h). True model: RT = 400 + between effect × (habitual sleep − 7) + within effect × (sleep − habitual sleep) + participant intercept (SD 25 ms) + noise (SD 40 ms). sleep_mean and sleep_within are computed from the observed participant means. All four models are fitted live by REML with random intercepts; the hybrid model's fitted lines are shown for each participant (grey segments), through the participant means (open circles)."
+>
+  <WithinBetweenDemo client:visible />
+</Demo>
+
+Three things to try. First, the one-slope line (solid) is flatter than the participants' own lines and tilted the
+other way from the line through their means: it describes neither. Second, the within-only, hybrid and Mundlak
+models give *exactly* the same within effect. Third, set both true effects to the same value: then all models
+agree, and the hybrid model simply spends one extra parameter to confirm it. The single-slope model is only right when
+the within and between effects are equal, which is an assumption you can test (it is the Mundlak coefficient).
+
+## Two parameterizations of the same model
+
+| Model | Formula | Coefficient of the deviation or of *x* | Coefficient of the mean |
+|---|---|---|---|
+| Within-between (hybrid) | `y ~ x_within + x_mean + (1 \| subj)` | within effect | **between** effect |
+| Mundlak | `y ~ x + x_mean + (1 \| subj)` | within effect | **contextual** effect = between − within |
+| One slope | `y ~ x + (1 \| subj)` | a blend | – |
+| Within only | `y ~ x_within + (1 \| subj)` | within effect | – (between differences go into the random intercept) |
+
+The hybrid and Mundlak models have the same fit and the same within effect; they differ in what the coefficient of
+the mean answers. The hybrid model answers "how do people with more *x* on average differ?"; Mundlak's version
+answers "is the between effect different from the within effect?", the test of whether a single slope was acceptable
+<Cite id="mundlak1978" />. Choose by which question you want a p-value for; one can be computed from the other.
+
+<TheMath>
+Write $x_{ij} = \bar x_j + (x_{ij} - \bar x_j)$ and let the two parts have their own slopes:
+
+$$
+y_{ij} = \beta_0 + \beta_W (x_{ij} - \bar x_j) + \beta_B (\bar x_j - \bar x) + u_{0j} + \varepsilon_{ij}.
+$$
+
+Substituting $x_{ij} - \bar x_j = x_{ij} - \bar x - (\bar x_j - \bar x)$ gives Mundlak's form,
+
+$$
+y_{ij} = \beta_0' + \beta_W x_{ij} + (\beta_B - \beta_W)(\bar x_j - \bar x) + u_{0j} + \varepsilon_{ij},
+$$
+
+so the coefficient of the mean is the contextual effect $\beta_B - \beta_W$, and the one-slope model is the special
+case $\beta_B = \beta_W$.
+
+**Why one slope gives a blend.** In a balanced design with $n$ observations per cluster and a random-intercept model,
+the GLS estimate of a single slope is a precision-weighted average of the within estimate (OLS of $y_{ij} - \bar y_j$
+on $x_{ij} - \bar x_j$) and the between estimate (OLS of $\bar y_j$ on $\bar x_j$):
+
+$$
+\hat\beta = \frac{W_{xx}\,\hat\beta_W + \theta B_{xx}\,\hat\beta_B}{W_{xx} + \theta B_{xx}},
+\qquad
+W_{xx} = \sum_{ij} (x_{ij} - \bar x_j)^2,\quad
+B_{xx} = n\sum_j (\bar x_j - \bar x)^2,\quad
+\theta = \frac{\sigma^2}{\sigma^2 + n\tau^2}.
+$$
+
+As $n$ grows, $\theta \to 0$ and the estimate approaches $\hat\beta_W$; with few observations per cluster, little
+within variation in $x$, or a small intercept variance, the between estimate gets more weight. In a mixed model,
+$\tau^2$ and $\sigma^2$ are the single-slope model's own estimates; when $\beta_B \neq \beta_W$ its intercept variance
+absorbs the misfit and is inflated.
+
+**Noisy cluster means.** The observed mean $\bar x_j$ estimates the participant's true average with error variance
+$\sigma_{x,W}^2 / n$. With few observations per participant and little between-participant variation in $x$, the
+estimated between effect is pulled towards the within effect. Latent-variable versions of the model correct for this
+<Cite id="ludtke2008" />.
+</TheMath>
+
+<Choosing>
+- **Assumes:** the predictor varies within clusters (otherwise there is no within effect) and between them (otherwise
+  there is no between effect); the within effect is linear and, unless you add a random slope, the same for everyone;
+  enough observations per cluster for the cluster means to be reasonably precise.
+- **Use it when:** a time-varying or trial-varying predictor (sleep, stress, mood, arousal, a trial's stimulus
+  intensity when participants differ in their average intensity) is measured rather than manipulated, and its
+  participant means differ. This is the default for longitudinal and diary data <Cite id="curran2011" />, and for
+  observational data on repeatedly measured animals <Cite id="vandepol2009" />.
+- **It fails when:** the within effect is itself confounded by something that changes over time (time trends,
+  practice, a third time-varying variable): the split removes stable between-person confounders only. Or when
+  clusters have very few observations, so the means are noisy.
+- **Alternatives:** group-mean centering alone, if only the within effect matters; a model with cluster dummies (the
+  econometric fixed-effects model), which gives the same within estimate but no between effect and no random
+  intercepts; latent-mean models for noisy means <Cite id="ludtke2008" />. For predictors manipulated within
+  participants in a balanced design, the participant means do not vary and no split is needed.
+</Choosing>
+
+<Decisions>
+| Decision | Recommended default | Trade-off |
+|---|---|---|
+| Hybrid or Mundlak | Hybrid, unless the question is whether the within and between effects differ | Same model; they report different contrasts. Mundlak's mean coefficient is the test of the single-slope assumption |
+| Centre of the cluster means | The grand mean of the participant means | Changes only the intercept |
+| Random slope | On the within part: `(1 + x_within \| subj)` | The between part cannot have a by-participant slope; a random slope on raw *x* varies around the blended fixed slope |
+| Mean of what | Of the observations each participant contributes, on the same rows the model uses | Means computed on more data (or before excluding trials) change the decomposition; missing values must be handled the same way in both |
+| Time-varying confounders | Add time (session, day, trial) as a predictor, decomposed if it varies between people | The within effect is only free of stable between-person confounding |
+| Few observations per cluster | Report the reliability of the cluster means; consider latent-mean models | The observed-mean between effect is biased towards the within effect |
+</Decisions>
+
+<Pitfalls>
+- **Reporting the one-slope estimate as "the effect of x".** When participants differ in their average *x*, it is a
+  blend whose weights depend on the number of observations per participant; it can be near zero when both effects
+  are large, or have the sign of the one you did not ask about.
+- **Group-mean centering and forgetting the means.** `y ~ x_within + (1 | subj)` estimates the within effect
+  correctly but discards the between information; the random intercept absorbs it.
+- **Random slopes on raw x.** In `(1 + x | subj)` with raw *x*, the person-specific slopes vary around the fixed
+  slope, which blends the within and between effects, and the intercept–slope correlation depends on where each
+  person's *x* values lie. Put the random slope on the deviation.
+- **Computing the means on different rows than the model.** If trials are excluded or values are missing, recompute
+  the means on the analysed data, or the deviations no longer average to zero within participants.
+- **Calling the within effect causal.** It removes everything stable about a person, not things that change from day
+  to day together with *x*.
+- **Testing a manipulated factor this way.** In a balanced within-participant experiment every participant has the
+  same mean of the factor, `x_mean` is constant, and the model cannot be fitted with it (lme4 drops the column as
+  rank deficient).
+</Pitfalls>
+
+<Pitfalls title="What the warning means">
+- **`fixed-effect model matrix is rank deficient so dropping 1 column / coefficient`** — usually `x_mean` is constant
+  (every participant has the same mean of *x*, as in a balanced experiment) or identical to another predictor. No
+  between effect can be estimated; drop the mean.
+- **`boundary (singular) fit`** with `(1 + x_within | subj)` — the data cannot estimate how much the within effect
+  varies between participants (often with few observations per participant or little within variation). See
+  [singular fits](../../estimation/singular-fits/).
+</Pitfalls>
+
+## Code
+
+Simulate the sleep study (with a participant-specific within effect, SD 10 ms per hour), split sleep into
+participant means and deviations, and fit the one-slope, hybrid and Mundlak models, and the hybrid model with a
+random slope for the within part.
+
+<CodeTabs>
+
+```python
+import numpy as np
+import polars as pl
+from pymer4.models import lmer
+
+# Sleep and next-day RT: 30 participants x 7 days. Within a person, a night of less sleep than usual slows them
+# down (-20 ms per extra hour = slower after short nights); between people, those who sleep more on average are slower.
+rng = np.random.default_rng(2)
+n_subj, n_nights = 30, 7
+b_within, b_between = -20, 20                  # ms per hour of sleep
+habit = rng.normal(7, 1.2, n_subj)             # each participant's habitual sleep (h)
+u = rng.normal(0, 25, n_subj)                  # participant intercepts (ms)
+v = rng.normal(0, 10, n_subj)                  # participant deviations in the within effect (ms per hour)
+subj = np.repeat(np.arange(n_subj), n_nights)
+sleep = habit[subj] + rng.normal(0, 0.7, subj.size)
+rt = (400 + b_between * (habit[subj] - 7) + (b_within + v[subj]) * (sleep - habit[subj])
+      + u[subj] + rng.normal(0, 40, subj.size))
+df = pl.DataFrame({"rt": rt, "sleep": sleep, "subj": [f"p{s}" for s in subj]})
+
+# Split sleep into the participant's mean (centred at the grand mean) and the deviation from it.
+df = df.with_columns(sleep_pm=pl.col("sleep").mean().over("subj"))
+df = df.with_columns(
+    sleep_within=pl.col("sleep") - pl.col("sleep_pm"),
+    sleep_mean=pl.col("sleep_pm") - pl.col("sleep_pm").mean(),
+)
+
+models = {
+    "one slope": "rt ~ sleep + (1 | subj)",
+    "within-between": "rt ~ sleep_within + sleep_mean + (1 | subj)",
+    "Mundlak": "rt ~ sleep + sleep_mean + (1 | subj)",
+    "within-between, random slope": "rt ~ sleep_within + sleep_mean + (1 + sleep_within | subj)",
+}
+for name, formula in models.items():
+    model = lmer(formula, data=df)
+    model.fit()
+    print(name)
+    print(model.result_fit.select("term", "estimate", "std_error", "p_value"))
+```
+
+```r
+library(lme4)
+library(lmerTest)
+
+# Sleep and next-day RT: 30 participants x 7 days. Within a person, a night of less sleep than usual slows them
+# down (-20 ms per extra hour = slower after short nights); between people, those who sleep more on average are slower.
+set.seed(2)
+n_subj <- 30; n_nights <- 7
+b_within <- -20; b_between <- 20               # ms per hour of sleep
+habit <- rnorm(n_subj, 7, 1.2)                 # each participant's habitual sleep (h)
+u <- rnorm(n_subj, 0, 25)                      # participant intercepts (ms)
+v <- rnorm(n_subj, 0, 10)                      # participant deviations in the within effect (ms per hour)
+d <- data.frame(subj = rep(1:n_subj, each = n_nights))
+d$sleep <- habit[d$subj] + rnorm(nrow(d), 0, 0.7)
+d$rt <- 400 + b_between * (habit[d$subj] - 7) + (b_within + v[d$subj]) * (d$sleep - habit[d$subj]) +
+  u[d$subj] + rnorm(nrow(d), 0, 40)
+d$subj <- factor(d$subj)
+
+# Split sleep into the participant's mean (centred at the grand mean) and the deviation from it.
+d$sleep_pm <- ave(d$sleep, d$subj)
+d$sleep_within <- d$sleep - d$sleep_pm
+d$sleep_mean <- d$sleep_pm - mean(d$sleep_pm)
+
+one_slope <- lmer(rt ~ sleep + (1 | subj), data = d)
+within_between <- lmer(rt ~ sleep_within + sleep_mean + (1 | subj), data = d)
+mundlak <- lmer(rt ~ sleep + sleep_mean + (1 | subj), data = d)
+wb_slopes <- lmer(rt ~ sleep_within + sleep_mean + (1 + sleep_within | subj), data = d)
+for (fit in list(one_slope, within_between, mundlak, wb_slopes)) {
+  print(round(summary(fit)$coefficients[, c("Estimate", "Std. Error", "Pr(>|t|)")], 4))
+}
+```
+
+</CodeTabs>
+
+In one run of the Python code, the one-slope model estimated −9.6 ms per hour (p = .009), a significant effect that
+answers neither question. The hybrid model estimated a within effect of −19.5 ms per hour (SE 4.1) and a between
+effect of +22.4 ms per hour (SE 4.5); Mundlak's model gave the same within effect and a contextual effect of 42.0 ms per
+hour, the difference between the two. With a random slope for the within part, the within effect was −18.4 ms per
+hour with a larger SE (5.0), because it now generalizes over participants whose sensitivity to sleep differs. The
+R tab draws different random numbers and shows the same pattern (one slope −9.2; within −18.6; between +16.6).
+
+<Reporting>
+Say how the predictor was split, on which data the means were computed, and report both effects:
+
+> *"Nightly sleep was decomposed into each participant's mean sleep across the study (centred at the sample mean)
+> and the nightly deviation from that mean (within-participant centering). Both were entered as fixed effects
+> <Cite id="bell2015" />, with by-participant random intercepts and random slopes for the within-participant
+> deviation. Sleeping one hour more than usual was associated with a change of … ms in next-day RT (within effect),
+> and participants who slept one hour more on average differed by … ms (between effect)."*
+
+If you used Mundlak's parameterization, report the contextual effect as the test of whether the within and between
+effects differ.
+</Reporting>
+
+<References
+  ids={['bell2015', 'curran2011', 'vandepol2009', 'mundlak1978', 'enders2007', 'ludtke2008']}
+  notes={{
+    bell2015: 'A clear argument for the within-between random-effects model over the econometric fixed-effects model, with both parameterizations.',
+    curran2011: 'Within- and between-person effects in longitudinal models of change, for psychologists.',
+    vandepol2009: 'The same method for ecology and animal behaviour, with a short worked example.',
+    mundlak1978: 'The original result: adding cluster means to a random-effects model recovers the within (fixed-effects) estimator.',
+    enders2007: 'Group-mean versus grand-mean centering, and which effect each one estimates.',
+    ludtke2008: 'Why observed cluster means bias between-cluster effects when clusters are small, and the latent-covariate fix.',
+  }}
+/>

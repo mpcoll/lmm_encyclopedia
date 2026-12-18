@@ -1,0 +1,240 @@
+---
+description: Modelling curved effects of a continuous predictor in a mixed model with polynomials and natural splines - how they work, how to choose the degree or degrees of freedom, how to test and report the curve, and how to write them in pymer4, bambi and lme4.
+status: draft
+updated: 2026-12-18
+---
+import NonlinearDemo from '../../../components/demos/specification/NonlinearDemo.tsx';
+
+<TLDR>
+A continuous predictor entered as `x` is a straight line. When the relationship curves (learning over trials,
+dose–response, age, stimulus intensity), replace `x` by a few columns that can bend: a **polynomial**
+(`poly(x, 2)`, a parabola) or a **natural spline** (`ns(x, df = 3)`, smooth pieces joined at knots). Splines are
+usually the better default: they adapt locally and do not swing wildly at the ends. Choose the flexibility in
+advance or by comparing ML fits, test the curve as a whole term rather than coefficient by coefficient, and report it
+as a plot or as predicted values. For wiggly curves or curves that differ between participants, move to
+[GAMMs](../../beyond-gaussian/gamm/).
+</TLDR>
+
+## Intuition
+
+A model can only bend where its columns bend. With `rt ~ trial`, the only shape available is a straight line, and
+every curve in the data becomes residual noise or, worse, bias in other effects that are correlated with trial.
+Adding `trial²` lets the line become a parabola; adding `trial³` allows one more bend. These are **polynomials**:
+global shapes, in which every observation pulls on the whole curve. They are economical when the true shape is
+simple (an inverted U), but a parabola cannot represent a fast drop followed by a slow rise, and high-degree
+polynomials buy flexibility by oscillating, especially near the ends of the data.
+
+A **natural cubic spline** cuts the range of the predictor at a few points (knots) and fits a cubic polynomial
+between them, joined smoothly at the knots and forced to be straight beyond the outermost ones. Each piece mostly
+answers to the data near it, so a fast drop at the start of a session and a slow drift later can coexist. The
+flexibility is set by the degrees of freedom: `ns(x, df = 3)` uses three columns (two interior knots, placed at
+quantiles of *x*) <Cite id="harrell2015" />. In both cases the columns are ordinary fixed effects, so everything else about the mixed model
+stays as it is.
+
+<Demo
+  title="Polynomial or spline?"
+  todo="Start with the natural spline at 3 df, then switch to Polynomial and move the Degree from 1 to 8. Watch the start of the session and the AIC plot below. Press New sample of participants a few times."
+  insight="Low-degree polynomials miss a fast early drop, and high-degree ones wiggle at the ends; a natural spline with a few degrees of freedom follows the curve, and AIC flattens once the curve is flexible enough."
+  caption="12 simulated participants, 200 trials each. True model: RT = 450 + 120 × exp(−trial / 25) + 0.25 × trial + participant intercept (SD 40 ms) + noise (SD 60 ms): fast learning over the first trials, then slow fatigue. For each sample, rt ~ basis(trial) + (1 | subj) is fitted in your browser by ML with orthogonal polynomials of degree 1 to 8 and natural cubic splines with 1 to 8 df (the same fits as R's poly() and splines::ns()). Dots are means of 10-trial bins across participants; the AIC panel caps differences at 60."
+>
+  <NonlinearDemo client:visible />
+</Demo>
+
+The linear model (degree or df 1) is far worse than everything else. The quadratic misses the fast start: it
+cannot drop steeply and then flatten. Splines with 3 to 5 df follow the curve, and adding more columns hardly changes
+the AIC: once a curve is flexible enough, extra flexibility buys nothing but variance. High-degree polynomials often
+reach a similar AIC, but look at their ends: they are where polynomials go wrong first, and where predictions beyond
+the data are meaningless.
+
+<TheMath>
+A basis expansion replaces $\beta x$ by $\sum_{k=1}^{K}\beta_k\, b_k(x)$, so the model stays linear in its
+parameters and is fitted like any other mixed model:
+
+$$
+y_{ij} = \beta_0 + \sum_{k=1}^{K} \beta_k\, b_k(x_{ij}) + u_{0j} + \varepsilon_{ij}.
+$$
+
+**Polynomials** use $b_k(x) = x^k$. Raw powers are highly correlated (and on wildly different scales: trial³ reaches
+8 million); `poly(x, K)` replaces them by orthogonal polynomials, linear combinations of $1, x, \ldots, x^K$ that are
+uncorrelated over the observed $x$. The fitted curve, the likelihood and the joint test of the polynomial are
+identical; only the individual coefficients change meaning.
+
+**Natural cubic splines** with knots $t_1 < \cdots < t_m$ are cubic between knots, have continuous first and second
+derivatives at the knots, and are linear below $t_1$ and above $t_m$. They form an $m-1$ dimensional space (plus the
+intercept). One basis is the truncated-power form
+
+$$
+b_1(x) = x, \qquad
+b_{k+1}(x) = (x - t_k)_+^3 - \frac{t_m - t_k}{t_m - t_{m-1}}(x - t_{m-1})_+^3 + \frac{t_{m-1} - t_k}{t_m - t_{m-1}}(x - t_m)_+^3,
+$$
+
+for $k = 1, \ldots, m-2$, with $(v)_+ = \max(v, 0)$. R's `ns(x, df)` uses a numerically better B-spline basis
+for the same space, with boundary knots at the range of $x$ and $\text{df} - 1$ interior knots at equally spaced
+quantiles. The site's demos use the form above with R's knot placement, so their fits equal R's.
+
+**Testing the curve.** The hypothesis "trial has no effect" is $\beta_1 = \cdots = \beta_K = 0$, a $K$-df test (F test
+of the term, or a likelihood-ratio test of ML fits). "The effect is linear" is a test of the nonlinear columns only,
+easiest with nested models: `x` versus `ns(x, 3)` (the spline space contains the straight line).
+</TheMath>
+
+<Choosing>
+- **Assumes:** the curve is smooth and the same shape for everyone (unless you add random slopes for the basis
+  columns); the flexibility (degree, df, knots) is fixed before the fit, so the tests are conditional on it.
+- **Use polynomials when:** theory predicts a simple shape (a quadratic inverted U, a single bend), the range of *x*
+  is narrow, and you want coefficients with a meaning (the quadratic term as curvature at the centre).
+- **Use natural splines when:** the shape is not known in advance, changes quickly in one region (learning curves,
+  saturation, thresholds), or you care about the ends of the range.
+- **It fails when:** the curve has more wiggles than the df allow, curves differ a lot between participants, or you
+  extrapolate: outside the data, polynomials explode and natural splines continue as straight lines, neither of which
+  is evidence.
+- **Alternatives:** a factor with one level per value of *x* when there are few distinct values (five doses: no shape
+  assumption, *k* − 1 parameters); a theory-based nonlinear model (exponential learning curve) when the parameters
+  matter; [GAMMs](../../beyond-gaussian/gamm/), which choose the smoothness by penalization and handle by-participant curves.
+</Choosing>
+
+<Decisions>
+| Decision | Recommended default | Trade-off |
+|---|---|---|
+| Polynomial or spline | Natural spline, unless theory gives a simple polynomial shape | Polynomials are global and unstable at the ends; spline coefficients have no individual meaning |
+| Flexibility | 3 to 5 df for a spline, degree 2 or 3 for a polynomial, fixed in advance | Too few columns miss the shape; too many add variance and wiggles. If you choose by AIC, compare ML fits and say so |
+| Knot placement | At quantiles of *x* (the default of `ns(x, df)`) | Knots at theoretically meaningful values are fine if fixed in advance |
+| Raw or orthogonal polynomials | Orthogonal (`poly(x, K)`), or raw powers of a centred and scaled *x* | Raw powers of an uncentred *x* are collinear and badly scaled; the fit is the same either way |
+| Random effects | Random intercepts plus, if feasible, random slopes for the linear part or a low-df basis | Random slopes for every basis column multiply the parameters; by-participant curves are better handled by GAMM factor smooths |
+| Inference | Joint test of all the curve's columns; plot the fitted curve with a confidence band | Single spline or orthogonal-polynomial coefficients do not correspond to interpretable effects |
+| Interactions with conditions | `condition * ns(x, 3)`: one curve per condition | Each interaction adds df columns; test the interaction as a whole term |
+</Decisions>
+
+<Pitfalls>
+- **Reading individual basis coefficients.** The second coefficient of `ns(x, 3)` or of `poly(x, 3)` has no meaning
+  on its own; interpret the curve (predicted values at chosen *x*) and test the term jointly.
+- **Choosing the degree by looking at the p-values of the effect of interest.** Fix the flexibility in advance or
+  choose it by a criterion that does not involve the test you will report.
+- **Comparing REML fits with different fixed effects.** AIC and likelihood-ratio tests between curves need ML fits
+  (`REML=False`); see [ML vs REML](../../estimation/ml-reml/).
+- **Extrapolating.** Predictions beyond the observed range of *x* come from the basis, not the data.
+- **Raw powers of an uncentred predictor.** `trial + I(trial^2) + I(trial^3)` has columns on scales from 200 to 8 million;
+  lme4 warns, and the lower-order coefficients are effects at trial 0. Use `poly()` or centre and scale first.
+- **One curve for everyone when participants differ.** If individual curves differ in shape, the average curve can
+  misrepresent every participant; at least check by-participant plots.
+</Pitfalls>
+
+<Pitfalls title="What the warning means">
+- **`Some predictor variables are on very different scales: consider rescaling`** (lme4) — typical with raw powers
+  such as `I(trial^3)`. Use orthogonal polynomials or a centred and scaled predictor; the fit does not change.
+- **`fixed-effect model matrix is rank deficient so dropping … columns / coefficients`** — more basis columns than
+  the predictor's distinct values can support (a degree-5 polynomial of a variable with four values).
+- **`ValueError: Per-column arrays must each be 1-dimensional`** (pymer4 0.9.3, in `fit()`) — the formula contains
+  an R function that returns several columns, such as `poly(x, 2)` or `splines::ns(x, df = 3)`. lme4 fits the model,
+  but pymer4 fails when it collects the fitted values. Build the basis columns in Python and use them as ordinary
+  predictors, as in the code below.
+</Pitfalls>
+
+## Code
+
+Simulate the practice-and-fatigue data, fit polynomial and spline models by ML, and compare them by AIC. In R, `poly()`
+and `splines::ns()` go straight into the formula. **pymer4 0.9.3 cannot use them**: the formula is evaluated by
+lme4, which fits the model, but `fit()` then fails while collecting fitted values for multi-column terms (single-column
+terms such as `I(trial^2)` work). The Python tab therefore builds the basis columns itself; `ns_basis` spans the same
+space as R's `ns()`, so the fits are identical (we checked that both give the same AIC on the same data). In bambi,
+the formula language accepts `poly(x, 2)` and B-splines `bs(x, df=4)` directly, but not natural splines.
+
+<CodeTabs>
+
+```python
+import numpy as np
+import polars as pl
+from pymer4.models import lmer
+
+# Practice and fatigue over 200 trials: RT drops fast over the first ~50 trials, then creeps up slowly.
+rng = np.random.default_rng(3)
+n_subj, n_trial = 12, 200
+subj = np.repeat(np.arange(n_subj), n_trial)
+trial = np.tile(np.arange(1, n_trial + 1), n_subj)
+u0 = rng.normal(0, 40, n_subj)                       # participant intercepts (ms)
+rt = 450 + 120 * np.exp(-trial / 25) + 0.25 * trial + u0[subj] + rng.normal(0, 60, trial.size)
+df = pl.DataFrame({"rt": rt, "trial": trial, "subj": [f"s{s}" for s in subj]})
+
+def poly_basis(x, degree):
+    """Orthogonal polynomials: the same columns as R's poly(x, degree), up to sign."""
+    x = np.asarray(x, float)
+    x = x - x.mean()
+    q, _ = np.linalg.qr(np.vander(x, degree + 1, increasing=True))
+    return q[:, 1:]
+
+def ns_basis(x, df):
+    """Natural cubic spline with the same column space (and fit) as R's splines::ns(x, df)."""
+    x = np.asarray(x, float)
+    t = np.quantile(x, np.linspace(0, 1, df + 1))    # boundary knots at the range, interior knots at quantiles
+    cube = lambda v: np.clip(v, 0, None) ** 3
+    r = t[-1] - t[0]
+    cols = [(x - t[0]) / r]
+    for j in range(df - 1):
+        cols.append((cube(x - t[j]) - cube(x - t[-2]) * (t[-1] - t[j]) / (t[-1] - t[-2])
+                     + cube(x - t[-1]) * (t[-2] - t[j]) / (t[-1] - t[-2])) / r**3)
+    return np.column_stack(cols)
+
+def fit(basis, name):
+    cols = [f"{name}{j + 1}" for j in range(basis.shape[1])]
+    data = df.with_columns(*[pl.Series(c, basis[:, j]) for j, c in enumerate(cols)])
+    model = lmer(f"rt ~ {' + '.join(cols)} + (1 | subj)", data=data, REML=False)  # ML, to compare by AIC
+    model.fit()
+    return model
+
+for label, basis in [("linear", poly_basis(df["trial"], 1)), ("quadratic", poly_basis(df["trial"], 2)),
+                     ("cubic", poly_basis(df["trial"], 3)), ("spline, 3 df", ns_basis(df["trial"], 3)),
+                     ("spline, 5 df", ns_basis(df["trial"], 5))]:
+    model = fit(basis, "b")
+    print(f"{label:>13}: AIC = {model.result_fit_stats['AIC'][0]:.1f}")
+```
+
+```r
+library(lme4)
+library(splines)
+
+# Practice and fatigue over 200 trials: RT drops fast over the first ~50 trials, then creeps up slowly.
+set.seed(3)
+n_subj <- 12; n_trial <- 200
+d <- expand.grid(trial = 1:n_trial, subj = 1:n_subj)
+u0 <- rnorm(n_subj, 0, 40)                          # participant intercepts (ms)
+d$rt <- 450 + 120 * exp(-d$trial / 25) + 0.25 * d$trial + u0[d$subj] + rnorm(nrow(d), 0, 60)
+d$subj <- factor(d$subj)
+
+fits <- list(
+  linear    = lmer(rt ~ trial + (1 | subj), data = d, REML = FALSE),   # ML, to compare by AIC
+  quadratic = lmer(rt ~ poly(trial, 2) + (1 | subj), data = d, REML = FALSE),
+  cubic     = lmer(rt ~ poly(trial, 3) + (1 | subj), data = d, REML = FALSE),
+  spline3   = lmer(rt ~ ns(trial, df = 3) + (1 | subj), data = d, REML = FALSE),
+  spline5   = lmer(rt ~ ns(trial, df = 5) + (1 | subj), data = d, REML = FALSE)
+)
+sapply(fits, AIC)
+
+# The population-average curve: predictions without random effects.
+best <- update(fits$spline5, REML = TRUE)
+predict(best, newdata = data.frame(trial = c(1, 25, 50, 100, 200)), re.form = NA)
+```
+
+</CodeTabs>
+
+In one run of the Python code, the AIC was 26678.9 for the straight line, 26551.8 for the quadratic, 26500.5 for the
+cubic, 26508.7 for a 3-df spline and 26498.4 for a 5-df spline: the straight line and the parabola are clearly
+inadequate, and the flexible fits are within a few AIC points of each other. Running R's `poly()` and `ns()` on the
+same data gave the same AIC values to the first decimal.
+
+<Reporting>
+Say which basis you used, its flexibility and how it was chosen, how the curve was tested, and show the curve:
+
+> *"The effect of trial number was modelled with a natural cubic spline with 4 degrees of freedom (knots at the
+> quartiles of trial number), chosen before the analysis. The spline terms were tested jointly with an F test with
+> Satterthwaite's degrees of freedom; the fitted curve with its 95% confidence band is shown in Figure 2."*
+
+If the flexibility was chosen by comparing models, say which models were compared, by which criterion (AIC from ML
+fits), and report the chosen model.
+</Reporting>
+
+<References
+  ids={['harrell2015', 'gelman2007']}
+  notes={{
+    harrell2015: 'The practical reference for restricted (natural) cubic splines: how many knots, where to put them, and how to test and present the curve.',
+    gelman2007: 'Transformations, centring and scaling of predictors in regression, carried over to multilevel models.',
+  }}
+/>
