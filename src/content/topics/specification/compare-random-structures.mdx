@@ -77,8 +77,8 @@ rate near 5% is about ±1.4 points, near 50% about ±3 points):
 | Analysis | Slopes present, no effect: false positives | No slopes, no effect: false positives | No slopes, effect 25 ms: power | Slopes present, effect 25 ms: power |
 |---|---|---|---|---|
 | Maximal | 4.0% | 2.0% | 53% | 26% |
-| Zero-correlation | 4.4% | 2.5% | 55% | 26% |
-| Participant slopes only | **10.1%** | 3.0% | 62% | 39%\* |
+| Zero-correlation | 4.1% | 2.5% | 55% | 26% |
+| Participant slopes only | **10.0%** | 3.0% | 62% | 39%\* |
 | Intercepts only | **22.9%** | 4.7% | 69% | 59%\* |
 | Selected by LRT (α = .2) | 5.5% | 3.5% | 61% | 28% |
 | By-participant t test (F1) | **8.9%** | 3.5% | 60% | 37%\* |
@@ -94,11 +94,11 @@ excess of rejections.
 - **Leaving out the item slopes alone** doubles the false-positive rate (10%). More participants do not cure it.
 - **Keeping slopes that do not exist costs power, not validity.** Without slope variance, the maximal model is
   conservative (2% false positives) and finds a 25 ms effect in 53% of experiments, against 69% for intercepts only,
-  the true model in that case. It is also singular in 85% of these experiments: a singular fit is what a maximal model
+  the true model in that case. It is also singular in 84% of these experiments: a singular fit is what a maximal model
   looks like when the slope variances are small.
 - **Selection recovers much of the difference.** Backward selection at α = .2 kept false positives near the nominal
   rate when slopes existed (5.5%) and gained most of the power back when they did not (61%). It stopped at the
-  intercepts-only model in 70% of the experiments without slopes, and in 6% of those with slopes.
+  intercepts-only model in 72% of the experiments without slopes, and in 6% of those with slopes.
 - **F1 and F2 are not a fix.** Each handles one random factor and ignores the other: with slopes for both,
   both are anticonservative; without slopes, both are conservative because counterbalancing removes the other
   factor's intercept variance from the estimate but not from their standard errors.
