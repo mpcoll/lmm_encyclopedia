@@ -1,0 +1,236 @@
+---
+description: What "fixed" and "random" effects mean (several different things), the practical question behind the choice (what should the conclusion generalize to?), and what to do with grouping factors that have only a few levels.
+status: draft
+updated: 2026-12-18
+---
+import FewLevelsDemo from '../../../components/demos/foundations/FewLevelsDemo.tsx';
+
+<TLDR>
+In a mixed model, a <Term id="fixed-effect">fixed effect</Term> is a parameter estimated as a single value (the average
+effect of a condition), and a <Term id="random-effect">random effect</Term> is a set of values, one per level of a
+grouping factor (one per participant, one per item), treated as draws from a distribution whose variance is
+estimated. Whether a grouping factor should be random is mostly a question of **what you want to generalize to**: if
+the levels are a sample and the conclusion should hold for new levels (new participants, new words, new sites), model
+them as random. If the levels are the point (these two drugs, these three task conditions), they are fixed. With very
+few levels, a random effect's variance is estimated poorly; that is a practical constraint, not a change of question.
+</TLDR>
+
+## The words mean different things to different people
+
+"Fixed" and "random" are among the most confusing terms in statistics because they have been defined in incompatible
+ways. <Cite id="gelman2005" narrative /> collected five definitions in use, roughly:
+
+1. fixed effects are the same for every unit, random effects vary between units;
+2. effects are fixed if the levels are interesting in themselves, random if interest lies in the population they
+   were drawn from;
+3. a factor is fixed if the sample contains all the levels of the population, random if it is a small part of them;
+4. an effect is random if it is assumed to be a realized value of a random variable;
+5. fixed effects are estimated by least squares or maximum likelihood, random effects with
+   <Term id="shrinkage">shrinkage</Term>.
+
+These do not always agree, and Gelman suggested avoiding the words altogether in favour of "constant" and "varying"
+coefficients, with the varying ones given a distribution. Econometrics adds a sixth usage: there, a "fixed-effects
+model" is a regression with one dummy variable per cluster, and a "random-effects model" is a random-intercept model,
+and the choice between them hinges on whether the cluster effects are correlated with the predictors (see
+[separating within and between effects](../../specification/within-between-decomposition/)).
+
+On this site the terms have the lme4 meaning. In `rt ~ cond + (1 + cond | subj)`, the fixed effects are the
+intercept and the average effect of `cond`; the random effects are each participant's deviations from them, which
+the model describes by their SDs and correlation. In R, `fixef()`, `ranef()` and `VarCorr()` return the three.
+
+## The practical question: what should the conclusion generalize to?
+
+Every grouping factor in a design is either the thing you study or a sample of things you want to generalize over.
+
+- **Participants** are almost always a sample. Nobody wants to conclude that *these 30 students* respond faster to
+  congruent trials; the claim is about people. Participants are random.
+- **Stimuli** (words, faces, odours, pain stimuli) are usually a sample too, and the claim is usually about the
+  category, not about these particular items. Then items are random, as <Cite id="clark1973" narrative /> argued for words
+  ([stimuli as a random factor](../../design/stimuli-random/)).
+- **Experimental conditions** are chosen, not sampled: congruent vs incongruent, drug vs placebo. They are fixed.
+- **Sites, labs, scanners, sessions, experimenters** are in between. With many sites and a claim that should hold
+  across sites, treat them as random. With two scanners whose difference you simply want to remove, a fixed effect is
+  fine.
+
+Treating a sample as fixed is not wrong in itself, but it narrows the conclusion to the levels you observed. The
+problems start when a fixed-effect analysis is reported as if it generalized: that is the
+[language-as-fixed-effect fallacy](../../design/stimuli-random/), and, for participants, a form of
+[pseudoreplication](../pseudoreplication/).
+
+## How many levels does a random effect need?
+
+A random effect costs one variance parameter (or more, with slopes), estimated from the spread of the levels. With few
+levels there is little spread to estimate it from.
+
+<Demo
+  title="Estimating a variance from a few levels"
+  todo="Start with 4 levels and 10 observations per level. Then move Number of levels to 2, then to 30. Then go back to 4 levels and raise Observations per level to 50."
+  insight="With a handful of levels the between-level SD is estimated very imprecisely and is often exactly zero (a singular fit). More observations per level do not fix this; only more levels do."
+  caption="Each of 2,000 simulated datasets: J levels with n observations each, y = level effect + noise, level effects N(0, τ²) with τ set by the slider, noise N(0, 1). The between-level SD is estimated by REML; for balanced data REML has a closed form, (MS between − MS within) / n truncated at zero, which is identical to what lme4 returns for y ~ 1 + (1 | level). The separate bar on the left collects the estimates of exactly zero."
+>
+  <FewLevelsDemo client:visible />
+</Demo>
+
+With 10 observations per level and a true between-level SD of 0.5 (half the residual SD), we simulated 20,000 datasets
+per setting (`data/sims/fixed-vs-random.sim.ts`). With **3 levels**, the estimate was exactly zero in 24% of datasets
+and 80% of the estimates fell between 0 and 0.84. With **5 levels**: zero in 11%, 80% between 0 and 0.77. With
+**10 levels**: zero in 2.2%, 80% between 0.25 and 0.69. With **30 levels**: almost never zero, 80% between 0.37 and
+0.61. The rate of zero estimates matches its exact value, P(F < 1 / (1 + nτ²/σ²)), to within the Monte Carlo error.
+
+What to do with few levels depends on what the factor is for.
+
+- **If the factor is a nuisance** (two scanners, three sites, a handful of sessions) and the effect you test varies
+  within its levels, a fixed effect is usually the simplest choice: the effect of interest is estimated within levels,
+  and whether the levels are fixed or random barely matters for it. In the code below, a within-participant effect has
+  exactly the same estimate and SE with site fixed or random.
+- **If the question is at the level of the factor** (does the effect hold across sites? what is the average over
+  sites?), the number of levels is your sample size for that question, and no modelling choice can create information
+  that four sites do not contain. A random effect then gives honest, wide intervals; a fixed effect gives narrow
+  intervals about *these* sites.
+- **If you keep a random effect with few levels**, expect singular fits, use REML and small-sample df (Satterthwaite or
+  Kenward–Roger) <Cite id="elff2021" />, or a Bayesian model with a weakly informative prior on the SD
+  ([priors for variances](../../bayesian/priors-variance/)). In simulations of 2 to 8 levels,
+  <Cite id="oberpriller2022" narrative /> found that the choice between fixed and random hardly changed the type I
+  error rate or power for a population-level slope in random-intercept models, and recommended starting with the mixed
+  model and switching to a fixed effect when the fit is singular. See [few groups](../../estimation/few-groups/).
+
+<TheMath>
+With participants $j$ and observations $i$, the mixed model
+
+$$
+y_{ij} = \beta_0 + \beta_1 x_{ij} + u_j + \varepsilon_{ij}, \qquad u_j \sim \mathcal N(0, \tau^2), \qquad \varepsilon_{ij} \sim \mathcal N(0, \sigma^2)
+$$
+
+has three kinds of quantities: **fixed effects** $\beta_0, \beta_1$, estimated as parameters; **variance components**
+$\tau^2, \sigma^2$, also parameters; and **random effects** $u_j$, which are not parameters but unobserved random
+variables. The model's predictions of them, the conditional modes or <Term id="blup">BLUPs</Term>, are shrunk toward
+zero by the factor $\tau^2 / (\tau^2 + \sigma^2/n_j)$ ([shrinkage](../shrinkage/), [pooling](../pooling/)).
+
+Treating the participants as fixed replaces $u_j$ by $J - 1$ free parameters $\gamma_j$ (dummy variables) with no
+distribution. Two things change. Each $\hat\gamma_j$ is the participant's own mean, without shrinkage. And the
+uncertainty of anything that depends on which participants were sampled, such as the intercept $\beta_0$ or the effect
+of a predictor that varies only between participants, no longer includes $\tau^2$: the inference is conditional on
+the participants in the sample. A between-participant predictor cannot even be estimated alongside a full set of
+participant dummies, because it is a linear combination of them.
+
+For a predictor that varies only within participants, with no random slope, the two models give the same
+$\hat\beta_1$ and the same standard error in balanced designs: within-participant comparisons do not depend on how the
+participant baselines are modelled.
+</TheMath>
+
+<Choosing>
+- **Random when:** the levels are a sample from a larger population you want to generalize to (participants, items,
+  schools, sites in a multi-site study), there are enough levels to estimate a variance (as a rough guide, at least
+  5 to 10), and the levels are exchangeable: no level is special.
+- **Fixed when:** the levels are the conditions you study, the population is exhausted (left vs right hemisphere),
+  or the factor is a nuisance with very few levels and your effect is estimated within its levels.
+- **Either, with care, when:** a sampled factor has few levels. Say which you chose and what the conclusion therefore
+  covers.
+- **Not a criterion:** whether the variance is "significant". A non-significant variance test does not justify
+  treating a sampled factor as fixed or dropping it.
+</Choosing>
+
+<Pitfalls>
+- **Using the words without saying which meaning.** "Random effects" means one thing in lme4, another in econometrics
+  and a third in meta-analysis. Write the model.
+- **Making participants fixed** (participant dummies, or no participant term at all) and then generalizing to people.
+- **Making a factor random only because it is a nuisance.** Random effects are about sampling and generalization, not
+  about whether you care about the factor.
+- **A random effect for a factor with two or three levels, read as a variance estimate.** Its SD is barely estimable
+  (the demo); do not interpret it, and expect singular fits.
+- **Random effects for the conditions themselves** (`(1 | cond)` with two conditions). The conditions are what you
+  test; they belong in the fixed part, with random slopes `(1 + cond | subj)` for their variation across participants.
+</Pitfalls>
+
+## Code
+
+Four sites, fifteen participants per site, a condition manipulated within participants. Site is entered first as a
+fixed effect and then as a random effect.
+
+<CodeTabs>
+
+```python
+import numpy as np
+import polars as pl
+from pymer4.models import lmer
+
+rng = np.random.default_rng(3)
+n_site, n_subj, n_trials = 4, 15, 10        # 4 sites, 15 participants per site, 10 trials per condition
+site_sd, subj_sd, sigma, effect = 30, 50, 100, 20
+
+rows = []
+for s in range(n_site):
+    v = rng.normal(0, site_sd)                       # site deviation
+    for p in range(n_subj):
+        u = rng.normal(0, subj_sd)                   # participant deviation
+        for c in (-0.5, 0.5):                        # condition varies within participants
+            rt = 500 + v + u + effect * c + rng.normal(0, sigma, n_trials)
+            rows += [{"rt": y, "c": c, "site": f"site{s}", "subj": f"site{s}_p{p}"} for y in rt]
+df = pl.DataFrame(rows)
+
+# Site as a fixed effect: one parameter per site; conclusions are about these four sites.
+fixed_site = lmer("rt ~ c + site + (1 | subj)", data=df)
+fixed_site.set_factors("site")
+fixed_site.fit()
+print(fixed_site.result_fit)
+
+# Site as a random effect: sites as a sample, with an estimated between-site SD.
+random_site = lmer("rt ~ c + (1 | site) + (1 | subj)", data=df)
+random_site.fit()
+print(random_site.result_fit)
+print(random_site.ranef_var)
+```
+
+```r
+library(lme4)
+library(lmerTest)
+
+set.seed(3)
+n_site <- 4; n_subj <- 15; n_trials <- 10   # 4 sites, 15 participants per site, 10 trials per condition
+site_sd <- 30; subj_sd <- 50; sigma <- 100; effect <- 20
+
+d <- expand.grid(trial = 1:n_trials, c = c(-0.5, 0.5), p = 1:n_subj, site = 1:n_site)
+d$subj <- interaction(d$site, d$p)               # participants are unique within sites
+v <- rnorm(n_site, 0, site_sd)                    # site deviations
+u <- rnorm(nlevels(d$subj), 0, subj_sd)           # participant deviations
+d$rt <- 500 + v[d$site] + u[d$subj] + effect * d$c + rnorm(nrow(d), 0, sigma)
+d$site <- factor(d$site)
+
+# Site as a fixed effect: one parameter per site; conclusions are about these four sites.
+fixed_site <- lmer(rt ~ c + site + (1 | subj), data = d)
+summary(fixed_site)$coefficients
+
+# Site as a random effect: sites as a sample, with an estimated between-site SD.
+random_site <- lmer(rt ~ c + (1 | site) + (1 | subj), data = d)
+summary(random_site)$coefficients
+VarCorr(random_site)
+```
+
+</CodeTabs>
+
+In both runs, the condition effect had the same estimate and SE in the two models (R: 22.6 ms, SE 5.81; Python:
+11.7 ms, SE 5.78; the true effect was 20 ms, and the two languages draw different data). What differs is the
+intercept. With site fixed it is the mean of the first site, tested with 56 df; with site random it is the average over
+a population of sites, and in R its Satterthwaite df were 3.0, one fewer than the number of sites: for a statement
+about sites in general, four sites are four observations. The estimated between-site SD (R: 24.6 ms, true 30 ms) rests
+on those same four sites.
+
+<Reporting>
+For each grouping factor, say whether it was modelled as fixed or random and why, and what the conclusions therefore
+generalize to:
+
+> *"Participants and items were crossed random factors, so that the effect of congruency is generalized to new
+> participants and new items. The four testing sites were entered as a fixed effect (sum-coded), because four levels
+> are too few to estimate a between-site variance; the conclusions are therefore conditional on these sites."*
+</Reporting>
+
+<References
+  ids={['gelman2005', 'gelman2007', 'oberpriller2022', 'elff2021', 'robinson1991']}
+  notes={{
+    gelman2005: 'Lists five definitions of fixed and random effects and argues for talking about varying coefficients instead.',
+    gelman2007: 'Multilevel models as regressions with batches of varying coefficients, with a practical view of the fixed-random choice.',
+    oberpriller2022: 'Simulations of grouping factors with 2 to 8 levels, fixed or random, and their consequences for the tests of fixed effects.',
+    elff2021: 'Inference with few clusters: REML and small-sample df corrections make random-effects models usable with few higher-level units.',
+    robinson1991: 'The estimation of random effects (BLUPs) and why it is a principled form of shrinkage.',
+  }}
+/>

@@ -1,0 +1,230 @@
+---
+description: What a repeated-measures ANOVA assumes (sphericity, complete and balanced data, one random factor, cell means), how a random-intercept mixed model reproduces it exactly in the balanced case, and how mixed models relax each assumption.
+status: draft
+updated: 2026-12-18
+---
+import AnovaLmmDemo from '../../../components/demos/foundations/AnovaLmmDemo.tsx';
+
+<TLDR>
+A repeated-measures ANOVA is a mixed model in disguise. For a balanced design with one value per participant and
+condition, the model `y ~ cond + (1 | subj)` gives **exactly the same F test**, degrees of freedom and p-value as the
+sphericity-assumed rmANOVA. What changes when you move to the mixed model is everything around that special case:
+participants with missing cells are kept instead of dropped, trials can be modelled directly with unequal numbers per
+cell, items can be a second random factor, continuous predictors are allowed, and the assumption hidden behind
+sphericity becomes an explicit, changeable choice of random effects. The price is that tests become approximations
+(Satterthwaite or Kenward–Roger), and that you have to choose the random-effects structure yourself.
+</TLDR>
+
+## Intuition
+
+A one-way repeated-measures ANOVA splits the variation in the cell means into three parts: differences between
+conditions, stable differences between participants, and what is left (the participant × condition interaction). It
+then tests the conditions against what is left. Removing the participant differences is what makes the test powerful:
+a slow participant is slow in every condition, and that has nothing to do with the effect.
+
+A mixed model with a random intercept per participant does the same thing in a different language. It says that each
+participant has their own baseline, drawn from a normal distribution with SD τ, and that each observation deviates
+from the participant's baseline plus the condition effect by a residual with SD σ. Estimating τ is the mixed model's
+way of removing the participant differences; σ is the ANOVA's error term. In a balanced design the two calculations
+coincide.
+
+<Demo
+  title="The same F test, until the data stop being tidy"
+  todo="With the defaults, compare the F of the first and third rows. Then tick Delete 4 observations at random. Then untick it and raise Extra noise in condition C to 60 ms. Finally set Between-participant SD to 0 and press New sample a few times."
+  insight="With complete data the random-intercept model and the sphericity-assumed rmANOVA are the same test. With missing cells the ANOVA loses whole participants and the two part ways; with unequal variances across conditions sphericity fails, and both the uncorrected ANOVA and the random-intercept model share that assumption."
+  caption="Twelve simulated participants, one value per condition (think of each as a participant's mean RT in that condition). Data-generating model: y = 500 + step × (0, 1, 2 for A, B, C) + u + e, u ~ N(0, SD²) the participant's baseline, e ~ N(0, 30²) in A and B and N(0, 30² + extra²) in C. The rmANOVA and its Greenhouse–Geisser correction are computed as R's aov() and anova.mlm() compute them; the mixed model y ~ cond + (1 | subj), with sum-to-zero contrasts, is fitted by REML in your browser and its F test uses Satterthwaite's df, as lmerTest's anova()."
+>
+  <AnovaLmmDemo client:visible />
+</Demo>
+
+The F statistics in the first and third rows agree to every digit shown as long as the data are complete and the
+participant variance is estimated above zero. We checked the same equivalence in R on one simulated dataset of 12
+participants and 3 conditions: `aov(rt ~ cond + Error(subj / cond))` gave F(2, 22) = 6.797, p = .00503, and
+`anova(lmer(rt ~ cond + (1 | subj)))` gave F = 6.7965 on 2 and 22 Satterthwaite df, p = .00503.
+
+## What rmANOVA assumes, and what a mixed model does instead
+
+| rmANOVA | Mixed model |
+|---|---|
+| **One value per participant and cell.** Trials are averaged first. | Models the trials directly, with any number per cell; averaging is optional ([aggregating first](../aggregation/)). |
+| **Complete data.** A participant missing one cell is dropped entirely (listwise deletion), which assumes the data are missing completely at random. | Uses every observation. Valid when data are missing at random given the variables in the model, a weaker assumption ([missing and unbalanced data](../../design/missing-unbalanced/)). |
+| **One random factor**, the participant. Items need a separate F2 analysis. | Several grouping factors, [crossed](../../specification/crossed-random-effects/) (participants and items) or [nested](../../specification/nested-random-effects/) (trials in sessions in participants). |
+| **Sphericity**: equal variances of all pairwise condition differences, corrected after the fact by Greenhouse–Geisser or Huynh–Feldt. | The covariance of the repeated measures follows from the random effects you specify: a random intercept implies compound symmetry, random slopes or an unstructured covariance relax it ([random slopes](../../specification/random-slopes/), [residual structures](../../beyond-gaussian/residual-structures/)). |
+| **Categorical predictors** (factors). Continuous covariates need ANCOVA, with its own assumptions. | Categorical and continuous predictors, at the trial or participant level, and their interactions. |
+| **Exact F tests** in balanced designs. | Approximate F and t tests (Satterthwaite, Kenward–Roger), exact in the balanced special cases; [likelihood-ratio tests](../../inference/wald-lrt/) and the [bootstrap](../../inference/parametric-bootstrap/) as alternatives. |
+| **Output**: an F table. | Estimates of effects with standard errors, variance components, predictions for each participant. |
+
+## Translating common designs
+
+Each line gives the mixed model that reproduces a classic rmANOVA on the same cell means, with sum-to-zero contrasts
+for the factors. We checked each one in R on simulated data; they agree exactly unless a variance is estimated at zero.
+
+| Design | rmANOVA in R | Equivalent mixed model |
+|---|---|---|
+| One within factor, one value per cell | `aov(y ~ A + Error(subj / A))` | `lmer(y ~ A + (1 \| subj))` |
+| One within factor, several trials per cell | `aov` on the cell means | `lmer(y ~ A + (1 \| subj) + (1 \| subj:A))` on the trials |
+| Two within factors | `aov(y ~ A * B + Error(subj / (A * B)))` | `lmer(y ~ A * B + (1 \| subj) + (1 \| subj:A) + (1 \| subj:B))` |
+| Between factor G, within factor A | `aov(y ~ G * A + Error(subj / A))` | `lmer(y ~ G * A + (1 \| subj))` |
+
+Two notes on this table. First, on trial-level data, `(1 | subj)` alone is **not** the rmANOVA: it leaves out the
+participant × condition variation and tests the condition effect against trial-to-trial noise. In one simulated
+dataset (12 participants, 3 conditions, 10 trials per cell, participant × condition SD 20 ms), the rmANOVA on cell
+means and the model with `(1 | subj:A)` both gave F(2, 22) = 0.396, p = .68, while `(1 | subj)` alone gave
+F(2, 346) = 0.713: the denominator degrees of freedom count trials as if they were participants. Second, in the
+two-within-factor example, the `subj:B` variance was estimated at zero (a singular fit): the test of A still matched
+the ANOVA, but the tests of B and A × B used 36 instead of 18 denominator df. When an ANOVA error term is smaller than
+the one below it, the mixed model's variance cannot go negative and the two analyses part ways.
+
+These translations are the bridge, not the destination. The equivalent mixed model inherits the ANOVA's assumptions;
+the usual next step is to replace the separate `(1 | subj:A)` terms by random slopes, `(1 + A | subj)`, which relaxes
+compound symmetry, and to add items as a second random factor when there are any.
+
+<TheMath>
+Write the cell means as $y_{sk}$ for participant $s = 1, \dots, S$ and condition $k = 1, \dots, K$. The
+random-intercept model is
+
+$$
+y_{sk} = \mu + \alpha_k + u_s + \varepsilon_{sk}, \qquad u_s \sim \mathcal N(0, \tau^2), \qquad \varepsilon_{sk} \sim \mathcal N(0, \sigma^2).
+$$
+
+It implies **compound symmetry**: every condition has variance $\tau^2 + \sigma^2$ and every pair of conditions
+covariance $\tau^2$. Compound symmetry implies **sphericity**, the condition rmANOVA needs: every difference
+$y_{sk} - y_{sk'}$ has the same variance, here $2\sigma^2$.
+
+The ANOVA mean squares are $MS_A$ (conditions), $MS_S$ (participants) and $MS_{S \times A}$ (error), with
+$K - 1$, $S - 1$ and $(K - 1)(S - 1)$ df. In a balanced design the REML estimates of the variance components are the
+ANOVA estimates, as long as the second is positive:
+
+$$
+\hat\sigma^2 = MS_{S \times A}, \qquad \hat\tau^2 = \frac{MS_S - MS_{S \times A}}{K}.
+$$
+
+The Wald F statistic for the condition effects then equals $MS_A / MS_{S \times A}$, and Satterthwaite's
+approximation returns exactly $(K - 1)(S - 1)$ denominator df: the rmANOVA F test. If $MS_S < MS_{S \times A}$, REML
+sets $\hat\tau^2 = 0$ (a singular fit), the error term becomes a pooled mean square, and the tests differ.
+
+When sphericity fails, the rmANOVA F statistic no longer follows an F distribution with $(K-1, (K-1)(S-1))$ df. The
+Greenhouse–Geisser correction multiplies both df by
+
+$$
+\hat\varepsilon = \frac{\bigl(\operatorname{tr} \mathbf V\bigr)^2}{(K - 1)\operatorname{tr}(\mathbf V^2)},
+$$
+
+where $\mathbf V$ is the sample covariance matrix of $K - 1$ orthonormal contrasts of the conditions;
+$\hat\varepsilon = 1$ under sphericity and its minimum is $1/(K - 1)$. A mixed model addresses the same problem by
+modelling the covariance instead of correcting the test.
+</TheMath>
+
+<Choosing>
+- **rmANOVA is still fine when:** the design is balanced and complete, there is one random factor, the outcome is
+  continuous and averaging trials is harmless, and sphericity holds or is corrected. The mixed model then gives the
+  same answer.
+- **Move to a mixed model when:** cells or participants have missing data; trial counts differ; there are items or
+  other crossed factors; you have continuous or trial-level predictors; the outcome is binary, a count or a rating
+  ([GLMMs](../../beyond-gaussian/glmm-intro/)); you want effect estimates and variance components, not only F tests.
+- **Watch out for:** the mixed model only relaxes the ANOVA's assumptions if you let it. A random-intercept model on
+  trials is *less* conservative than the rmANOVA, not more (see the note under the translation table).
+</Choosing>
+
+<Pitfalls>
+- **Fitting `(1 | subj)` to trial-level data and calling it the repeated-measures analysis.** It ignores how the
+  condition effect varies between participants; add random slopes, `(1 + cond | subj)`.
+- **Treatment coding when you want ANOVA-style main effects.** With interactions in the model, "main effects" from
+  treatment-coded factors are simple effects at the reference level. Use sum-to-zero contrasts and Type III tests,
+  or test specific contrasts ([contrast coding](../../specification/contrast-coding/),
+  [ANOVA tables](../../inference/anova-tables/)).
+- **Believing mixed models "do not assume sphericity".** They assume whatever covariance structure the random
+  effects imply. A random-intercept model assumes compound symmetry, which is stricter than sphericity.
+- **Expecting the mixed model to rescue data that are not missing at random.** It uses all observations under the
+  assumption that missingness depends only on observed variables.
+- **Comparing p-values across software without checking the df method.** Wald z tests, Satterthwaite and
+  Kenward–Roger give different p-values with few participants ([Satterthwaite and Kenward–Roger](../../inference/satterthwaite-kr/)).
+</Pitfalls>
+
+## Code
+
+The same twelve participants and three conditions analysed both ways. Python has no rmANOVA in pymer4, so the ANOVA
+is computed by hand from the sums of squares; R uses `aov()`.
+
+<CodeTabs>
+
+```python
+import numpy as np
+import polars as pl
+from scipy import stats
+from pymer4.models import lmer
+
+rng = np.random.default_rng(2)
+n_subj, conds = 12, ["A", "B", "C"]
+effect = np.array([0, 15, 30])                  # condition means relative to A (ms)
+u = rng.normal(0, 40, n_subj)                   # participant intercepts (SD 40 ms)
+Y = 500 + effect + u[:, None] + rng.normal(0, 30, (n_subj, 3))   # participants x conditions
+
+# Repeated-measures ANOVA by hand: condition vs the participant-by-condition residual.
+S, K = Y.shape
+gm = Y.mean()
+ss_cond = S * np.sum((Y.mean(axis=0) - gm) ** 2)
+ss_subj = K * np.sum((Y.mean(axis=1) - gm) ** 2)
+ss_err = np.sum((Y - gm) ** 2) - ss_cond - ss_subj
+df1, df2 = K - 1, (K - 1) * (S - 1)
+F = (ss_cond / df1) / (ss_err / df2)
+print(f"rmANOVA: F({df1}, {df2}) = {F:.4f}, p = {stats.f.sf(F, df1, df2):.5f}")
+
+# Mixed model with a random intercept per participant: the same F test.
+df = pl.DataFrame({
+    "rt": Y.ravel(),
+    "cond": np.tile(conds, S),
+    "subj": np.repeat([f"s{s}" for s in range(S)], K),
+})
+model = lmer("rt ~ cond + (1 | subj)", data=df)
+model.set_factors("cond")
+model.set_contrasts({"cond": "contr.sum"})
+model.fit()
+model.anova()                                   # Satterthwaite F test (Type III)
+print(model.result_anova)
+```
+
+```r
+library(lme4)
+library(lmerTest)
+
+set.seed(2)
+n_subj <- 12
+d <- expand.grid(cond = factor(c("A", "B", "C")), subj = factor(1:n_subj))
+u <- rnorm(n_subj, 0, 40)                       # participant intercepts (SD 40 ms)
+effect <- c(A = 0, B = 15, C = 30)              # condition means relative to A (ms)
+d$rt <- 500 + effect[as.character(d$cond)] + u[d$subj] + rnorm(nrow(d), 0, 30)
+
+# Repeated-measures ANOVA: one observation per participant and condition.
+summary(aov(rt ~ cond + Error(subj / cond), data = d))
+
+# Mixed model with a random intercept per participant: the same F test.
+fit <- lmer(rt ~ cond + (1 | subj), data = d)
+anova(fit)                                      # Satterthwaite F test (lmerTest)
+```
+
+</CodeTabs>
+
+In our Python run both analyses gave F(2, 22) = 12.413, p = .00025; in our R run (different random numbers) both gave
+F(2, 22) = 6.797, p = .0050. For the Greenhouse–Geisser correction in R without extra packages, put the data in wide
+format (one column per condition) and use `anova(lm(Y ~ 1), X = ~1, test = "Spherical")`.
+
+<Reporting>
+When moving from rmANOVA to a mixed model, say which model replaced which analysis and why:
+
+> *"Because 9 of 40 participants had at least one empty cell after artefact rejection, we analysed single-trial
+> amplitudes with a linear mixed model instead of a repeated-measures ANOVA on condition averages, so that no
+> participant was excluded. Condition (three levels, sum-to-zero contrasts) was a fixed effect; the model included
+> by-participant random intercepts and random slopes for condition. The effect of condition was tested with an F test
+> using Satterthwaite's degrees of freedom (lmerTest, version …)."*
+</Reporting>
+
+<References
+  ids={['gelman2005', 'quene2004', 'baayen2008', 'kuznetsova2017']}
+  notes={{
+    gelman2005: 'ANOVA reinterpreted as a multilevel model: each row of the table is a batch of coefficients with its own variance.',
+    quene2004: 'A tutorial comparing repeated-measures ANOVA and multilevel models on the same designs, with the advantages of the latter.',
+    baayen2008: 'Mixed models as the replacement for separate by-participant and by-item ANOVAs.',
+    kuznetsova2017: 'The lmerTest package: the Satterthwaite and Kenward–Roger F and t tests that reproduce ANOVA results in balanced designs.',
+  }}
+/>

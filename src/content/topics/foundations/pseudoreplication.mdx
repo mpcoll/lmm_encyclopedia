@@ -1,0 +1,354 @@
+---
+description: Treating trials, cells or repeated measurements as independent replicates, how fast that inflates false positives as the intraclass correlation and the number of observations per unit grow, and how to find the real unit of replication.
+status: draft
+updated: 2026-12-18
+---
+import PseudoreplicationDemo from '../../../components/demos/foundations/PseudoreplicationDemo.tsx';
+import SimulationArena from '../../../components/demos/arena/SimulationArena.tsx';
+
+<TLDR>
+<Term id="pseudoreplication">Pseudoreplication</Term> is analysing many measurements from a few independent units as if
+every measurement were an independent replicate: cells as if they were animals, trials as if they were participants.
+The standard error is then computed from the wrong source of variation, and false positives become common. How
+common depends on two numbers: the <Term id="icc">ICC</Term> (how alike measurements from the same unit are) and the
+number of measurements per unit. With 6 animals per group, 10 cells each and an ICC of 0.2, a t test on cells gives a
+"significant" difference with no true effect in 24% of experiments; with 50 cells and an ICC of 0.5, in 71%. Analyse
+at the level of the unit that received the treatment: average per unit, or fit a mixed model with that unit as a
+random effect.
+</TLDR>
+
+## Intuition
+
+A treatment is applied to 12 mice, 6 per group, and 20 neurons are recorded in each. The dataset has 240 rows. A t
+test on the 240 neurons has 238 degrees of freedom and a small standard error, and it looks like a well-powered
+experiment.
+
+But the question is whether the *treatment* changes the neurons, and the treatment was given to mice, not to neurons.
+If the experiment were repeated with 12 new mice, the group difference would change mostly because of *which* mice
+ended up in each group: mice differ in age, weight, genetic background, how the surgery went, how the recording day
+went. Twenty neurons from one mouse all share that mouse's deviation. They tell you a lot about that mouse and nothing
+new about the next one. The t test on neurons estimates its standard error from the neuron-to-neuron variability
+within mice, which ignores the mouse-to-mouse variability that actually drives the result. Its answer is to a question
+nobody asked: "do *these* 6 mice differ from *those* 6 mice?"
+
+The useful distinction is between the **experimental unit**, the entity that was independently assigned to a
+treatment (the mouse), and the **observational unit**, the entity that was measured (the neuron)
+<Cite id="lazic2018" />. The number of experimental units is the sample size for the treatment effect.
+
+<Demo
+  title="How fast the false-positive rate climbs"
+  todo="Start at an ICC of 0.10 and move Cells per animal from 1 to 100. Then set the ICC to 0.01 and do the same; then change Animals per group."
+  insight="The t test on cells is exact with one cell per animal and gets worse with every cell added: the design effect 1 + (m − 1) × ICC grows with the number of cells m, so even a tiny ICC produces many false positives when each animal contributes many cells. The t test on animal means stays at 5% whatever you do."
+  caption="Two groups of animals, no true treatment effect. Each cell = animal effect + cell noise, with animal effects N(0, ICC) and cell noise N(0, 1 − ICC) (total variance 1). Each point of each curve is the proportion of p < .05 among 4,000 simulated experiments, analysed by a two-sample t test on all cells (solid lines) and by a two-sample t test on the animal means (dashed line, selected ICC). The simulation draws the animal means and the within-animal sum of squares directly, which gives exactly the same tests as simulating every cell."
+>
+  <PseudoreplicationDemo client:visible />
+</Demo>
+
+Three features of the curves are worth remembering. With **one observation per unit**, there is nothing to
+pseudoreplicate and both tests are the same. The false-positive rate **keeps growing** with the number of observations
+per unit: collecting more cells makes a pseudoreplicated analysis *worse*, not better. And a **small ICC is no
+protection**: at an ICC of 0.01, 100 cells per animal give a design effect of 2 and false positives in about one experiment in six.
+
+## The same thing with participants and trials
+
+The arena below simulates the human-subjects version: two groups of participants, a between-participant manipulation
+(or a group difference such as patients vs controls), and several trials per participant. Each simulated experiment
+is analysed by a t test on all trials and by a t test on the participant means.
+
+<Demo
+  title="Trials are not participants"
+  todo="Run the simulation with the defaults. Then raise Trials per cell, then the Participant intercept SD, and run again after each change."
+  insight="The t test on trials claims a precision it does not have: the SD of its estimates across experiments is far larger than the SE it reports, so its 95% intervals miss the truth far more often than 5% of the time. The participant-level analysis reports an honest SE."
+  caption="Each simulated experiment: participants split into two groups (between-participants design), no items. Each participant contributes 2 × Trials per cell trials, all in their group's condition. True model: RT = 500 + participant intercept (SD set by the slider) + effect × c + trial noise (residual SD), c = ±0.5. The ICC is intercept SD² / (intercept SD² + residual SD²): 0.2 with the defaults. The t test on trials is an ordinary regression of RT on c; the t test on participant means is a two-sample t test on one mean per participant. In this balanced design a mixed model with a random intercept per participant gives the same test as the t test on means (see the code below)."
+>
+  <SimulationArena
+    client:visible
+    spec={{ nSubj: 12, nItem: 0, reps: 5, layout: 'between-subjects', beta: [500, 0], subj: { int: 50, slope: 0, cor: 0 }, item: { int: 0, slope: 0, cor: 0 }, sigma: 100 }}
+    analyses={[
+      { id: 'lm', label: 't test on all trials', kind: 'lm' },
+      { id: 'agg', label: 't test on participant means', kind: 'aggregate', by: 'subj' },
+    ]}
+    controls={['reps', 'subj.int', 'sigma', 'nSubj', 'effect']}
+    nsimOptions={[250, 500, 1000, 2000]}
+  />
+</Demo>
+
+We ran this design with 2,000 experiments for each combination of three ICCs and three numbers of trials, adding a
+mixed model with a random intercept per participant, `y ~ c + (1 | subj)` (Satterthwaite t test). The Monte Carlo
+uncertainty of a rate near 5% is about ±1 point:
+
+| ICC | Trials per participant | t test on trials | t test on participant means | Mixed model `(1 \| subj)` |
+|---|---|---|---|---|
+| 0.05 | 2 | 6.7% | 5.2% | 4.1% |
+| 0.05 | 10 | 9.2% | 4.3% | 3.9% |
+| 0.05 | 50 | **28.6%** | 4.4% | 4.4% |
+| 0.2 | 2 | 8.9% | 6.0% | 5.5% |
+| 0.2 | 10 | **23.5%** | 4.3% | 4.3% |
+| 0.2 | 50 | **54.4%** | 5.4% | 5.4% |
+| 0.5 | 2 | 13.2% | 5.9% | 6.0% |
+| 0.5 | 10 | **42.1%** | 4.2% | 4.2% |
+| 0.5 | 50 | **70.6%** | 5.4% | 5.4% |
+
+The three analyses give the same estimate in every experiment; they differ only in the standard error. With an ICC of
+0.2 and 50 trials per participant, the trial-level test reports an average SE of 9.0 ms when the estimates actually
+vary with an SD of 29.7 ms, and its 95% intervals cover the true value in 46% of experiments. The mixed model agrees
+with the t test on means except when its estimate of the participant variance is zero (a
+<Term id="singular-fit">singular fit</Term>), which happens often when both the ICC and the number of trials are
+small; it is then slightly conservative here (computed with `data/sims/pseudoreplication.sim.ts`; results in
+`data/results/pseudoreplication.json`).
+
+## When the predictor varies within units
+
+Pseudoreplication is about the level at which the predictor varies. When every participant does every condition, the
+comparison is made *within* participants, their stable differences cancel, and trials are real information about each
+participant's own effect. Then the trial-level regression is not automatically anticonservative. To see when it is,
+we simulated 16 participants with 20 trials in each of two conditions (participant intercept SD 60 ms, residual SD
+100 ms, no true effect) and analysed 2,000 experiments four ways.
+
+| Analysis | Effect identical for everyone: false positives | Effect varies between participants (SD 40 ms): false positives |
+|---|---|---|
+| Regression on all trials, ignoring participants | 2.9% (conservative) | **15.3%** |
+| Paired t test on participant condition means | 5.3% | 4.7% |
+| Mixed model, random intercepts `(1 \| subj)` | 5.2% | **20.5%** |
+| Mixed model, random slopes `(1 + c \| subj)` | 3.3% | 4.6% |
+
+When everyone has the same effect, ignoring participants only wastes power: the stable differences between
+participants inflate the residual variance, so the trial-level test is conservative. When the effect differs between
+participants, the trial-level regression and the random-intercept model are both anticonservative, the second even
+more so, because it removes the intercept variance from the residual but still counts trials as independent evidence
+about the average effect. The paired t test and the random-slopes model, which both treat the participant as the unit
+of replication for the effect, stay at 5%.
+
+The lesson is the one of the [random slopes](../../specification/random-slopes/) page: for a within-unit effect, the
+units of replication are again the participants as soon as the effect itself differs between them, which it almost
+always does.
+
+<TheMath>
+Take $J$ units per group, $m$ observations per unit, and the random-intercept model
+$y_{ij} = \mu + \beta x_j + u_j + \varepsilon_{ij}$ with $u_j \sim \mathcal N(0, \tau^2)$,
+$\varepsilon_{ij} \sim \mathcal N(0, \sigma^2)$ and the ICC $\rho = \tau^2/(\tau^2 + \sigma^2)$. The difference between
+the two group means has variance
+
+$$
+\operatorname{Var}(\hat\beta) = \frac{2}{J}\left(\tau^2 + \frac{\sigma^2}{m}\right)
+= \frac{2(\tau^2 + \sigma^2)}{Jm}\,\bigl[1 + (m-1)\rho\bigr].
+$$
+
+A t test on all $2Jm$ observations estimates this as about $2(\tau^2 + \sigma^2)/(Jm)$, the first factor only: it
+misses the <Term id="design-effect">design effect</Term> $D = 1 + (m - 1)\rho$. Its standard error is too small by a
+factor $\sqrt{D}$, so with many observations its z statistic under the null is $N(0, D)$ instead of $N(0, 1)$ and the
+false-positive rate is approximately
+
+$$
+P(|t| > 1.96) \approx 2\,\Phi\!\left(-\frac{1.96}{\sqrt{1 + (m - 1)\rho}}\right).
+$$
+
+For $\rho = 0.2$ and $m = 10$, $D = 2.8$ and the rate is 24%; for $\rho = 0.5$ and $m = 50$, $D = 25.5$ and the rate is
+70%, close to the simulated 23.5% and 70.6%. The rate tends to 100% as $m$ grows, for any $\rho > 0$.
+
+The t test on unit means uses the right variance, $\tau^2 + \sigma^2/m$ per mean, and the right degrees of freedom,
+$2J - 2$. A mixed model with a random intercept for the unit estimates $\tau^2$ and $\sigma^2$ separately; in a balanced
+design, when the estimate of $\tau^2$ is positive, its test of $\beta$ is identical to the t test on means, with
+$2J - 2$ degrees of freedom.
+</TheMath>
+
+<ClassicResult cite="hurlbert1984" title="Pseudoreplication and the design of ecological field experiments">
+#### The study
+Hurlbert reviewed 176 experimental studies in ecology, published from 1960 to the early 1980s, and asked of each
+whether the treatments were really replicated and whether the replicates were statistically independent. He named the
+failure **pseudoreplication**: using inferential statistics to test for treatment effects with data from experiments
+in which either the treatments are not replicated (though samples may be) or the replicates are not statistically
+independent. He described several forms of it, among them *simple* pseudoreplication (several samples from one
+experimental unit per treatment, analysed as replicates), *temporal* pseudoreplication (repeated measurements of the
+same units treated as independent) and *sacrificial* pseudoreplication (real replicates exist, but their samples are
+pooled or analysed as if they were independent replicates).
+
+#### What they found
+Pseudoreplication occurred in 27% of the 176 studies, and in 48% of those that applied inferential statistics.
+
+#### Why it matters
+The paper made the experimental unit a central question of design and analysis, first in ecology and then across
+biology. The same problem was later documented in neuroscience: <Cite id="lazic2010" narrative /> found
+pseudoreplication in 12% of the papers in one issue of a leading neuroscience journal and suspected it in a further
+36%; <Cite id="aarts2014" narrative /> found nested data (such as several cells per animal) in 53% of 314 papers from
+five journals and showed that ignoring the nesting can push false-positive rates far above 5%; and
+<Cite id="lazic2018" narrative /> found that only 22% of a sample of animal experiments with treatments applied to
+parents and effects measured in offspring replicated the correct unit, while 46% pseudoreplicated. Mixed models are
+one of the standard remedies these papers recommend.
+
+#### Later critique
+<Cite id="oksanen2001" narrative /> argued that the label was being used too mechanically, for example to dismiss
+large-scale field experiments that cannot be replicated, and that such studies can still be informative when their
+conclusions are limited to what the design supports. The debate is about the scope of inference from unreplicated
+designs, not about whether samples from one unit can be counted as independent replicates: on that point there is no
+disagreement.
+</ClassicResult>
+
+## How to avoid it
+
+1. **Name the experimental unit before analysing.** Ask what was independently randomized or sampled: the
+   participant, the animal, the litter, the culture, the slice, the session. That is the unit whose number limits
+   inference about the treatment.
+2. **List every level between the unit and the measurement.** Cells within slices within animals; trials within
+   sessions within participants. Each level is a potential [grouping factor](../../design/grouping-factors/).
+3. **Analyse at the unit level or model the levels.** Average to one value per unit and condition when the design is
+   simple and balanced ([aggregating first](../aggregation/)), or fit a mixed model with a random effect for the
+   unit (and for each level below it where the data allow). Include random slopes for predictors that vary within
+   units.
+4. **Report N at every level.** "12 mice (6 per group), 18–25 neurons per mouse, 241 neurons in total" lets a reader
+   check that the test used the right N.
+
+<Pitfalls>
+- **Counting cells, neurons, trials, slices, wells or time points as N** for a treatment applied to animals,
+  participants or cultures. The tell-tale sign is a degrees-of-freedom figure far larger than the number of animals or
+  participants.
+- **Pooling after a test for "no difference between animals".** A non-significant test of the between-unit variance
+  has little power and does not license treating observations as independent; the false-positive rate of the
+  pooled test remains inflated.
+- **Thinking more observations per unit will fix it.** It makes the pseudoreplicated analysis worse (the curves above).
+  More units fix it.
+- **Treatments applied above the level of the animal.** When a drug is given to the mother, or a manipulation to a
+  cage, a culture plate or a recording session, that is the experimental unit, and pups, animals or cells within it are
+  pseudoreplicates <Cite id="lazic2018" />.
+- **Hiding the structure.** Reporting "n = 240 cells" without the number of animals makes the analysis impossible to
+  check.
+</Pitfalls>
+
+## Code
+
+One simulated experiment with no true effect, analysed three ways. Python and R draw different random numbers, so
+their results differ; within each language, the mixed model and the t test on animal means agree exactly.
+
+<CodeTabs>
+
+```python
+import numpy as np
+import polars as pl
+from scipy import stats
+from pymer4.models import lmer
+
+rng = np.random.default_rng(11)
+n_per_group, n_cells = 6, 20            # 6 animals per group, 20 cells per animal
+icc = 0.2                               # similarity of cells within an animal
+tau, sigma = np.sqrt(icc), np.sqrt(1 - icc)   # between- and within-animal SDs (total SD 1)
+
+animal = np.repeat(np.arange(2 * n_per_group), n_cells)
+group = (animal >= n_per_group).astype(int)   # first 6 animals control, last 6 treated
+u = rng.normal(0, tau, 2 * n_per_group)       # one random intercept per animal
+y = 0 * group + u[animal] + rng.normal(0, sigma, animal.size)   # no true treatment effect
+df = pl.DataFrame({"y": y, "group": group, "animal": [f"a{a}" for a in animal]})
+
+# 1. Pseudoreplication: every cell treated as an independent replicate (240 "observations").
+print(stats.ttest_ind(y[group == 1], y[group == 0]))
+
+# 2. One mean per animal (12 observations), then a t test.
+means = df.group_by("animal", "group").agg(pl.col("y").mean())
+print(stats.ttest_ind(means.filter(pl.col("group") == 1)["y"], means.filter(pl.col("group") == 0)["y"]))
+
+# 3. Mixed model with a random intercept per animal.
+model = lmer("y ~ group + (1 | animal)", data=df)
+model.fit()
+print(model.result_fit)
+```
+
+```r
+library(lme4)
+library(lmerTest)
+
+set.seed(11)
+n_per_group <- 6; n_cells <- 20        # 6 animals per group, 20 cells per animal
+icc <- 0.2                             # similarity of cells within an animal
+tau <- sqrt(icc); sigma <- sqrt(1 - icc)   # between- and within-animal SDs (total SD 1)
+
+d <- data.frame(animal = rep(1:(2 * n_per_group), each = n_cells))
+d$group <- as.integer(d$animal > n_per_group)  # first 6 animals control, last 6 treated
+u <- rnorm(2 * n_per_group, 0, tau)            # one random intercept per animal
+d$y <- 0 * d$group + u[d$animal] + rnorm(nrow(d), 0, sigma)   # no true treatment effect
+d$animal <- factor(d$animal)
+
+# 1. Pseudoreplication: every cell treated as an independent replicate (240 "observations").
+t.test(y ~ group, data = d, var.equal = TRUE)
+
+# 2. One mean per animal (12 observations), then a t test.
+m <- aggregate(y ~ animal + group, data = d, FUN = mean)
+t.test(y ~ group, data = m, var.equal = TRUE)
+
+# 3. Mixed model with a random intercept per animal.
+fit <- lmer(y ~ group + (1 | animal), data = d)
+summary(fit)$coefficients
+```
+
+</CodeTabs>
+
+In the R run, the t test on cells gave t = −2.19 on 238 df, p = .030: a false positive. The t test on animal means and
+the mixed model both gave t = 1.01 (the sign depends on which group is subtracted) on 10 df, p = .34. In the Python
+run, neither was significant, but again the mixed model reproduced the t test on means to every printed digit
+(t = −0.081, df = 10, p = .937).
+
+To see the false-positive rate rather than one experiment, repeat the experiment many times. The t tests are fast, so
+this loop uses them alone:
+
+<CodeTabs>
+
+```python
+import numpy as np
+from scipy import stats
+
+def experiment(rng, n_per_group=6, n_cells=20, icc=0.2):
+    """p-values of the cell-level and the animal-level t test for one experiment without a true effect."""
+    tau, sigma = np.sqrt(icc), np.sqrt(1 - icc)
+    u = rng.normal(0, tau, (2, n_per_group, 1))                  # group x animal
+    y = u + rng.normal(0, sigma, (2, n_per_group, n_cells))      # group x animal x cell
+    p_cells = stats.ttest_ind(y[1].ravel(), y[0].ravel()).pvalue
+    p_animals = stats.ttest_ind(y[1].mean(axis=1), y[0].mean(axis=1)).pvalue
+    return p_cells, p_animals
+
+rng = np.random.default_rng(1)
+p = np.array([experiment(rng) for _ in range(5000)])
+print("false-positive rate, cells as replicates:", np.mean(p[:, 0] < 0.05))
+print("false-positive rate, animal means:       ", np.mean(p[:, 1] < 0.05))
+```
+
+```r
+experiment <- function(n_per_group = 6, n_cells = 20, icc = 0.2) {
+  tau <- sqrt(icc); sigma <- sqrt(1 - icc)
+  animal <- rep(1:(2 * n_per_group), each = n_cells)
+  group <- as.integer(animal > n_per_group)
+  y <- rnorm(2 * n_per_group, 0, tau)[animal] + rnorm(length(animal), 0, sigma)
+  means <- tapply(y, animal, mean)
+  g <- as.integer(seq_along(means) > n_per_group)
+  c(cells = t.test(y ~ group, var.equal = TRUE)$p.value,
+    animals = t.test(means ~ g, var.equal = TRUE)$p.value)
+}
+set.seed(1)
+p <- replicate(5000, experiment())
+rowMeans(p < 0.05)   # false-positive rates: cells as replicates, animal means
+```
+
+</CodeTabs>
+
+With 20 cells per animal and an ICC of 0.2, the cell-level test gave 37.7% false positives in our Python run and 36.5%
+in our R run; the test on animal means gave 4.9% and 4.8%.
+
+<Reporting>
+State the experimental unit, the number of units per group, the number of observations per unit, and how the analysis
+respects the structure:
+
+> *"Twelve mice were randomly assigned to treatment or vehicle (6 per group); 18–25 neurons were recorded per mouse
+> (241 in total). Because neurons from the same mouse are not independent, firing rates were analysed with a linear
+> mixed model with treatment as a fixed effect and a random intercept for mouse, fitted by REML with lme4 (version …)
+> through pymer4 (version …); the treatment effect was tested with a t test using Satterthwaite's degrees of freedom
+> (lmerTest, version …), which here were close to the number of mice minus two."*
+</Reporting>
+
+<References
+  ids={['hurlbert1984', 'lazic2010', 'lazic2018', 'aarts2014', 'kenny1986', 'oksanen2001']}
+  notes={{
+    hurlbert1984: 'The paper that named the problem, with a taxonomy of its forms that is still useful.',
+    lazic2010: 'Pseudoreplication in neuroscience, with worked examples and the analyses that avoid it.',
+    lazic2018: 'Biological, experimental and observational units: how to decide what N is in animal and cell-culture experiments.',
+    aarts2014: 'Nested data in neuroscience: how common they are, how much they inflate false positives, and multilevel models as the solution.',
+    kenny1986: 'How dependence between observations biases ANOVA tests, and in which direction, for groups, sequences and space.',
+    oksanen2001: 'A critique of the mechanical use of the label for large, unreplicated field experiments.',
+  }}
+/>

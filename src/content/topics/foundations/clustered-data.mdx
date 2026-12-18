@@ -1,0 +1,201 @@
+---
+description: What makes observations non-independent (trials within participants, cells within animals, pupils within classes, participants crossed with items), how the intraclass correlation measures it, and why it decides how much information your data contain.
+status: draft
+updated: 2026-12-18
+---
+import ClusteredDataDemo from '../../../components/demos/foundations/ClusteredDataDemo.tsx';
+
+<TLDR>
+Data are **clustered** when observations come in groups that share something: trials from the same participant,
+neurons from the same animal, pupils from the same class. Observations in a cluster are more alike than observations
+from different clusters, and the <Term id="icc">intraclass correlation (ICC)</Term> measures how much. Clustering means
+that N observations carry less information than N independent ones, sometimes far less. How much less depends on the
+ICC, on the number of observations per cluster, and on whether the predictor you care about varies within or between
+clusters.
+</TLDR>
+
+## Intuition
+
+Almost every dataset in experimental psychology and neuroscience has more rows than independent units. A
+reaction-time experiment with 30 participants and 200 trials each has 6,000 rows, but not 6,000 independent
+observations: each participant has their own typical speed, so if you know one of their trials you can predict the
+next one better than you could predict a trial from someone else. The same is true of several neurons recorded in one
+mouse, several slices from one brain, several sessions of one patient, or several ratings of one face.
+
+A **cluster** is the unit that the observations share, and a variable that identifies the clusters is a
+<Term id="grouping-factor">grouping factor</Term>. Clustering is not a property of the measurement itself; it comes
+from the way the data were collected. It is also not a nuisance that appears only when the clusters are very
+different: even a modest similarity within clusters matters when each cluster contributes many observations, as the
+demo shows.
+
+<Demo
+  title="Same spread, different structure"
+  todo="Move the ICC slider from 0 to 0.6 and watch the participant means and the scatter of pairs. Then, at an ICC of 0.1, raise Trials per participant to 40 and read the design effect."
+  insight="The total spread of the trials stays the same; what changes is how much of it belongs to the participant. Two trials of the same participant correlate by the ICC, and the more trials each participant contributes, the less each extra trial adds: 12 participants with many trials are worth far fewer than 12 × trials independent observations."
+  caption="Twelve simulated participants, each with the same number of trials. Data-generating model: RT = 500 + u (participant) + e (trial), u ~ N(0, τ²), e ~ N(0, σ²), with the total SD fixed at 100 ms: τ = 100 × √ICC and σ = 100 × √(1 − ICC). Right: trials 1 and 2, 3 and 4, … of each participant plotted against each other. The estimated ICC comes from a random-intercept model, y ~ 1 + (1 | subj), fitted by REML in your browser. The design effect and the SEs in the readout use the true variances."
+>
+  <ClusteredDataDemo client:visible />
+</Demo>
+
+With an ICC of 0.3 and 10 trials per participant, the 120 trials are worth about 32 independent ones for estimating
+the overall mean. With an ICC of only 0.1 and 40 trials, the design effect is 4.9: the 480 trials are worth about 98.
+A small ICC is not a reason to ignore clustering when the clusters are large.
+
+## Where clustering comes from
+
+| Structure | Examples | Grouping factors |
+|---|---|---|
+| **Repeated measures** | trials within participants; sessions within patients; days within animals | participant |
+| **Nested sampling** | neurons within animals; cells within cultures; pupils within classes within schools; patients within clinics | animal; culture; class and school ([nested](../../design/nested-crossed/)) |
+| **Crossed sampling** | every participant rates every face; every participant reads every sentence | participant *and* item ([crossed](../../design/nested-crossed/)) |
+| **Time** | trials close in time are more alike (fatigue, learning, drifting attention); repeated scans | participant, plus a [residual correlation](../../beyond-gaussian/residual-structures/) along time |
+| **Space** | neighbouring electrodes, voxels or plots | usually handled outside mixed models, or with a spatial correlation structure |
+
+Most real designs combine several of these: trials within sessions within participants, crossed with stimuli. The
+first modelling step is to list every grouping factor and how they relate ([grouping factors](../../design/grouping-factors/)).
+A grouping factor that is left out does not go away: its similarity is pushed into the residual, where the model
+treats it as independent noise.
+
+## Which N?
+
+Clustering does not reduce the information in your data by the same amount for every question.
+
+- **For a predictor that varies between clusters** (group, genotype, treatment applied to whole animals), the
+  clusters are the units of replication. Ten animals with a hundred cells each are ten replicates for a genotype
+  effect, plus some precision about each animal's mean. Treating the cells as replicates is
+  [pseudoreplication](../pseudoreplication/).
+- **For a predictor that varies within clusters** (condition manipulated trial by trial), each cluster is its own
+  control and the stable differences between clusters cancel out, so trials do add information. But if the effect
+  itself differs between clusters, the number of clusters again limits what you can conclude about the average effect
+  ([random slopes](../../specification/random-slopes/)).
+- **For a continuous predictor that varies both within and between clusters**, the two sources can tell different
+  stories ([within- vs between-unit effects](../within-between/)).
+
+How much information a set of clustered observations carries is summarized by the
+<Term id="design-effect">design effect</Term> and the effective sample size; see
+[design effect and effective sample size](../../design/design-effect/) for planning, and
+[variance components and the ICC](../variance-components/) for estimating and interpreting the ICC itself.
+
+<TheMath>
+The simplest model of clustered data gives each cluster $j$ its own intercept:
+
+$$
+y_{ij} = \mu + u_j + \varepsilon_{ij}, \qquad u_j \sim \mathcal N(0, \tau^2), \qquad \varepsilon_{ij} \sim \mathcal N(0, \sigma^2),
+$$
+
+with $u_j$ and $\varepsilon_{ij}$ independent. Every observation has variance $\tau^2 + \sigma^2$, and two
+observations from the same cluster share $u_j$, so
+
+$$
+\operatorname{Cov}(y_{ij}, y_{i'j}) = \tau^2, \qquad
+\operatorname{Corr}(y_{ij}, y_{i'j}) = \frac{\tau^2}{\tau^2 + \sigma^2} = \rho \;(\text{the ICC}),
+$$
+
+while observations from different clusters are uncorrelated. With $m$ observations in each of $J$ clusters, the
+variance of the overall mean $\bar y$ is
+
+$$
+\operatorname{Var}(\bar y) = \frac{\tau^2 + \sigma^2/m}{J}
+= \frac{\tau^2 + \sigma^2}{Jm}\,\bigl[1 + (m - 1)\rho\bigr].
+$$
+
+The first factor is what the variance would be for $Jm$ independent observations; the bracket is the design effect.
+It grows linearly with the cluster size $m$, and as $m \to \infty$ the variance does not go to zero but to
+$\tau^2 / J$: more observations per cluster cannot replace more clusters. The effective sample size is
+$Jm / [1 + (m - 1)\rho]$.
+
+This covariance pattern, equal variances and one common correlation within a cluster, is called **compound
+symmetry**. It is exactly what a random-intercept model assumes, and it is also the condition under which
+repeated-measures ANOVA is valid without corrections ([from rmANOVA to mixed models](../anova-to-lmm/)).
+</TheMath>
+
+## Ways to deal with clustered data
+
+All of the following are legitimate in the right setting. The rest of this site is about the last one.
+
+| Approach | What it does | Good when | Limits |
+|---|---|---|---|
+| **Aggregate first** | One summary per cluster (and condition), then an ordinary test | one grouping factor, balanced data, the question is about cluster means | wastes information with unequal cluster sizes; cannot handle two crossed grouping factors; see [aggregating first](../aggregation/) |
+| **Cluster dummies** ("fixed effects" in econometrics) | One parameter per cluster | the clusters themselves are of interest; within-cluster effects only | between-cluster predictors cannot be estimated; conclusions are about these clusters |
+| **Cluster-robust SEs, GEE** | Ordinary regression estimates, standard errors corrected for clustering | many clusters; population-averaged questions | unreliable with few clusters; no estimates of how clusters differ |
+| **Mixed models** | Clusters as a random sample, with their variance estimated | most repeated-measures and multilevel designs, crossed factors, unbalanced data | assumptions about the random-effects distribution; can be hard to fit with many variance parameters |
+
+<Pitfalls>
+- **Counting rows as the sample size.** The number of independent units is the number of clusters at the level where
+  your predictor varies, not the number of rows. Report both.
+- **"The ICC is small, so clustering does not matter."** The design effect is 1 + (m − 1) × ICC: an ICC of 0.05 with
+  100 trials per participant gives a design effect near 6.
+- **Forgetting a grouping factor.** Items, sessions, litters, cultures, recording days and experimenters are often
+  grouping factors too. Ask, for every pair of observations, what they share.
+- **Testing whether clustering exists before modelling it.** A non-significant test of the cluster variance does not
+  show that it is zero, and the decision changes the test of everything else. If the design has clusters, model them.
+- **Clustering that the model cannot see.** Data averaged over a session and then analysed per trial, or trial
+  numbers recycled across participants, can hide the structure. Check that every cluster has a unique identifier
+  ([long-format data](../../design/long-format/)).
+</Pitfalls>
+
+## Code
+
+Simulate trials from participants with a chosen ICC, then estimate the ICC with a random-intercept model.
+
+<CodeTabs>
+
+```python
+import numpy as np
+import polars as pl
+from pymer4.models import lmer
+
+rng = np.random.default_rng(7)
+n_subj, n_trials = 30, 20
+icc, total_sd = 0.3, 100
+tau = total_sd * np.sqrt(icc)          # between-participant SD
+sigma = total_sd * np.sqrt(1 - icc)    # within-participant (trial-to-trial) SD
+
+subj = np.repeat(np.arange(n_subj), n_trials)
+u = rng.normal(0, tau, n_subj)         # one random intercept per participant
+rt = 500 + u[subj] + rng.normal(0, sigma, subj.size)
+df = pl.DataFrame({"rt": rt, "subj": [f"s{s}" for s in subj]})
+
+model = lmer("rt ~ 1 + (1 | subj)", data=df)
+model.fit()
+print(model.ranef_var)                 # SDs of the participant intercepts and the residual
+v = model.ranef_var["estimate"].to_numpy() ** 2
+print("ICC:", v[0] / v.sum())
+print("design effect:", 1 + (n_trials - 1) * v[0] / v.sum())
+```
+
+```r
+library(lme4)
+
+set.seed(7)
+n_subj <- 30; n_trials <- 20
+icc <- 0.3; total_sd <- 100
+tau <- total_sd * sqrt(icc)          # between-participant SD
+sigma <- total_sd * sqrt(1 - icc)    # within-participant (trial-to-trial) SD
+
+d <- data.frame(subj = factor(rep(1:n_subj, each = n_trials)))
+u <- rnorm(n_subj, 0, tau)           # one random intercept per participant
+d$rt <- 500 + u[d$subj] + rnorm(nrow(d), 0, sigma)
+
+fit <- lmer(rt ~ 1 + (1 | subj), data = d)
+vc <- as.data.frame(VarCorr(fit))    # variances of the intercepts and the residual
+vc
+icc_hat <- vc$vcov[1] / sum(vc$vcov)
+icc_hat
+1 + (n_trials - 1) * icc_hat         # design effect for the overall mean
+```
+
+</CodeTabs>
+
+In one run, the Python code estimated the ICC at 0.26 and the R code at 0.34, for a true value of 0.3: with 30
+participants, an ICC is estimated with considerable uncertainty.
+
+<References
+  ids={['kenny1986', 'aarts2014', 'lazic2010', 'gelman2007']}
+  notes={{
+    kenny1986: 'A classic treatment of the three ways observations become dependent (groups, sequences, space) and what each does to ANOVA.',
+    aarts2014: 'Nested data in neuroscience (cells within animals), how common they are, and how much they inflate false positives when ignored.',
+    lazic2010: 'Worked neuroscience examples of non-independence and the analyses that respect it.',
+    gelman2007: 'A textbook introduction to multilevel models, with many examples of clustered data.',
+  }}
+/>

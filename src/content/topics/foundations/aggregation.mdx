@@ -1,0 +1,230 @@
+---
+description: Averaging to one value per participant (and condition) before testing - when it gives exactly the mixed-model answer, when it throws away information, and when it answers the wrong question (items, continuous within-person predictors, non-linear outcomes).
+status: draft
+updated: 2026-12-18
+---
+import AggregationDemo from '../../../components/demos/foundations/AggregationDemo.tsx';
+
+<TLDR>
+Averaging the trials of each participant (in each condition) and testing the averages is the oldest cure for
+[pseudoreplication](../pseudoreplication/), and it is a valid one: it makes the participant the unit of analysis.
+With balanced data, one grouping factor and a linear model it gives **exactly** the same test as the corresponding mixed
+model. It **loses power** when participants contribute very different numbers of trials, because every mean counts
+the same however noisy it is. And it gives the **wrong answer** when there is a second random factor such as items,
+when the predictor of interest varies from trial to trial, or when the outcome is not on a scale where averaging is
+harmless (accuracy near ceiling, skewed reaction times).
+</TLDR>
+
+## Intuition
+
+Aggregating is a two-stage analysis. Stage one summarizes each participant: a mean per condition, a difference score,
+a slope. Stage two treats those summaries as the data, one row per participant, and runs a t test, an ANOVA or a
+regression. The by-participant (F1) analysis of psycholinguistics, the averaging of trials into ERPs per participant
+and condition, and the two-level "summary statistics" analysis of fMRI all follow this pattern.
+
+A mixed model does both stages at once. The difference is in how much each participant's summary is trusted. Stage two
+of an aggregated analysis trusts every participant's mean equally. A mixed model knows that a mean of 3 trials is
+noisier than a mean of 60 and weights it accordingly, and it can model the trials themselves, with predictors that
+change from trial to trial and with more than one grouping factor.
+
+## When it is exactly right
+
+If every participant contributes the same number of trials to every cell of the design, the only grouping factor is
+the participant, and the model is linear, the aggregated analysis and the mixed model give the same estimate, the same
+standard error, the same degrees of freedom and the same p-value. For one within-participant factor with two levels,
+the paired t test on the condition means is the mixed model `y ~ c + (1 + c | subj)` fitted to the trials. In one
+simulated dataset (20 participants, 15 trials per condition) we checked this in R: both gave an effect of 16.48 ms, an
+SE of 9.67 ms, t = 1.705 on 19 df and p = .104. The same holds for a between-participant comparison (t test on
+participant means and `y ~ group + (1 | subj)`; see the code on the [pseudoreplication](../pseudoreplication/) page)
+and for repeated-measures ANOVA ([from rmANOVA to mixed models](../anova-to-lmm/)).
+
+The one exception is when the mixed model estimates a variance at exactly zero (a [singular fit](../../estimation/singular-fits/)):
+the two analyses then part ways, usually only slightly. In balanced designs like these, aggregating is a perfectly good
+analysis, and simpler to explain <Cite id="murtaugh2007" />.
+
+<Demo
+  title="Aggregate first, or model the trials?"
+  todo="With Unequal trials and the default between-participant SD of 20 ms, press Run 400 experiments and compare the SD of the estimates. Then switch to Equal (21 each) and run again; then go back to Unequal, set the between-participant SD to 60 ms and run again."
+  insight="With equal trial counts the two analyses coincide. With unequal counts both stay valid, but the mixed model is more precise because it gives noisy participant means less weight; the advantage shrinks when participants differ so much that every mean is dominated by the between-participant variation."
+  caption="Two groups of 12 participants (a between-participant comparison). Each participant's trials: RT = 500 + effect × c + u + e, with c = −0.5 or +0.5 for the two groups, u ~ N(0, τ²) the participant's deviation and e ~ N(0, 100²) trial noise. Trials per participant: 2, 3, 4, 6, 8, 12, 16, 24, 32, 40, 50 and 60 in each group (Unequal), or 21 for everyone (Equal). Analyses: a pooled-variance t test on the 24 participant means, and the mixed model rt ~ c + (1 | subj) fitted by REML in your browser, tested with Satterthwaite's df."
+>
+  <AggregationDemo client:visible />
+</Demo>
+
+We ran the demo's scenarios with 2,000 experiments each (`data/sims/aggregation.sim.ts`):
+
+| Trials per participant | Between-participant SD | SD of the estimates: t test on means / mixed model | False positives (no effect) | Power for a 40 ms difference |
+|---|---|---|---|---|
+| Equal (21) | 20 ms | 11.9 / 11.9 ms | 4.1% / 4.0% | 89% / 89% |
+| Unequal (2 to 60) | 20 ms | 16.7 / 13.0 ms | 4.2% / 4.7% | **61% / 81%** |
+| Unequal (2 to 60) | 60 ms | 27.6 / 26.7 ms | 3.6% / 4.0% | 26% / 27% |
+
+With equal trial counts the two analyses gave the same p-value in 97% of experiments; the others were the
+experiments in which the mixed model estimated the participant variance at zero. With unequal counts and modest
+differences between participants, the mixed model's estimates were 22% less variable, which bought 20 points of
+power. Both analyses kept the false-positive rate at or below 5%: aggregating with unequal counts is wasteful, not
+invalid. Any single dataset can go either way, as the code below shows.
+
+## When it loses information
+
+- **Unequal numbers of trials** per participant or per cell, after exclusions of errors, outliers or artefacts: every
+  mean gets the same weight however many trials it rests on (the demo).
+- **Missing cells.** A participant without data in one condition drops out of a paired t test or a
+  repeated-measures ANOVA entirely; a mixed model uses the cells they do have ([missing and unbalanced data](../../design/missing-unbalanced/)).
+- **Trial-level covariates** such as trial number, the previous trial's condition, or a stimulus property cannot
+  enter an analysis of means, and the variance they explain stays in the error term.
+- **Variability itself.** Averaging discards how much participants vary from trial to trial, which is sometimes the
+  quantity of interest ([location-scale models](../../beyond-gaussian/location-scale/)).
+
+## When it gives the wrong answer
+
+- **A second random factor.** Averaging each participant's trials over items, then testing across participants (F1),
+  treats the items as fixed: the conclusion holds for these items only, and when items differ in how strongly they show
+  the effect the false-positive rate climbs. In the arena of the
+  [random-structure comparison](../../specification/compare-random-structures/), the by-participant t test gave 8.9%
+  false positives and the by-item test 7.5% when both participants and items varied in the effect. No aggregation
+  handles two crossed random factors at once; that was the original motivation for crossed random effects
+  <Cite id="clark1973" /> <Cite id="baayen2008" />. See [stimuli as a random factor](../../design/stimuli-random/).
+- **Predictors that vary within participants.** If the predictor is continuous and changes from trial to trial
+  (stimulus intensity, pupil size before the trial, time on task), averaging it per participant leaves only the
+  *between*-participant association: "people with larger average pupils respond faster" instead of "on trials with
+  larger pupils, people respond faster". The two can differ in size and even in sign, the ecological fallacy; see
+  [within- vs between-unit effects](../within-between/).
+- **Outcomes on a non-linear scale.** The mean of proportions correct near ceiling, or the mean of skewed reaction
+  times, is not the quantity a linear model on the trials would estimate, and an ANOVA on proportions can produce
+  spurious effects and interactions <Cite id="jaeger2008" />. Model the trials with the right distribution instead
+  ([logistic mixed models](../../beyond-gaussian/logistic-glmm/), [RT models](../../beyond-gaussian/rt-models/)).
+- **When the number of trials is itself informative.** If participants with larger effects also have more valid
+  trials (or fewer), an unweighted average of participants and a precision-weighted average estimate different
+  quantities. Neither is wrong, but you should know which one you are reporting.
+
+<TheMath>
+Let participant $j$ contribute $n_j$ trials with mean $\bar y_j$, from the model
+$y_{ij} = \mu + u_j + \varepsilon_{ij}$, $u_j \sim \mathcal N(0, \tau^2)$, $\varepsilon_{ij} \sim \mathcal N(0, \sigma^2)$.
+Then
+
+$$
+\operatorname{Var}(\bar y_j) = \tau^2 + \frac{\sigma^2}{n_j}.
+$$
+
+The aggregated analysis estimates $\mu$ by the unweighted average of the $J$ participant means, whose variance is
+$\frac{1}{J^2}\sum_j (\tau^2 + \sigma^2/n_j)$, and estimates that variance from the spread of the means, which is
+valid: the means are independent.
+
+The best linear unbiased estimate weights each mean by the inverse of its variance,
+
+$$
+\hat\mu = \frac{\sum_j w_j \bar y_j}{\sum_j w_j}, \qquad w_j = \frac{1}{\tau^2 + \sigma^2/n_j},
+\qquad \operatorname{Var}(\hat\mu) = \frac{1}{\sum_j w_j},
+$$
+
+which is what the mixed model computes, with $\tau^2$ and $\sigma^2$ replaced by their REML estimates. If all $n_j$
+are equal, the weights are equal and the two estimates coincide. If $\tau^2$ is large compared with $\sigma^2/n_j$
+for every participant, the weights are nearly equal too; the gain from modelling the trials is largest when the trial
+noise dominates and the $n_j$ differ a lot. A group comparison works the same way within each group.
+</TheMath>
+
+<Choosing>
+- **Aggregate when:** one grouping factor, balanced or nearly balanced data, categorical predictors that vary within
+  or between participants, an outcome for which a mean is a sensible summary. The analysis is simple, robust and exact.
+- **Model the trials when:** trial counts differ a lot; cells are missing; there are items or other crossed factors;
+  predictors vary from trial to trial; the outcome is binary, a count, a rating, or strongly skewed; you want to
+  estimate how participants differ, not only the average.
+- **Never:** aggregate over one random factor and then treat the result as if it generalized over it.
+</Choosing>
+
+<Pitfalls>
+- **Aggregating over items and reporting the F1 test alone.** It answers a question about these items only.
+- **Averaging a continuous within-participant predictor** and reading the between-participant slope as the
+  within-participant effect.
+- **Averaging proportions or percentages near 0 or 1** and running an ANOVA on them.
+- **Comparing participants' means without saying how many trials each rests on.** Report the range of trials per
+  participant and cell after exclusions.
+- **Believing a mixed model and an aggregated analysis must disagree.** In balanced designs they are the same test;
+  when they differ, find out why (unbalance, a singular fit, a different random-effects structure) before choosing.
+</Pitfalls>
+
+## Code
+
+One experiment from the demo's Unequal scenario, with a true difference of 40 ms, analysed both ways.
+
+<CodeTabs>
+
+```python
+import numpy as np
+import polars as pl
+from scipy import stats
+from pymer4.models import lmer
+
+rng = np.random.default_rng(5)
+trials = [2, 3, 4, 6, 8, 12, 16, 24, 32, 40, 50, 60]   # trials per participant, in each group
+tau, sigma, effect = 20, 100, 40                        # between-participant SD, trial SD, group difference (ms)
+
+rows = []
+for g, c in enumerate([-0.5, 0.5]):                     # group A, group B
+    for j, n in enumerate(trials):
+        u = rng.normal(0, tau)                          # the participant's own deviation
+        rt = 500 + effect * c + u + rng.normal(0, sigma, n)
+        rows += [{"rt": v, "c": c, "subj": f"g{g}s{j}"} for v in rt]
+df = pl.DataFrame(rows)
+
+# Aggregate first: one mean per participant, every participant weighted equally.
+means = df.group_by("subj", "c").agg(pl.col("rt").mean())
+print(stats.ttest_ind(means.filter(pl.col("c") > 0)["rt"], means.filter(pl.col("c") < 0)["rt"]))
+
+# Mixed model: each participant weighted by the precision of their mean.
+model = lmer("rt ~ c + (1 | subj)", data=df)
+model.fit()
+print(model.result_fit)
+```
+
+```r
+library(lme4)
+library(lmerTest)
+
+set.seed(5)
+trials <- c(2, 3, 4, 6, 8, 12, 16, 24, 32, 40, 50, 60)   # trials per participant, in each group
+tau <- 20; sigma <- 100; effect <- 40                     # between-participant SD, trial SD, group difference (ms)
+
+d <- do.call(rbind, lapply(1:24, function(j) {
+  c <- if (j <= 12) -0.5 else 0.5                           # group A, group B
+  n <- trials[(j - 1) %% 12 + 1]
+  u <- rnorm(1, 0, tau)                                     # the participant's own deviation
+  data.frame(subj = j, c = c, rt = 500 + effect * c + u + rnorm(n, 0, sigma))
+}))
+d$subj <- factor(d$subj)
+
+# Aggregate first: one mean per participant, every participant weighted equally.
+m <- aggregate(rt ~ subj + c, data = d, FUN = mean)
+t.test(rt ~ c, data = m, var.equal = TRUE)
+
+# Mixed model: each participant weighted by the precision of their mean.
+fit <- lmer(rt ~ c + (1 | subj), data = d)
+summary(fit)$coefficients
+```
+
+</CodeTabs>
+
+In our R run, the t test on means gave a difference of 49.1 ms, t = 2.62 on 22 df, p = .016, and the mixed model
+51.5 ms, t = 3.29 on 15 df, p = .005. In our Python run the order was reversed: t = 3.28, p = .003 for the means and
+t = 2.98, p = .010 for the mixed model. One dataset says little; the simulation above shows the average advantage.
+
+<Reporting>
+If you aggregate, say what was averaged, over what, and how many observations each average rests on:
+
+> *"For each participant, we averaged correct-trial reaction times per condition (after exclusions, 31 to 40 trials
+> per participant and condition) and compared conditions with a paired t test."*
+
+If you model the trials instead, describe the model and, where an aggregated analysis is the field's convention, say
+why it was not used (unequal trial counts, items as a random factor, a trial-level predictor).
+</Reporting>
+
+<References
+  ids={['murtaugh2007', 'clark1973', 'baayen2008', 'jaeger2008']}
+  notes={{
+    murtaugh2007: 'A defence of simple analyses: for many designs, analysing the means of the experimental units is as good as a mixed model.',
+    clark1973: 'Why averaging over items and testing across participants does not generalize to other items.',
+    baayen2008: 'Crossed random effects for participants and items as the alternative to separate F1 and F2 analyses.',
+    jaeger2008: 'Why ANOVAs on proportions mislead, and logistic mixed models as the alternative.',
+  }}
+/>

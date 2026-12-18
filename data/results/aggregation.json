@@ -1,0 +1,194 @@
+{
+ "equal_tau20_effect0": {
+  "counts": "equal",
+  "tau": 20,
+  "effect": 0,
+  "nsim": 2000,
+  "aggregate": {
+   "n": 2000,
+   "mean": 0.1981723575003342,
+   "sd": 11.920558306802581,
+   "meanSE": 11.987759956949898,
+   "reject": 0.0405,
+   "truth": 0
+  },
+  "mixed": {
+   "n": 2000,
+   "mean": 0.1981723575003481,
+   "sd": 11.92055830680259,
+   "meanSE": 12.006795836426468,
+   "reject": 0.0395,
+   "truth": 0
+  },
+  "singularRate": 0.032,
+  "sameP": 0.969
+ },
+ "equal_tau20_effect40": {
+  "counts": "equal",
+  "tau": 20,
+  "effect": 40,
+  "nsim": 2000,
+  "aggregate": {
+   "n": 2000,
+   "mean": 40.19817235750034,
+   "sd": 11.920558306802576,
+   "meanSE": 11.987759956949896,
+   "reject": 0.891,
+   "truth": 40
+  },
+  "mixed": {
+   "n": 2000,
+   "mean": 40.19817235750036,
+   "sd": 11.92055830680259,
+   "meanSE": 12.006795840476931,
+   "reject": 0.891,
+   "truth": 40
+  },
+  "singularRate": 0.032,
+  "sameP": 0.9865
+ },
+ "equal_tau60_effect0": {
+  "counts": "equal",
+  "tau": 60,
+  "effect": 0,
+  "nsim": 2000,
+  "aggregate": {
+   "n": 2000,
+   "mean": 0.5317136561817085,
+   "sd": 26.03163760700071,
+   "meanSE": 25.76651681324541,
+   "reject": 0.0455,
+   "truth": 0
+  },
+  "mixed": {
+   "n": 2000,
+   "mean": 0.5317136561816951,
+   "sd": 26.0316376070007,
+   "meanSE": 25.7665167801976,
+   "reject": 0.0455,
+   "truth": 0
+  },
+  "singularRate": 0,
+  "sameP": 1
+ },
+ "equal_tau60_effect40": {
+  "counts": "equal",
+  "tau": 60,
+  "effect": 40,
+  "nsim": 2000,
+  "aggregate": {
+   "n": 2000,
+   "mean": 40.53171365618161,
+   "sd": 26.031637607000718,
+   "meanSE": 25.76651681324541,
+   "reject": 0.3155,
+   "truth": 40
+  },
+  "mixed": {
+   "n": 2000,
+   "mean": 40.531713656181516,
+   "sd": 26.031637607000746,
+   "meanSE": 25.766516807271817,
+   "reject": 0.3155,
+   "truth": 40
+  },
+  "singularRate": 0,
+  "sameP": 1
+ },
+ "unequal_tau20_effect0": {
+  "counts": "unequal",
+  "tau": 20,
+  "effect": 0,
+  "nsim": 2000,
+  "aggregate": {
+   "n": 2000,
+   "mean": -0.03487871615737424,
+   "sd": 16.682106854881333,
+   "meanSE": 16.863340692263204,
+   "reject": 0.0415,
+   "truth": 0
+  },
+  "mixed": {
+   "n": 2000,
+   "mean": 0.0774153524671418,
+   "sd": 13.00202283931957,
+   "meanSE": 13.038106054656538,
+   "reject": 0.0465,
+   "truth": 0
+  },
+  "singularRate": 0.0565,
+  "sameP": 0
+ },
+ "unequal_tau20_effect40": {
+  "counts": "unequal",
+  "tau": 20,
+  "effect": 40,
+  "nsim": 2000,
+  "aggregate": {
+   "n": 2000,
+   "mean": 39.965121283842606,
+   "sd": 16.68210685488133,
+   "meanSE": 16.863340692263208,
+   "reject": 0.6115,
+   "truth": 40
+  },
+  "mixed": {
+   "n": 2000,
+   "mean": 40.07741536714264,
+   "sd": 13.002022837109873,
+   "meanSE": 13.03810605112683,
+   "reject": 0.8135,
+   "truth": 40
+  },
+  "singularRate": 0.0565,
+  "sameP": 0.0275
+ },
+ "unequal_tau60_effect0": {
+  "counts": "unequal",
+  "tau": 60,
+  "effect": 0,
+  "nsim": 2000,
+  "aggregate": {
+   "n": 2000,
+   "mean": 0.027981686678019344,
+   "sd": 27.597801912205437,
+   "meanSE": 28.382767453840227,
+   "reject": 0.036,
+   "truth": 0
+  },
+  "mixed": {
+   "n": 2000,
+   "mean": -0.07173222580011474,
+   "sd": 26.70186757354861,
+   "meanSE": 27.40470816449789,
+   "reject": 0.04,
+   "truth": 0
+  },
+  "singularRate": 0,
+  "sameP": 0.0005
+ },
+ "unequal_tau60_effect40": {
+  "counts": "unequal",
+  "tau": 60,
+  "effect": 40,
+  "nsim": 2000,
+  "aggregate": {
+   "n": 2000,
+   "mean": 40.02798168667797,
+   "sd": 27.597801912205412,
+   "meanSE": 28.382767453840227,
+   "reject": 0.26,
+   "truth": 40
+  },
+  "mixed": {
+   "n": 2000,
+   "mean": 39.928267779445626,
+   "sd": 26.701867555725435,
+   "meanSE": 27.40470817893291,
+   "reject": 0.272,
+   "truth": 40
+  },
+  "singularRate": 0,
+  "sameP": 0.011
+ }
+}

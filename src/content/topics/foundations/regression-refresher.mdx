@@ -1,0 +1,170 @@
+---
+description: The linear regression model in the notation used on the rest of the site - coefficients, dummy coding, interactions, centring, residuals and the independence assumption that mixed models relax.
+status: draft
+updated: 2026-12-18
+---
+import RegressionDemo from '../../../components/demos/foundations/RegressionDemo.tsx';
+
+<TLDR>
+A mixed model is a linear regression with extra terms for the grouping factors, so everything about reading regression
+coefficients carries over. Each coefficient is the change in the predicted outcome for a one-unit change in its
+predictor **with the other predictors held at zero**, which is why dummy coding, centring and interactions change what
+the coefficients mean without changing the model's predictions. The one assumption a mixed model is built to relax is
+that the residuals are independent.
+</TLDR>
+
+## The model
+
+A linear regression predicts an outcome $y_i$ (observation $i$) from predictors $x_{1i}, x_{2i}, \dots$:
+
+$$
+y_i = \beta_0 + \beta_1 x_{1i} + \beta_2 x_{2i} + \dots + \varepsilon_i, \qquad \varepsilon_i \sim \mathcal N(0, \sigma^2) \text{ independently.}
+$$
+
+In matrix form, with one row per observation, $\mathbf y = \mathbf X \boldsymbol\beta + \boldsymbol\varepsilon$. The
+**model matrix** $\mathbf X$ has a column of ones for the intercept and one column per coefficient. Least squares
+gives $\hat{\boldsymbol\beta} = (\mathbf X^\top \mathbf X)^{-1} \mathbf X^\top \mathbf y$, with covariance matrix
+$\hat\sigma^2 (\mathbf X^\top \mathbf X)^{-1}$, whose diagonal holds the squared standard errors. The **residuals**
+$y_i - \hat y_i$ estimate the $\varepsilon_i$, and $\hat\sigma$ (the residual SD) is their SD with $n - p$ degrees of
+freedom for $p$ coefficients.
+
+In R's formula language, which lme4 and pymer4 share, `rt ~ group * days` means an intercept, a column for `group`,
+a column for `days` and a column for their product (`group:days`). The intercept is implicit.
+
+## What a coefficient means
+
+- **The intercept** $\beta_0$ is the predicted outcome when every predictor is zero. Whether that is meaningful
+  depends on where zero is: day 0 of a sleep-restriction study is meaningful, an age of 0 or a reaction time of 0 is
+  not. Centring a predictor (subtracting its mean) moves zero to the average.
+- **A categorical predictor** with $k$ levels becomes $k - 1$ columns. With **treatment (dummy) coding**, one level
+  is the reference (coded 0) and each coefficient is a difference from it. With **deviation coding** (−0.5 / +0.5 for
+  two levels) the coefficient is still the difference between the levels, but the intercept becomes the average of the
+  two. See [contrast coding](../../specification/contrast-coding/).
+- **An interaction** $\beta_3 x_1 x_2$ lets the effect of $x_1$ depend on $x_2$. Once it is in the model, the
+  coefficient of $x_1$ is the effect of $x_1$ **when $x_2 = 0$**, a "simple effect", not an average or main effect.
+  This is the single most common source of misread coefficients.
+
+<Demo
+  title="Same lines, different coefficients"
+  todo="Switch Group coding between Treatment and Deviation and watch which rows of the table change. Then switch Days to Centred. Finally untick the interaction."
+  insight="Recoding and centring change what each coefficient means, and so its estimate, SE and p-value, but not the fitted lines. With an interaction in the model, the group coefficient is the group difference at days = 0, wherever you put zero."
+  caption="Sixty simulated participants (30 per group), one observation each. True model: RT = 280 + 12 × days − 10 × caffeine + (slope difference) × caffeine × days + noise, noise N(0, 30²), caffeine = 0 for placebo and 1 for caffeine, days drawn uniformly from 0 to 9. Fitted by ordinary least squares in your browser."
+>
+  <RegressionDemo client:visible />
+</Demo>
+
+With a slope difference, the two groups' lines diverge, so "the effect of caffeine" depends on the day: small at day 0,
+larger later. The group coefficient reports it at whichever day is coded 0. Centring days at their mean makes the
+group coefficient the difference at an average day, and with deviation coding the days coefficient becomes the slope
+averaged over the groups. None of this changes the fitted lines, the residuals or the test of the interaction.
+
+## The assumptions, and which one mixed models relax
+
+In rough order of how much they matter for the coefficients and their tests:
+
+1. **The model is right**: the relationship is linear in the coefficients, and the relevant predictors and
+   interactions are included.
+2. **Independence**: the residuals of different observations are unrelated. Repeated measures, trials within
+   participants, items shared across participants all violate it, and the standard errors are then wrong, usually
+   too small ([clustered data](../clustered-data/), [pseudoreplication](../pseudoreplication/)).
+3. **Equal variance** of the residuals across predictors and groups.
+4. **Normality** of the residuals, which matters least for the estimates and most for prediction intervals and very
+   small samples.
+
+A mixed model keeps the regression part, $\mathbf X \boldsymbol\beta$, and adds terms for the grouping factors,
+$\mathbf Z \mathbf b$, whose values are random effects with their own variances. Their job is to absorb the
+dependence that assumption 2 forbids. See [the mixed model in matrix form](../model-matrix-form/) and
+[pooling](../pooling/).
+
+## Notation used on this site
+
+| Symbol | Meaning |
+|---|---|
+| $y_{ij}$ or $y_{si}$ | the outcome of observation $i$ in group $j$ (or participant $s$) |
+| $\mathbf X$, $\boldsymbol\beta$ | fixed-effects model matrix and coefficients |
+| $\mathbf Z$, $\mathbf b$ (or $u$) | random-effects model matrix and random effects |
+| $\sigma$ | residual SD (trial-to-trial variation) |
+| $\tau$ | SD of a random effect (between-participant or between-item variation) |
+| $\rho$ | a correlation between random effects, or the ICC, as stated on each page |
+| $c$ | a two-level condition coded −0.5 / +0.5 |
+
+<Pitfalls>
+- **Reading the coefficient of a predictor that is in an interaction as its main effect.** It is the effect where
+  the other predictor is zero. Centre continuous predictors and use deviation or sum coding for factors when you want
+  coefficients that describe average effects ([centring and scaling](../../specification/centering-scaling/)).
+- **Interpreting an intercept at an impossible zero** (age 0, a stimulus intensity of 0 that was never presented).
+- **Comparing coefficients across models with different coding** as if they estimated the same quantity.
+- **Fitting a regression to repeated measures** with one row per trial and reading its p-values. The coefficients
+  may be fine; the standard errors are not.
+</Pitfalls>
+
+## Code
+
+The demo's model, fitted twice: with treatment coding and days as measured, then with deviation coding and centred
+days. pymer4 provides `lm`, a front end to R's `lm()`.
+
+<CodeTabs>
+
+```python
+import numpy as np
+import polars as pl
+from pymer4.models import lm
+
+rng = np.random.default_rng(1)
+n = 60
+group = np.repeat(["placebo", "caffeine"], n // 2)
+days = rng.integers(0, 10, n)
+caffeine = (group == "caffeine").astype(float)
+rt = 280 + 12 * days - 10 * caffeine - 6 * caffeine * days + rng.normal(0, 30, n)
+df = pl.DataFrame({"rt": rt, "days": days, "group": group})
+
+# Treatment coding (placebo as reference) and days as measured.
+model = lm("rt ~ group * days", data=df)
+model.set_factors({"group": ["placebo", "caffeine"]})   # level order: the first is the reference
+model.fit()
+print(model.result_fit)
+
+# Deviation coding (-0.5 / +0.5) and days centred: same fitted lines, different coefficients.
+df = df.with_columns(
+    g=pl.when(pl.col("group") == "caffeine").then(0.5).otherwise(-0.5),
+    days_c=pl.col("days") - pl.col("days").mean(),
+)
+model2 = lm("rt ~ g * days_c", data=df)
+model2.fit()
+print(model2.result_fit)
+```
+
+```r
+set.seed(1)
+n <- 60
+d <- data.frame(group = factor(rep(c("placebo", "caffeine"), each = n / 2), levels = c("placebo", "caffeine")),
+                days = sample(0:9, n, replace = TRUE))
+caffeine <- as.numeric(d$group == "caffeine")
+d$rt <- 280 + 12 * d$days - 10 * caffeine - 6 * caffeine * d$days + rnorm(n, 0, 30)
+
+# Treatment coding (placebo as reference, the first level) and days as measured.
+fit1 <- lm(rt ~ group * days, data = d)
+summary(fit1)$coefficients
+
+# Deviation coding (-0.5 / +0.5) and days centred: same fitted lines, different coefficients.
+d$g <- ifelse(d$group == "caffeine", 0.5, -0.5)
+d$days_c <- d$days - mean(d$days)
+fit2 <- lm(rt ~ g * days_c, data = d)
+summary(fit2)$coefficients
+all.equal(fitted(fit1), fitted(fit2))   # the same model, reparameterized
+```
+
+</CodeTabs>
+
+In our Python run, the caffeine coefficient was −16.8 ms (p = .17) with treatment coding, the difference at day 0,
+and −39.7 ms (p &lt; .001) with centred days, the difference at the average day; the interaction was −5.1 ms per day
+(p = .028) in both. The R run, with different random numbers, showed the same pattern: 3.8 ms (p = .80) at day 0,
+−43.0 ms (p &lt; .001) at the average day, and an identical interaction (−9.3 ms per day) in both parameterizations.
+
+<References
+  ids={['gelman2007', 'schad2020']}
+  notes={{
+    gelman2007: 'Regression from the ground up, with centring, interactions and the step from regression to multilevel models.',
+    schad2020: 'How contrast coding determines what each coefficient tests, in linear and linear mixed models.',
+  }}
+/>

@@ -1,0 +1,796 @@
+{
+ "between_icc0.05_trials2": {
+  "icc": 0.05,
+  "trialsPerParticipant": 2,
+  "spec": {
+   "nSubj": 12,
+   "nItem": 0,
+   "reps": 1,
+   "layout": "between-subjects",
+   "beta": [
+    500,
+    0
+   ],
+   "subj": {
+    "int": 22.941573387056177,
+    "slope": 0,
+    "cor": 0
+   },
+   "item": {
+    "int": 0,
+    "slope": 0,
+    "cor": 0
+   },
+   "sigma": 100
+  },
+  "nsim": 2000,
+  "summaries": [
+   {
+    "id": "lm",
+    "label": "t test on trials",
+    "n": 2000,
+    "failed": 0,
+    "rejectRate": 0.0665,
+    "rejectSE": 0.005571254347092763,
+    "meanEstimate": 0.6296185755042191,
+    "bias": 0.6296185755042191,
+    "sdEstimate": 43.878796958877125,
+    "meanSE": 41.17097185143694,
+    "coverage": 0.9335,
+    "singularRate": 0
+   },
+   {
+    "id": "agg",
+    "label": "t test on participant means",
+    "n": 2000,
+    "failed": 0,
+    "rejectRate": 0.0515,
+    "rejectSE": 0.004942051699446294,
+    "meanEstimate": 0.6296185755042202,
+    "bias": 0.6296185755042202,
+    "sdEstimate": 43.87879695887712,
+    "meanSE": 41.64610066449215,
+    "coverage": 0.9485,
+    "singularRate": 0
+   },
+   {
+    "id": "lmer",
+    "label": "Mixed model (1 | subj)",
+    "n": 2000,
+    "failed": 0,
+    "rejectRate": 0.041,
+    "rejectSE": 0.004433903472111228,
+    "meanEstimate": 0.6296185755042171,
+    "bias": 0.6296185755042171,
+    "sdEstimate": 43.878796958877125,
+    "meanSE": 44.03091177780852,
+    "coverage": 0.959,
+    "singularRate": 0.454
+   }
+  ]
+ },
+ "between_icc0.05_trials10": {
+  "icc": 0.05,
+  "trialsPerParticipant": 10,
+  "spec": {
+   "nSubj": 12,
+   "nItem": 0,
+   "reps": 5,
+   "layout": "between-subjects",
+   "beta": [
+    500,
+    0
+   ],
+   "subj": {
+    "int": 22.941573387056177,
+    "slope": 0,
+    "cor": 0
+   },
+   "item": {
+    "int": 0,
+    "slope": 0,
+    "cor": 0
+   },
+   "sigma": 100
+  },
+  "nsim": 2000,
+  "summaries": [
+   {
+    "id": "lm",
+    "label": "t test on trials",
+    "n": 2000,
+    "failed": 0,
+    "rejectRate": 0.0915,
+    "rejectSE": 0.00644700511865781,
+    "meanEstimate": 0.3707914635723939,
+    "bias": 0.3707914635723939,
+    "sdEstimate": 21.815648893490344,
+    "meanSE": 18.594731573216055,
+    "coverage": 0.9085,
+    "singularRate": 0
+   },
+   {
+    "id": "agg",
+    "label": "t test on participant means",
+    "n": 2000,
+    "failed": 0,
+    "rejectRate": 0.0425,
+    "rejectSE": 0.0045107510461119445,
+    "meanEstimate": 0.37079146357239295,
+    "bias": 0.37079146357239295,
+    "sdEstimate": 21.815648893490348,
+    "meanSE": 21.958119376814707,
+    "coverage": 0.9575,
+    "singularRate": 0
+   },
+   {
+    "id": "lmer",
+    "label": "Mixed model (1 | subj)",
+    "n": 2000,
+    "failed": 0,
+    "rejectRate": 0.0385,
+    "rejectSE": 0.004302194207610809,
+    "meanEstimate": 0.3707914635723919,
+    "bias": 0.3707914635723919,
+    "sdEstimate": 21.815648893490355,
+    "meanSE": 22.607291589497716,
+    "coverage": 0.9615,
+    "singularRate": 0.239
+   }
+  ]
+ },
+ "between_icc0.05_trials50": {
+  "icc": 0.05,
+  "trialsPerParticipant": 50,
+  "spec": {
+   "nSubj": 12,
+   "nItem": 0,
+   "reps": 25,
+   "layout": "between-subjects",
+   "beta": [
+    500,
+    0
+   ],
+   "subj": {
+    "int": 22.941573387056177,
+    "slope": 0,
+    "cor": 0
+   },
+   "item": {
+    "int": 0,
+    "slope": 0,
+    "cor": 0
+   },
+   "sigma": 100
+  },
+  "nsim": 2000,
+  "summaries": [
+   {
+    "id": "lm",
+    "label": "t test on trials",
+    "n": 2000,
+    "failed": 0,
+    "rejectRate": 0.2855,
+    "rejectSE": 0.010099251209866997,
+    "meanEstimate": 0.1754442811234258,
+    "bias": 0.1754442811234258,
+    "sdEstimate": 15.274772925267467,
+    "meanSE": 8.334480597585317,
+    "coverage": 0.7145,
+    "singularRate": 0
+   },
+   {
+    "id": "agg",
+    "label": "t test on participant means",
+    "n": 2000,
+    "failed": 0,
+    "rejectRate": 0.0435,
+    "rejectSE": 0.004561126505590478,
+    "meanEstimate": 0.17544428112342353,
+    "bias": 0.17544428112342353,
+    "sdEstimate": 15.27477292526746,
+    "meanSE": 15.201617128178007,
+    "coverage": 0.9565,
+    "singularRate": 0
+   },
+   {
+    "id": "lmer",
+    "label": "Mixed model (1 | subj)",
+    "n": 2000,
+    "failed": 0,
+    "rejectRate": 0.044,
+    "rejectSE": 0.0045860658521220555,
+    "meanEstimate": 0.175444281123426,
+    "bias": 0.175444281123426,
+    "sdEstimate": 15.274772925267465,
+    "meanSE": 15.211020479527503,
+    "coverage": 0.956,
+    "singularRate": 0.0135
+   }
+  ]
+ },
+ "between_icc0.2_trials2": {
+  "icc": 0.2,
+  "trialsPerParticipant": 2,
+  "spec": {
+   "nSubj": 12,
+   "nItem": 0,
+   "reps": 1,
+   "layout": "between-subjects",
+   "beta": [
+    500,
+    0
+   ],
+   "subj": {
+    "int": 50,
+    "slope": 0,
+    "cor": 0
+   },
+   "item": {
+    "int": 0,
+    "slope": 0,
+    "cor": 0
+   },
+   "sigma": 100
+  },
+  "nsim": 2000,
+  "summaries": [
+   {
+    "id": "lm",
+    "label": "t test on trials",
+    "n": 2000,
+    "failed": 0,
+    "rejectRate": 0.0885,
+    "rejectSE": 0.0063508956061330436,
+    "meanEstimate": 0.7571562422143606,
+    "bias": 0.7571562422143606,
+    "sdEstimate": 51.208122985734484,
+    "meanSE": 44.54830813173814,
+    "coverage": 0.9115,
+    "singularRate": 0
+   },
+   {
+    "id": "agg",
+    "label": "t test on participant means",
+    "n": 2000,
+    "failed": 0,
+    "rejectRate": 0.0595,
+    "rejectSE": 0.005289600646551685,
+    "meanEstimate": 0.7571562422143626,
+    "bias": 0.7571562422143626,
+    "sdEstimate": 51.208122985734484,
+    "meanSE": 48.56032676363733,
+    "coverage": 0.9405,
+    "singularRate": 0
+   },
+   {
+    "id": "lmer",
+    "label": "Mixed model (1 | subj)",
+    "n": 2000,
+    "failed": 0,
+    "rejectRate": 0.055,
+    "rejectSE": 0.005097793640389928,
+    "meanEstimate": 0.7571562422143612,
+    "bias": 0.7571562422143612,
+    "sdEstimate": 51.208122985734484,
+    "meanSE": 49.76284148102276,
+    "coverage": 0.945,
+    "singularRate": 0.2675
+   }
+  ]
+ },
+ "between_icc0.2_trials10": {
+  "icc": 0.2,
+  "trialsPerParticipant": 10,
+  "spec": {
+   "nSubj": 12,
+   "nItem": 0,
+   "reps": 5,
+   "layout": "between-subjects",
+   "beta": [
+    500,
+    0
+   ],
+   "subj": {
+    "int": 50,
+    "slope": 0,
+    "cor": 0
+   },
+   "item": {
+    "int": 0,
+    "slope": 0,
+    "cor": 0
+   },
+   "sigma": 100
+  },
+  "nsim": 2000,
+  "summaries": [
+   {
+    "id": "lm",
+    "label": "t test on trials",
+    "n": 2000,
+    "failed": 0,
+    "rejectRate": 0.235,
+    "rejectSE": 0.009480901855836289,
+    "meanEstimate": 0.4983291302825379,
+    "bias": 0.4983291302825379,
+    "sdEstimate": 33.34285274412998,
+    "meanSE": 20.014355046620448,
+    "coverage": 0.765,
+    "singularRate": 0
+   },
+   {
+    "id": "agg",
+    "label": "t test on participant means",
+    "n": 2000,
+    "failed": 0,
+    "rejectRate": 0.043,
+    "rejectSE": 0.004536022486716748,
+    "meanEstimate": 0.4983291302825387,
+    "bias": 0.4983291302825387,
+    "sdEstimate": 33.342852744129985,
+    "meanSE": 33.23583118669263,
+    "coverage": 0.957,
+    "singularRate": 0
+   },
+   {
+    "id": "lmer",
+    "label": "Mixed model (1 | subj)",
+    "n": 2000,
+    "failed": 0,
+    "rejectRate": 0.0425,
+    "rejectSE": 0.0045107510461119445,
+    "meanEstimate": 0.49832913028254294,
+    "bias": 0.49832913028254294,
+    "sdEstimate": 33.342852744129964,
+    "meanSE": 33.275762229007775,
+    "coverage": 0.9575,
+    "singularRate": 0.0245
+   }
+  ]
+ },
+ "between_icc0.2_trials50": {
+  "icc": 0.2,
+  "trialsPerParticipant": 50,
+  "spec": {
+   "nSubj": 12,
+   "nItem": 0,
+   "reps": 25,
+   "layout": "between-subjects",
+   "beta": [
+    500,
+    0
+   ],
+   "subj": {
+    "int": 50,
+    "slope": 0,
+    "cor": 0
+   },
+   "item": {
+    "int": 0,
+    "slope": 0,
+    "cor": 0
+   },
+   "sigma": 100
+  },
+  "nsim": 2000,
+  "summaries": [
+   {
+    "id": "lm",
+    "label": "t test on trials",
+    "n": 2000,
+    "failed": 0,
+    "rejectRate": 0.5435,
+    "rejectSE": 0.011137947521873139,
+    "meanEstimate": 0.30298194783356874,
+    "bias": 0.30298194783356874,
+    "sdEstimate": 29.663268820415418,
+    "meanSE": 8.96482488941704,
+    "coverage": 0.4565,
+    "singularRate": 0
+   },
+   {
+    "id": "agg",
+    "label": "t test on participant means",
+    "n": 2000,
+    "failed": 0,
+    "rejectRate": 0.054,
+    "rejectSE": 0.005053909377897471,
+    "meanEstimate": 0.3029819478335706,
+    "bias": 0.3029819478335706,
+    "sdEstimate": 29.66326882041541,
+    "meanSE": 29.294412487824612,
+    "coverage": 0.946,
+    "singularRate": 0
+   },
+   {
+    "id": "lmer",
+    "label": "Mixed model (1 | subj)",
+    "n": 2000,
+    "failed": 0,
+    "rejectRate": 0.054,
+    "rejectSE": 0.005053909377897471,
+    "meanEstimate": 0.30298194783355703,
+    "bias": 0.30298194783355703,
+    "sdEstimate": 29.663268820415418,
+    "meanSE": 29.294412393193976,
+    "coverage": 0.946,
+    "singularRate": 0
+   }
+  ]
+ },
+ "between_icc0.5_trials2": {
+  "icc": 0.5,
+  "trialsPerParticipant": 2,
+  "spec": {
+   "nSubj": 12,
+   "nItem": 0,
+   "reps": 1,
+   "layout": "between-subjects",
+   "beta": [
+    500,
+    0
+   ],
+   "subj": {
+    "int": 100,
+    "slope": 0,
+    "cor": 0
+   },
+   "item": {
+    "int": 0,
+    "slope": 0,
+    "cor": 0
+   },
+   "sigma": 100
+  },
+  "nsim": 2000,
+  "summaries": [
+   {
+    "id": "lm",
+    "label": "t test on trials",
+    "n": 2000,
+    "failed": 0,
+    "rejectRate": 0.1315,
+    "rejectSE": 0.007556710593902615,
+    "meanEstimate": 0.9928271268051388,
+    "bias": 0.9928271268051388,
+    "sdEstimate": 71.9891673494797,
+    "meanSE": 55.48486425962461,
+    "coverage": 0.8685,
+    "singularRate": 0
+   },
+   {
+    "id": "agg",
+    "label": "t test on participant means",
+    "n": 2000,
+    "failed": 0,
+    "rejectRate": 0.059,
+    "rejectSE": 0.0052687284993630104,
+    "meanEstimate": 0.9928271268051376,
+    "bias": 0.9928271268051376,
+    "sdEstimate": 71.9891673494797,
+    "meanSE": 68.81334934072697,
+    "coverage": 0.941,
+    "singularRate": 0
+   },
+   {
+    "id": "lmer",
+    "label": "Mixed model (1 | subj)",
+    "n": 2000,
+    "failed": 0,
+    "rejectRate": 0.0595,
+    "rejectSE": 0.005289600646551685,
+    "meanEstimate": 0.992827126805139,
+    "bias": 0.992827126805139,
+    "sdEstimate": 71.98916734947971,
+    "meanSE": 68.93984079162144,
+    "coverage": 0.9405,
+    "singularRate": 0.0375
+   }
+  ]
+ },
+ "between_icc0.5_trials10": {
+  "icc": 0.5,
+  "trialsPerParticipant": 10,
+  "spec": {
+   "nSubj": 12,
+   "nItem": 0,
+   "reps": 5,
+   "layout": "between-subjects",
+   "beta": [
+    500,
+    0
+   ],
+   "subj": {
+    "int": 100,
+    "slope": 0,
+    "cor": 0
+   },
+   "item": {
+    "int": 0,
+    "slope": 0,
+    "cor": 0
+   },
+   "sigma": 100
+  },
+  "nsim": 2000,
+  "summaries": [
+   {
+    "id": "lm",
+    "label": "t test on trials",
+    "n": 2000,
+    "failed": 0,
+    "rejectRate": 0.421,
+    "rejectSE": 0.011039904890894667,
+    "meanEstimate": 0.7340000148733153,
+    "bias": 0.7340000148733153,
+    "sdEstimate": 59.65744569439287,
+    "meanSE": 24.626273993354435,
+    "coverage": 0.579,
+    "singularRate": 0
+   },
+   {
+    "id": "agg",
+    "label": "t test on participant means",
+    "n": 2000,
+    "failed": 0,
+    "rejectRate": 0.0415,
+    "rejectSE": 0.004459694496263169,
+    "meanEstimate": 0.7340000148733117,
+    "bias": 0.7340000148733117,
+    "sdEstimate": 59.657445694392884,
+    "meanSE": 58.999363020188966,
+    "coverage": 0.9585,
+    "singularRate": 0
+   },
+   {
+    "id": "lmer",
+    "label": "Mixed model (1 | subj)",
+    "n": 2000,
+    "failed": 0,
+    "rejectRate": 0.0415,
+    "rejectSE": 0.004459694496263169,
+    "meanEstimate": 0.7340000148733427,
+    "bias": 0.7340000148733427,
+    "sdEstimate": 59.65744569439285,
+    "meanSE": 58.999363040023304,
+    "coverage": 0.9585,
+    "singularRate": 0
+   }
+  ]
+ },
+ "between_icc0.5_trials50": {
+  "icc": 0.5,
+  "trialsPerParticipant": 50,
+  "spec": {
+   "nSubj": 12,
+   "nItem": 0,
+   "reps": 25,
+   "layout": "between-subjects",
+   "beta": [
+    500,
+    0
+   ],
+   "subj": {
+    "int": 100,
+    "slope": 0,
+    "cor": 0
+   },
+   "item": {
+    "int": 0,
+    "slope": 0,
+    "cor": 0
+   },
+   "sigma": 100
+  },
+  "nsim": 2000,
+  "summaries": [
+   {
+    "id": "lm",
+    "label": "t test on trials",
+    "n": 2000,
+    "failed": 0,
+    "rejectRate": 0.706,
+    "rejectSE": 0.010187345090846782,
+    "meanEstimate": 0.5386528324243476,
+    "bias": 0.5386528324243476,
+    "sdEstimate": 57.853879229313556,
+    "meanSE": 11.008622097974209,
+    "coverage": 0.294,
+    "singularRate": 0
+   },
+   {
+    "id": "agg",
+    "label": "t test on participant means",
+    "n": 2000,
+    "failed": 0,
+    "rejectRate": 0.054,
+    "rejectSE": 0.005053909377897471,
+    "meanEstimate": 0.5386528324243492,
+    "bias": 0.5386528324243492,
+    "sdEstimate": 57.853879229313556,
+    "meanSE": 56.94219499377098,
+    "coverage": 0.946,
+    "singularRate": 0
+   },
+   {
+    "id": "lmer",
+    "label": "Mixed model (1 | subj)",
+    "n": 2000,
+    "failed": 0,
+    "rejectRate": 0.054,
+    "rejectSE": 0.005053909377897471,
+    "meanEstimate": 0.538652832424343,
+    "bias": 0.538652832424343,
+    "sdEstimate": 57.85387922931355,
+    "meanSE": 56.94219484926552,
+    "coverage": 0.946,
+    "singularRate": 0
+   }
+  ]
+ },
+ "within_slope0": {
+  "spec": {
+   "nSubj": 16,
+   "nItem": 0,
+   "reps": 20,
+   "layout": "within",
+   "beta": [
+    500,
+    0
+   ],
+   "subj": {
+    "int": 60,
+    "slope": 0,
+    "cor": 0
+   },
+   "item": {
+    "int": 0,
+    "slope": 0,
+    "cor": 0
+   },
+   "sigma": 100
+  },
+  "nsim": 2000,
+  "summaries": [
+   {
+    "id": "lm",
+    "label": "t test on trials",
+    "n": 2000,
+    "failed": 0,
+    "rejectRate": 0.029,
+    "rejectSE": 0.003752265982043384,
+    "meanEstimate": 0.10242482110711171,
+    "bias": 0.10242482110711171,
+    "sdEstimate": 7.977537600606395,
+    "meanSE": 9.12785470845325,
+    "coverage": 0.971,
+    "singularRate": 0
+   },
+   {
+    "id": "agg",
+    "label": "t test on participant means",
+    "n": 2000,
+    "failed": 0,
+    "rejectRate": 0.053,
+    "rejectSE": 0.005009540897128199,
+    "meanEstimate": 0.10242482110711185,
+    "bias": 0.10242482110711185,
+    "sdEstimate": 7.977537600606396,
+    "meanSE": 7.760425717863379,
+    "coverage": 0.947,
+    "singularRate": 0
+   },
+   {
+    "id": "lmer",
+    "label": "Mixed model (1 | subj)",
+    "n": 2000,
+    "failed": 0,
+    "rejectRate": 0.052,
+    "rejectSE": 0.004964675215963275,
+    "meanEstimate": 0.10242482110711128,
+    "bias": 0.10242482110711128,
+    "sdEstimate": 7.977537600606396,
+    "meanSE": 7.896919856849362,
+    "coverage": 0.948,
+    "singularRate": 0
+   },
+   {
+    "id": "slopes",
+    "label": "Mixed model (1 + c | subj)",
+    "n": 2000,
+    "failed": 0,
+    "rejectRate": 0.0325,
+    "rejectSE": 0.003965081966365891,
+    "meanEstimate": 0.10242482110708401,
+    "bias": 0.10242482110708401,
+    "sdEstimate": 7.977537600606394,
+    "meanSE": 8.535252938746318,
+    "coverage": 0.9675,
+    "singularRate": 0.6205
+   }
+  ]
+ },
+ "within_slope40": {
+  "spec": {
+   "nSubj": 16,
+   "nItem": 0,
+   "reps": 20,
+   "layout": "within",
+   "beta": [
+    500,
+    0
+   ],
+   "subj": {
+    "int": 60,
+    "slope": 40,
+    "cor": 0
+   },
+   "item": {
+    "int": 0,
+    "slope": 0,
+    "cor": 0
+   },
+   "sigma": 100
+  },
+  "nsim": 2000,
+  "summaries": [
+   {
+    "id": "lm",
+    "label": "t test on trials",
+    "n": 2000,
+    "failed": 0,
+    "rejectRate": 0.1525,
+    "rejectSE": 0.008038773227302782,
+    "meanEstimate": -0.005618267324810184,
+    "bias": -0.005618267324810184,
+    "sdEstimate": 12.404691333181475,
+    "meanSE": 9.256110971336081,
+    "coverage": 0.8475,
+    "singularRate": 0
+   },
+   {
+    "id": "agg",
+    "label": "t test on participant means",
+    "n": 2000,
+    "failed": 0,
+    "rejectRate": 0.0465,
+    "rejectSE": 0.004708383480558906,
+    "meanEstimate": -0.005618267324809348,
+    "bias": -0.005618267324809348,
+    "sdEstimate": 12.404691333181475,
+    "meanSE": 12.526533917449962,
+    "coverage": 0.9535,
+    "singularRate": 0
+   },
+   {
+    "id": "lmer",
+    "label": "Mixed model (1 | subj)",
+    "n": 2000,
+    "failed": 0,
+    "rejectRate": 0.2045,
+    "rejectSE": 0.009018862178789517,
+    "meanEstimate": -0.005618267324808952,
+    "bias": -0.005618267324808952,
+    "sdEstimate": 12.404691333181475,
+    "meanSE": 8.04789803895174,
+    "coverage": 0.7955,
+    "singularRate": 0
+   },
+   {
+    "id": "slopes",
+    "label": "Mixed model (1 + c | subj)",
+    "n": 2000,
+    "failed": 0,
+    "rejectRate": 0.046,
+    "rejectSE": 0.00468422885862764,
+    "meanEstimate": -0.005618267324796183,
+    "bias": -0.005618267324796183,
+    "sdEstimate": 12.404691333181443,
+    "meanSE": 12.547761381311169,
+    "coverage": 0.954,
+    "singularRate": 0.026
+   }
+  ]
+ }
+}
