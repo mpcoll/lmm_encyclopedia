@@ -1,0 +1,81 @@
+---
+description: How to navigate the Mixed Models Encyclopedia and what each page contains.
+---
+
+import { R_VERSION, LME4_VERSION } from '../../../data/versions';
+import { REPO_URL } from '../../../data/site';
+
+## Who this is for
+
+Graduate students and researchers in psychology, neuroscience and the life sciences who analyse repeated or
+clustered data: trials within participants, participants and stimuli, measurements over time, pupils in classes,
+cells in animals. We assume you know linear regression and have met (repeated-measures) ANOVA; the
+[Foundations](../../foundations/) section is a refresher, not an introductory course.
+
+## Ways in
+
+- **The workflow map** on the [homepage](../../) follows a model from the design of the study to the write-up.
+  Click a step to open its section. Two branches leave the main path: *Simulate & plan*, which loops back to the
+  design, and *Beyond the Gaussian* for binary, count, ordinal and skewed outcomes. *Bayesian mixed models* are an
+  alternative route through fitting and inference.
+- **The [Scenario lab](../../scenarios/)** works through common designs from start to finish: the data structure,
+  the decisions in order, the recommended model, what goes wrong with the usual shortcut, power, code and a
+  write-up.
+- **[Learning paths](../../learning-paths/)** are curated reading orders: from rmANOVA to mixed models, participants
+  and items, longitudinal data, non-Gaussian outcomes, planning by simulation, or reviewing a paper.
+- **The sidebar** lists every page. Grey entries are planned but not written yet; entries marked ⇄ are *Compare*
+  pages.
+
+## The core ideas
+
+**Choices and trade-offs.** Fitting a mixed model involves many decisions (random-effects structure, coding,
+centering, estimation method, p-value method, outcome distribution) that rest on different assumptions and can
+change the conclusion. This site never presents an option on its own:
+
+1. Every method page has a <span style="color: var(--c-choose); font-weight: 600">Choosing this method</span>
+   block: its assumptions, when it is the right choice, when it fails, and what to use instead.
+2. Each family of options has a **Compare** page that runs the alternatives on the same data, side by side.
+3. Decision guides walk you from your data structure and outcome to a recommendation with caveats.
+
+**Simulation.** Almost every demo simulates data from a model whose true values are known, so you can see whether
+an estimate, a test or an interval does what it claims. The same simulations, written in R on each page, are
+the practical tool for checking an analysis and planning sample sizes before you collect data.
+
+## What a page contains
+
+Method pages follow a fixed structure, so you always know where to look. See the
+[page template](../page-template/) for a live example of each block.
+
+## Page status
+
+Every page shows its status: <span class="badge badge-draft">Draft</span> (written, not yet checked by an
+independent expert), <span class="badge badge-review">In review</span> or
+<span class="badge badge-reviewed">Reviewed</span>, with the reviewers' names under the title. Draft pages may
+still contain gaps or errors; please <a href={`${REPO_URL}/issues`}>report them</a>. If you know a topic well,
+the **Review this page** link next to the badge opens a short review form; see [reviewing a page](../reviewing/).
+
+## Use with care
+
+This site is an educational resource, not an authoritative source. It is written and reviewed by a
+small team, it simplifies, and it can be wrong or out of date. Treat its recommendations as a
+starting point: check them against the primary literature cited on each page, your software's
+documentation and the conventions of your field before relying on them in your own work. If you
+find an error, please <a href={`${REPO_URL}/issues`}>tell us</a>.
+
+**Software versions.** The code examples and companion notebooks were written and checked with
+**R {R_VERSION}** and **lme4 {LME4_VERSION}** (other packages' versions are given where they are used). Function
+names, arguments and defaults change between versions, so before you use a snippet, check in the documentation of
+your installed version that nothing it relies on has changed. Run `sessionInfo()` in R to see which versions you
+have.
+
+## Code and license
+
+Code examples use R: [lme4](https://github.com/lme4/lme4) for linear and generalized mixed models, with lmerTest,
+emmeans, glmmTMB, brms, DHARMa and simr where they are needed. The site's code is MIT-licensed and the written
+content is [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/): reuse it in your teaching with attribution.
+
+## Data in the demos
+
+Unless a page says otherwise, the data in the demos are simulated, in your browser, from a model stated in the
+demo's caption, so the ground truth is known. Real datasets, when used, are listed on the page with their source
+and licence.

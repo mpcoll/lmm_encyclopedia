@@ -1,0 +1,27 @@
+cff-version: 1.2.0
+message: "If you use this resource, please cite it as below, and cite the original papers it points to for each method."
+type: software
+title: "Mixed Models Encyclopedia"
+abstract: >-
+  An interactive, open encyclopedia of linear and generalized mixed-effects models, from the structure of the
+  data to specification, fitting, diagnostics, inference and reporting, with simulation-based power analysis,
+  Bayesian mixed models and worked scenarios. Each page gives the method's rationale, interactive simulations
+  computed in the browser, comparisons, common pitfalls, R code and references.
+authors:
+  - family-names: Coll
+    given-names: Michel-Pierre
+    affiliation: Université Laval
+version: 0.1.0
+date-released: 2026-12-18
+url: "https://mpcoll.github.io/lmm_encyclopedia/"
+repository-code: "https://github.com/mpcoll/lmm_encyclopedia"
+license: CC-BY-4.0
+keywords:
+  - mixed-effects models
+  - multilevel models
+  - statistics
+  - simulation
+  - education
+  - R
+  - lme4
+  - open science

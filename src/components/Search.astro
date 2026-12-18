@@ -1,0 +1,157 @@
+---
+/**
+ * Site search: a header button (or the "/" key) opens a dialog with Pagefind's UI. The index is built after
+ * `astro build` by `pagefind --site dist` (see package.json) from each page's [data-pagefind-body] content,
+ * so search works on the built site and in `astro preview`, not in `astro dev`.
+ */
+const base = import.meta.env.BASE_URL.replace(/\/?$/, '/');
+---
+
+<button class="search-toggle" type="button" aria-label="Search the site (press /)" data-search-open>
+  <svg width="18" height="18" viewBox="0 0 24 24" aria-hidden="true">
+    <circle cx="10.5" cy="10.5" r="6.5" fill="none" stroke="currentColor" stroke-width="2"></circle>
+    <path d="m15.5 15.5 5 5" stroke="currentColor" stroke-width="2" stroke-linecap="round"></path>
+  </svg>
+  <span class="search-label">Search</span>
+  <kbd>/</kbd>
+</button>
+
+<dialog class="search-dialog" aria-label="Search" data-search-dialog data-base={base}>
+  <div class="search-head">
+    <span>Search the encyclopedia</span>
+    <button type="button" class="search-close" aria-label="Close search" data-search-close>✕</button>
+  </div>
+  <div id="site-search"></div>
+  <p class="search-unavailable" hidden>Search is available on the built site (npm run build, then npm run preview).</p>
+</dialog>
+
+<script>
+  const dialog = document.querySelector<HTMLDialogElement>('[data-search-dialog]')!;
+  const base = dialog.dataset.base ?? '/';
+  let loaded: Promise<void> | null = null;
+
+  function load(): Promise<void> {
+    if (loaded) return loaded;
+    loaded = new Promise((resolve) => {
+      const css = document.createElement('link');
+      css.rel = 'stylesheet';
+      css.href = `${base}pagefind/pagefind-ui.css`;
+      document.head.append(css);
+      const js = document.createElement('script');
+      js.src = `${base}pagefind/pagefind-ui.js`;
+      js.onload = () => {
+        // @ts-expect-error PagefindUI is a global defined by pagefind-ui.js
+        new PagefindUI({ element: '#site-search', showSubResults: true, showImages: false, resetStyles: false, autofocus: true });
+        resolve();
+      };
+      js.onerror = () => {
+        dialog.querySelector<HTMLElement>('.search-unavailable')!.hidden = false;
+        resolve();
+      };
+      document.head.append(js);
+    });
+    return loaded;
+  }
+
+  async function open() {
+    dialog.showModal();
+    await load();
+    dialog.querySelector<HTMLInputElement>('.pagefind-ui__search-input')?.focus();
+  }
+
+  document.querySelector('[data-search-open]')?.addEventListener('click', open);
+  dialog.querySelector('[data-search-close]')?.addEventListener('click', () => dialog.close());
+  dialog.addEventListener('click', (e) => {
+    if (e.target === dialog) dialog.close();
+  });
+  document.addEventListener('keydown', (e) => {
+    const t = e.target as HTMLElement;
+    const typing = t.isContentEditable || ['INPUT', 'TEXTAREA', 'SELECT'].includes(t.tagName);
+    if (e.key === '/' && !typing && !dialog.open) {
+      e.preventDefault();
+      open();
+    }
+  });
+</script>
+
+<style>
+  .search-toggle {
+    display: flex;
+    align-items: center;
+    gap: 0.45rem;
+    background: none;
+    border: 1px solid var(--header-border);
+    border-radius: 8px;
+    color: var(--header-muted);
+    padding: 0.3rem 0.55rem;
+    cursor: pointer;
+    font: inherit;
+    font-size: 0.88rem;
+  }
+  .search-toggle:hover {
+    color: var(--header-text);
+  }
+  .search-toggle kbd {
+    font-size: 0.75rem;
+    border: 1px solid var(--header-border);
+    border-radius: 4px;
+    padding: 0 0.3rem;
+    line-height: 1.3;
+  }
+  @media (max-width: 900px) {
+    .search-label,
+    .search-toggle kbd {
+      display: none;
+    }
+  }
+  .search-dialog {
+    width: min(46rem, 94vw);
+    max-height: 84vh;
+    margin: 8vh auto auto;
+    padding: 1rem 1.2rem 1.2rem;
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    background: var(--bg-elev);
+    color: var(--text);
+    box-shadow: 0 20px 60px rgb(0 0 0 / 0.35);
+  }
+  .search-dialog::backdrop {
+    background: rgb(15 18 25 / 0.55);
+  }
+  .search-head {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    font-weight: 600;
+    margin-bottom: 0.6rem;
+  }
+  .search-close {
+    background: none;
+    border: none;
+    color: var(--text-muted);
+    font-size: 1.1rem;
+    cursor: pointer;
+  }
+  .search-unavailable {
+    color: var(--text-muted);
+    font-size: 0.9rem;
+  }
+  .search-dialog :global(.pagefind-ui) {
+    --pagefind-ui-scale: 0.85;
+    --pagefind-ui-primary: var(--accent);
+    --pagefind-ui-text: var(--text);
+    --pagefind-ui-background: var(--bg-elev);
+    --pagefind-ui-border: var(--border);
+    --pagefind-ui-tag: var(--bg-muted);
+    --pagefind-ui-border-width: 1px;
+    --pagefind-ui-border-radius: 8px;
+    --pagefind-ui-font: inherit;
+  }
+  .search-dialog :global(.pagefind-ui__result-link) {
+    color: var(--accent);
+  }
+  .search-dialog :global(mark) {
+    background: color-mix(in srgb, var(--accent) 22%, transparent);
+    color: inherit;
+  }
+</style>

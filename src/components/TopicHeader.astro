@@ -1,0 +1,110 @@
+---
+import { kindLabels, type FlatTopic } from '../data/structure';
+import { url } from '../lib/paths';
+import { SITE_URL, REPO_URL } from '../data/site';
+interface Review {
+  name: string;
+  affiliation?: string;
+  url?: string;
+  date: Date;
+}
+interface Props {
+  topic: FlatTopic;
+  title: string;
+  status?: 'planned' | 'draft' | 'review' | 'reviewed';
+  reviews?: Review[];
+}
+const { topic, title, status, reviews = [] } = Astro.props;
+const kind = topic.kind ?? 'concept';
+const statusLabel = status ? { planned: 'Planned', draft: 'Draft', review: 'In review', reviewed: 'Reviewed' }[status] : undefined;
+const statusHelp = {
+  planned: 'Not written yet',
+  draft: 'Written but not yet checked by an independent expert',
+  review: 'An expert review is under way',
+  reviewed: 'Checked by an independent expert',
+};
+const pageUrl = `${SITE_URL}/${topic.section.id}/${topic.slug}/`;
+const reviewLink =
+  status && status !== 'planned'
+    ? `${REPO_URL}/issues/new?${new URLSearchParams({ template: 'page-review.yml', title: `Review: ${title}`, page: pageUrl })}`
+    : undefined;
+const month = (d: Date) => d.toLocaleDateString('en-GB', { month: 'long', year: 'numeric', timeZone: 'UTC' });
+---
+
+<header class="topic-header" style={`--sc: var(--s-${topic.section.id})`}>
+  <div class="crumbs">
+    <a href={url(topic.section.id)}>{topic.section.title}</a>
+    {topic.section.groups.length > 1 && <span> / {topic.group.title}</span>}
+  </div>
+  <h1>{title}</h1>
+  <p class="summary">{topic.summary}</p>
+  <div class="badges">
+    <span class={`badge badge-${kind}`}>{kindLabels[kind]}</span>
+    {
+      statusLabel && (
+        <a class={`badge badge-${status} badge-link`} href={url('about/reviewing')} title={status && statusHelp[status]}>
+          {statusLabel}
+        </a>
+      )
+    }
+    {reviewLink && <a class="review-link" href={reviewLink} target="_blank" rel="noopener">Review this page</a>}
+  </div>
+  {
+    reviews.length > 0 && (
+      <p class="reviewed-by">
+        Reviewed by{' '}
+        {reviews.map((r, i) => (
+          <>
+            {i > 0 && (i === reviews.length - 1 ? ' and ' : ', ')}
+            {r.url ? <a href={r.url}>{r.name}</a> : r.name}
+            {r.affiliation && ` (${r.affiliation})`}, {month(r.date)}
+          </>
+        ))}
+        .
+      </p>
+    )
+  }
+</header>
+
+<style>
+  .topic-header {
+    margin-bottom: 1.5rem;
+  }
+  .crumbs {
+    font-size: 0.85rem;
+    color: var(--text-muted);
+    margin-bottom: 0.4rem;
+  }
+  .crumbs a {
+    color: var(--sc);
+    text-decoration: none;
+    font-weight: 600;
+  }
+  .summary {
+    font-size: 1.12rem;
+    color: var(--text-muted);
+    margin: 0 0 0.7rem;
+  }
+  .badges {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.4rem;
+  }
+  .badge-link {
+    text-decoration: none;
+  }
+  .badge-link:hover {
+    text-decoration: underline;
+  }
+  .review-link {
+    font-size: 0.8rem;
+    margin-left: 0.3rem;
+    color: var(--text-muted);
+  }
+  .reviewed-by {
+    font-size: 0.85rem;
+    color: var(--text-muted);
+    margin: 0.5rem 0 0;
+  }
+</style>

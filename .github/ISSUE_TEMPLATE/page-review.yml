@@ -1,0 +1,67 @@
+name: Page review
+description: Review one page of the encyclopedia for accuracy and clarity.
+title: 'Review: '
+labels: ['review']
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thank you for reviewing. The guide for reviewers is at
+        https://mpcoll.github.io/lmm_encyclopedia/about/reviewing/ and takes about five minutes to read.
+        A review of one page usually takes 30 to 60 minutes. Partial reviews are welcome: tick only what you checked.
+  - type: input
+    id: page
+    attributes:
+      label: Page
+      description: Address of the page you reviewed.
+      placeholder: https://mpcoll.github.io/lmm_encyclopedia/...
+    validations:
+      required: true
+  - type: input
+    id: reviewer
+    attributes:
+      label: Your name and affiliation
+      description: As you would like it to appear on the page if it is marked as reviewed.
+    validations:
+      required: true
+  - type: input
+    id: orcid
+    attributes:
+      label: ORCID or personal page (optional)
+  - type: checkboxes
+    id: checked
+    attributes:
+      label: What you checked
+      description: Tick each part you checked and found correct, or correct after the changes you list below.
+      options:
+        - label: The summary and main text are accurate and not misleading.
+        - label: The equations and their explanation are correct.
+        - label: The demos behave as described, and their Try and Key insight lines are right.
+        - label: The comparison with alternatives and the recommendations are fair and current.
+        - label: The pitfalls and reporting advice reflect current practice.
+        - label: The simulated data-generating process matches the design described, with plausible values.
+        - label: The R code is correct, current, and fits the model the text describes.
+        - label: The references support the claims they are attached to.
+  - type: dropdown
+    id: verdict
+    attributes:
+      label: Overall
+      options:
+        - Ready to mark as reviewed
+        - Ready after the changes listed below
+        - Needs substantial revision
+    validations:
+      required: true
+  - type: textarea
+    id: changes
+    attributes:
+      label: Errors and suggested changes
+      description: One item per line if possible, quoting the passage it concerns. Mark items as error, unclear, or suggestion.
+    validations:
+      required: false
+  - type: checkboxes
+    id: credit
+    attributes:
+      label: Credit
+      options:
+        - label: I agree to be named as a reviewer on this page once the changes are made.

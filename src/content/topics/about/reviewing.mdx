@@ -1,0 +1,73 @@
+---
+description: How pages of the Mixed Models Encyclopedia are checked by independent experts, what reviewers look for, how to submit a review, and the review status of every page.
+updated: 2026-12-18
+---
+import ReviewStatus from '../../../components/reference/ReviewStatus.astro';
+import { REPO_URL } from '../../../data/site';
+
+Every page was written with care, checked against the cited literature, and its numbers computed from the
+demos themselves. That is not the same as being checked by someone who works with the method every day.
+Until an independent expert has read a page, it carries a <span class="badge badge-draft">Draft</span> badge.
+
+## Status badges
+
+- <span class="badge badge-draft">Draft</span>: written and internally consistent, not yet reviewed.
+- <span class="badge badge-review">In review</span>: a reviewer is working on it, or changes from a review are
+  being made.
+- <span class="badge badge-reviewed">Reviewed</span>: at least one independent expert has checked the page and
+  the changes they asked for have been made. The reviewers' names and the month of the review appear under the
+  title.
+
+A review covers the page as it was at that date. Pages change; the date tells you how current the check is.
+
+## How to review a page
+
+1. Open the page and click **Review this page**, next to the status badge. This opens a short form on GitHub
+   with the page's address already filled in (a free GitHub account is needed).
+2. Read the page as a careful colleague would read a methods section. Most reviews take 30 to 60 minutes.
+3. Tick the parts you checked, list errors and suggestions, and choose an overall verdict. Partial reviews are
+   useful: a reviewer who checks only the equations, or only the code, should say so.
+
+If you prefer not to use GitHub, send the same information by email to the maintainers listed on the
+<a href={REPO_URL}>GitHub page</a>.
+
+## What to check
+
+- **Accuracy.** Are the claims correct and not misleading? Is anything important missing, or presented as
+  settled when it is debated?
+- **The math.** Are the equations right, and does the text say what each term means?
+- **The demos.** Does each demo behave as its caption says? Are its *Try* and *Key insight* lines correct and
+  the right lesson to draw? The numbers in captions are computed from the demo, so a mismatch is worth
+  reporting.
+- **Comparisons and recommendations.** Is the comparison with alternatives fair? Would you give the same
+  advice to a student today?
+- **Pitfalls and reporting.** Do they match current practice and reporting guidelines?
+- **Simulations.** Does the simulated data-generating process match the design the page describes? Are the
+  parameter values plausible for real studies?
+- **Code.** Is the R code correct and current? Does it fit the model the text describes, with the formula, coding
+  and inference method the page recommends? Focus on whether it does the right analysis, not only whether it runs.
+- **References.** Do the cited papers support the claims they are attached to? Are key papers missing?
+
+## What happens next
+
+The maintainers reply on the review, make the changes or explain why not, and then add the review to the page.
+If you agreed to be named, your name, affiliation and the month appear under the title. A page with conflicting
+reviews stays <span class="badge badge-review">In review</span> until the disagreement is resolved, and the
+page then says where experts disagree.
+
+For maintainers: a review is recorded in the page's frontmatter, and the `status` line is removed.
+
+```yaml
+reviews:
+  - name: Jane Doe
+    affiliation: Université Laval
+    url: https://orcid.org/0000-0000-0000-0000
+    date: 2027-01-15
+```
+
+## Review status of every page
+
+Pages are grouped by section; open a section to see each page and its reviewers. Sections with no reviewed
+page are good places to start.
+
+<ReviewStatus />

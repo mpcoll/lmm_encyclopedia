@@ -1,0 +1,98 @@
+---
+/** Review status of every written page, by section, generated from the pages' frontmatter. */
+import { getCollection } from 'astro:content';
+import { sections } from '../../data/structure';
+import { url } from '../../lib/paths';
+
+const entries = new Map((await getCollection('topics')).map((e) => [e.id, e.data]));
+const label = { draft: 'Draft', review: 'In review', reviewed: 'Reviewed' } as const;
+const rows = sections
+  .filter((s) => s.id !== 'about')
+  .map((s) => ({
+    section: s,
+    topics: s.groups
+      .flatMap((g) => g.topics)
+      .filter((t) => entries.has(`${s.id}/${t.slug}`))
+      .map((t) => {
+        const d = entries.get(`${s.id}/${t.slug}`)!;
+        const reviews = d.reviews ?? [];
+        const status: keyof typeof label = d.status ?? 'reviewed';
+        return { t, title: d.title ?? t.title, status, reviewers: reviews.map((r) => r.name).join(', ') };
+      }),
+  }))
+  .filter((r) => r.topics.length);
+const count = (st: string) => rows.reduce((n, r) => n + r.topics.filter((x) => x.status === st).length, 0);
+---
+
+<p class="rs-summary">
+  {count('reviewed')} reviewed · {count('review')} in review · {count('draft')} draft
+</p>
+{
+  rows.map((r) => (
+    <details class="rs-section">
+      <summary>
+        <span>{r.section.title}</span>
+        <span class="rs-counts">
+          {r.topics.filter((x) => x.status === 'reviewed').length} of {r.topics.length} reviewed
+        </span>
+      </summary>
+      <table>
+        <tbody>
+          {r.topics.map((x) => (
+            <tr>
+              <td>
+                <a href={url(`${r.section.id}/${x.t.slug}`)}>{x.title}</a>
+              </td>
+              <td>
+                <span class={`badge badge-${x.status}`}>{label[x.status]}</span>
+              </td>
+              <td class="rs-who">{x.reviewers}</td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </details>
+  ))
+}
+
+<style>
+  .rs-summary {
+    font-weight: 600;
+  }
+  .rs-section {
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    background: var(--bg-elev);
+    margin: 0.5rem 0;
+  }
+  .rs-section summary {
+    display: flex;
+    justify-content: space-between;
+    gap: 1rem;
+    padding: 0.55rem 0.9rem;
+    cursor: pointer;
+    font-weight: 600;
+  }
+  .rs-counts {
+    font-weight: 400;
+    color: var(--text-muted);
+    font-size: 0.88rem;
+  }
+  table {
+    display: table;
+    width: 100%;
+    margin: 0;
+    font-size: 0.9rem;
+  }
+  td:nth-child(2) {
+    width: 7rem;
+  }
+  td {
+    padding: 0.35rem 0.9rem;
+    border-top: 1px solid var(--border);
+    vertical-align: top;
+  }
+  .rs-who {
+    color: var(--text-muted);
+  }
+</style>

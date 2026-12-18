@@ -1,0 +1,11 @@
+node_modules/
+dist/
+.astro/
+.DS_Store
+*.log
+__pycache__/
+.ipynb_checkpoints/
+
+# Demo data generated in CI by data/scripts/
+public/data/
+build/

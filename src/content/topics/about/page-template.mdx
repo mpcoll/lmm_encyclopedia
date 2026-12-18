@@ -1,0 +1,182 @@
+---
+description: The structure every method page follows, with a live example of each building block.
+---
+import PoolingDemo from '../../../components/demos/foundations/PoolingDemo.tsx';
+
+Every method page uses the sections below, in this order. This page doubles as a reference for
+authors: each block is shown live, and the MDX source is at
+`src/content/topics/about/page-template.mdx`.
+
+## 1. TL;DR
+
+<TLDR>
+Two or three sentences: what the method does, when you'd use it, and the one thing to remember.
+</TLDR>
+
+```mdx
+<TLDR>Two or three sentences…</TLDR>
+```
+
+## 2. Intuition
+
+Plain-language explanation with a figure, before any equation. Glossary terms get hover cards:
+<Term id="partial-pooling">partial pooling</Term> or a <Term id="singular-fit">singular fit</Term>.
+
+```mdx
+<Term id="singular-fit">singular fit</Term>
+```
+
+## 3. Interactive demo
+
+Demos are React components in `src/components/demos/`, imported in the MDX file and hydrated with
+`client:visible`, wrapped in a `<Demo>` frame. Every frame gives two short lines under its title: `todo`, what to
+do with the controls, named as they appear on screen, and `insight`, the one lesson the reader should leave with.
+The caption below the demo holds the detailed numbers.
+
+Most demos simulate data from a known model, so the reader can compare every estimate with the truth. Simulations
+use the seeded generators in `src/lib/lmm/random.ts`, so a plot does not jump while a slider moves, and the
+statistics behind a demo live in `src/lib/lmm/`, unit-tested against lme4 output.
+
+<Demo
+  title="Partial pooling"
+  todo="Move the Between-participant SD slider to 0, then to its maximum, and watch the participants with few trials."
+  insight="A mixed model estimates each participant from a weighted compromise between their own data and everyone's: the fewer their trials and the more alike participants are, the more they are pulled toward the overall mean."
+  caption="Eight simulated participants (trial-to-trial SD 120 ms, true between-participant SD 40 ms). The variances are treated as known, so each estimate is w × own mean + (1 − w) × overall mean, with w = τ² / (τ² + σ²/n). lme4 first estimates τ and σ from the data."
+>
+  <PoolingDemo client:visible />
+</Demo>
+
+```mdx
+import PoolingDemo from '../../../components/demos/foundations/PoolingDemo.tsx';
+
+<Demo title="Partial pooling" todo="What to do, in one or two sentences." insight="The main lesson." caption="…">
+  <PoolingDemo client:visible />
+</Demo>
+```
+
+## 4. The math
+
+<TheMath>
+Math is written in LaTeX and rendered with KaTeX. Inline: $y_{ij} = \beta_0 + u_{0j} + \varepsilon_{ij}$. Display:
+
+$$
+\mathbf{y} = \mathbf{X}\boldsymbol{\beta} + \mathbf{Z}\mathbf{b} + \boldsymbol{\varepsilon},
+\qquad \mathbf{b} \sim \mathcal{N}(\mathbf{0}, \boldsymbol{\Sigma}_b),
+\qquad \boldsymbol{\varepsilon} \sim \mathcal{N}(\mathbf{0}, \sigma^2 \mathbf{I})
+$$
+</TheMath>
+
+## 5. A classic result
+
+A landmark or high-impact study that used the method: what was done, what was found, why it
+matters for how the method is used, and (where relevant) later critiques. Include a demo that
+simulates the reported pattern, clearly labelled as simulated.
+
+<ClassicResult cite="barr2013" title="Short title of the finding">
+#### The study
+Design, participants and how the method was applied.
+
+#### What they found
+The key result, staying close to what the paper reports.
+
+#### Why it matters for this method
+What the result teaches about using the method.
+
+#### Later critique
+Replications, failures to replicate, or artifacts discovered later.
+</ClassicResult>
+
+```mdx
+<ClassicResult cite="barr2013" title="…">
+#### The study
+…
+</ClassicResult>
+```
+
+
+## 6. Choosing this method
+
+<Choosing>
+- **Assumes:** what must be true for the method to work.
+- **Use it when:** the situations where it is the best choice.
+- **It fails when:** known failure modes.
+- **Alternatives:** links to the competing methods and the relevant Compare page.
+</Choosing>
+
+## 7. Decisions you'll make
+
+<Decisions>
+| Parameter | Recommended default | Trade-off |
+|---|---|---|
+| Example parameter | Value, with citation | What you gain and lose by changing it |
+</Decisions>
+
+## 8. Common pitfalls
+
+<Pitfalls>
+- Mistakes that are common in published work, and how to avoid them.
+</Pitfalls>
+
+### What the warning means
+
+Pages on methods that commonly produce warnings or errors list them, with what each one means and what to do. The
+same entries are collected in the [warnings and errors index](../../reference/warnings-index/).
+
+<Pitfalls title="What the warning means">
+- **`boundary (singular) fit: see help('isSingular')`** — a variance was estimated at zero or a correlation at ±1.
+  Not an error: see [singular fits](../../estimation/singular-fits/) before simplifying the model.
+</Pitfalls>
+
+```mdx
+<Pitfalls title="What the warning means">
+- **`warning text`** — what it means and what to do.
+</Pitfalls>
+```
+
+## 9. R code
+
+A minimal, copyable snippet, inside `<CodeToggle>` so that it is hidden until the reader opens it. Code is R first
+(lme4 and its companions); tabs for Python (statsmodels, bambi) and Julia (MixedModels.jl) can be added where those
+packages can fit the model. Every page that simulates data also gives the code to simulate it, so readers can
+rerun the demo themselves. Longer examples live in a companion notebook (set `notebook:` in the page frontmatter).
+
+<CodeToggle>
+
+```r
+library(lme4)
+library(lmerTest)  # Satterthwaite degrees of freedom for the t tests
+
+data("sleepstudy", package = "lme4")
+fit <- lmer(Reaction ~ Days + (Days | Subject), data = sleepstudy)
+summary(fit)
+```
+
+</CodeToggle>
+
+## 10. How to report it
+
+<Reporting>
+What a methods section must contain for this step, followed by suggested wording:
+
+> *"Reaction times were analysed with a linear mixed model with by-participant random intercepts and random slopes
+> for days of sleep deprivation, and their correlation, fitted by REML with lme4 (version …) in R (version …). Fixed
+> effects were tested with t tests using Satterthwaite's degrees of freedom (lmerTest, version …)."*
+</Reporting>
+
+## 11. Key references
+
+A short list of the papers a reader should actually go and read, with a one-line note on each.
+References live in `src/data/references.ts`, where every DOI is checked against Crossref
+(`python data/scripts/verify_references.py`). Cite in the text with `<Cite id="bates2015" />`
+→ <Cite id="bates2015" />, or `<Cite id="bates2015" narrative />` → <Cite id="bates2015" narrative />,
+and list them with:
+
+```mdx
+<References ids={['bates2015']} notes={{ bates2015: 'Why it is worth reading.' }} />
+```
+
+<References ids={['bates2015']} notes={{ bates2015: 'Why it is worth reading.' }} />
+
+## 12. Previous / next
+
+Added automatically from the workflow order in `src/data/structure.ts`.

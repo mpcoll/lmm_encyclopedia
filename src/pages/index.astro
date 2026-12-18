@@ -1,0 +1,102 @@
+---
+import BaseLayout from '../layouts/BaseLayout.astro';
+import PipelineMap from '../components/PipelineMap.astro';
+import { learningPaths } from '../data/paths';
+import { url } from '../lib/paths';
+import { R_VERSION, LME4_VERSION } from '../data/versions';
+import { SITE_TITLE } from '../data/site';
+---
+
+<BaseLayout title={SITE_TITLE}>
+  <main id="main" class="home">
+    <section class="hero">
+      <h1>Mixed models, step by step — and why each choice matters</h1>
+      <p class="lead">
+        An interactive encyclopedia of linear and generalized mixed models for graduate students and researchers. Every
+        idea is shown on simulated data where the right answer is known, with the math behind it, R code, practical
+        advice for real designs, and an honest comparison with the alternatives.
+      </p>
+      <div class="hero-actions">
+        <a class="btn primary" href={url('learning-paths')}>Pick a learning path</a>
+        <a class="btn" href={url('about/how-to-use')}>How this site works</a>
+      </div>
+      <p class="hero-note">
+        A teaching resource, not an authoritative source: check its suggestions against the scientific
+        literature before relying on them. Code was checked with R {R_VERSION} and lme4 {LME4_VERSION}: check that
+        nothing has changed in your version. <a href={url('about/how-to-use') + '#use-with-care'}>Why?</a>
+      </p>
+    </section>
+
+    <section>
+      <h2 class="home-h2">The modelling workflow</h2>
+      <PipelineMap />
+    </section>
+
+    <section>
+      <h2 class="home-h2">Learning paths</h2>
+      <div class="card-grid">
+        {
+          learningPaths.map((p) => (
+            <a class="card" href={url(`learning-paths#${p.id}`)}>
+              <h3>{p.title}</h3>
+              <p>{p.description}</p>
+            </a>
+          ))
+        }
+      </div>
+    </section>
+  </main>
+</BaseLayout>
+
+<style>
+  .home {
+    max-width: 1100px;
+    margin: 0 auto;
+    padding: 2.5rem 1.25rem 1rem;
+  }
+  .hero {
+    max-width: 780px;
+    margin-bottom: 2rem;
+  }
+  .hero h1 {
+    font-size: clamp(1.9rem, 4vw, 2.7rem);
+    letter-spacing: -0.02em;
+  }
+  .lead {
+    font-size: 1.18rem;
+    color: var(--text-muted);
+  }
+  .hero-note {
+    margin-top: 1.2rem;
+    font-size: 0.85rem;
+    color: var(--text-muted);
+  }
+  .hero-actions {
+    display: flex;
+    gap: 0.7rem;
+    flex-wrap: wrap;
+    margin-top: 1.2rem;
+  }
+  .btn {
+    display: inline-block;
+    padding: 0.55rem 1.1rem;
+    border-radius: 8px;
+    border: 1px solid var(--border);
+    text-decoration: none;
+    color: var(--text);
+    font-weight: 600;
+    font-size: 0.95rem;
+    background: var(--bg-elev);
+  }
+  .btn.primary {
+    background: var(--accent);
+    border-color: var(--accent);
+    color: #fff;
+  }
+  :root[data-theme='dark'] .btn.primary {
+    color: #0b1020;
+  }
+  .home-h2 {
+    margin-top: 2.8rem;
+  }
+</style>

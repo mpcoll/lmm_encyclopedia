@@ -1,0 +1,7 @@
+---
+/** Citation of the whole site (current version), for the How to cite page. */
+import CiteBox from '../CiteBox.astro';
+import { siteApa, siteBibtex } from '../../lib/cite';
+---
+
+<CiteBox apa={siteApa()} bibtex={siteBibtex()} />

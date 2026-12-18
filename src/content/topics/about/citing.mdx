@@ -1,0 +1,51 @@
+---
+description: How to cite the Mixed Models Encyclopedia or one of its pages, how versions work, and where to find the sister EEG and fMRI Encyclopedias.
+updated: 2026-12-18
+---
+import SiteCitation from '../../../components/reference/SiteCitation.astro';
+import { DOI, SITE_VERSION, REPO_URL } from '../../../data/site';
+import { sisterSites } from '../../../data/sister-links';
+
+If the site helped you plan, run or teach an analysis, please cite it, and cite the original papers it
+points to for each method: the site is a guide to that literature, not a substitute for it.
+
+## The whole site
+
+This is version **{SITE_VERSION}**.
+
+<SiteCitation />
+
+The same information is in [`CITATION.cff`]({`${REPO_URL}/blob/main/CITATION.cff`}) at the root of the
+repository; GitHub's "Cite this repository" button reads it.
+
+## One page
+
+Every page ends with a **Cite this page** box giving the page's title, the site's version and the page's
+address, in APA and BibTeX formats. Cite a page when you rely on a specific explanation, demo or
+recommendation.
+
+## Versions
+
+Pages are corrected and extended over time, so a page you cite may change. The site has a version
+number, shown in the footer of every page, and each version is published as a release on
+[GitHub]({`${REPO_URL}/releases`}).{' '}
+{DOI
+  ? 'Each release is archived on Zenodo with a permanent DOI, so the version you cite stays available after the site changes; the DOI in the citations above always resolves to the latest version, and the Zenodo record lists the DOI of each earlier one.'
+  : 'Releases will be archived on Zenodo, which gives each one a permanent DOI; once that is in place, the citations above include it. Until then, the version number and the GitHub release identify what you read.'}
+
+What changes between versions, and why, is recorded in the repository's history. Corrections suggested
+by readers and reviewers are credited there (see [reviewing a page](../reviewing/)).
+
+## Licence
+
+The text and figures are licensed [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/): you may
+reuse and adapt them, including in teaching material, with attribution. The code, including the demos
+and the code examples, is under the [MIT licence]({`${REPO_URL}/blob/main/LICENSE`}).
+
+## The EEG and fMRI Encyclopedias
+
+The [EEG Encyclopedia]({`${sisterSites.eeg.url}/`}) and the [fMRI Encyclopedia]({`${sisterSites.fmri.url}/`}) are
+sister sites built the same way, for EEG analysis with MNE-Python and fMRI analysis with Nilearn. Both use mixed
+models for single-trial and group analyses. Where the sites cover the same question (single-trial models,
+mixed-effects group analysis, power, reliability, Bayesian approaches), the end of the page here links to the
+matching pages there.

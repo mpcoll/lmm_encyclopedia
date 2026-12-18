@@ -1,0 +1,104 @@
+---
+/**
+ * "Check your understanding": the current page's questions from src/data/quizzes/. Place <Quiz /> just before
+ * the "Key references" heading. Each option opens to say whether it is right and why (native <details>).
+ */
+import { quizzes } from '../../data/quiz';
+const id = Astro.url.pathname.replace(import.meta.env.BASE_URL, '').replace(/^\/|\/$/g, '');
+const items = quizzes[id] ?? [];
+const letters = 'ABCD';
+---
+
+{
+  items.length > 0 && (
+    <section class="quiz" aria-labelledby="check-your-understanding">
+      <h2 id="check-your-understanding">Check your understanding</h2>
+      <p class="quiz-help">Choose an answer to see whether it is right, and why.</p>
+      <ol class="quiz-list">
+        {items.map((it, qi) => (
+          <li class="quiz-q">
+            <p class="quiz-stem">{it.q}</p>
+            <div class="quiz-options">
+              {it.options.map((o, oi) => (
+                <details class={o.correct ? 'quiz-opt is-right' : 'quiz-opt is-wrong'} name={`quiz-${qi}`}>
+                  <summary>
+                    <span class="quiz-letter">{letters[oi]}</span><span>{o.text}</span>
+                  </summary>
+                  <p class="quiz-why">
+                    <strong>{o.correct ? 'Right.' : 'Not quite.'}</strong> {o.why}
+                  </p>
+                </details>
+              ))}
+            </div>
+          </li>
+        ))}
+      </ol>
+    </section>
+  )
+}
+
+<style>
+  .quiz {
+    margin: 2.2rem 0 1.5rem;
+  }
+  .quiz-help {
+    color: var(--text-muted);
+    font-size: 0.9rem;
+    margin-top: -0.3rem;
+  }
+  .quiz-list {
+    padding-left: 1.3rem;
+  }
+  .quiz-q {
+    margin-bottom: 1.3rem;
+  }
+  .quiz-stem {
+    font-weight: 600;
+    margin: 0 0 0.5rem;
+  }
+  .quiz-options {
+    display: grid;
+    gap: 0.4rem;
+  }
+  .quiz-opt {
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    background: var(--bg-elev);
+  }
+  .quiz-opt summary {
+    list-style: none;
+    cursor: pointer;
+    display: grid;
+    grid-template-columns: 1.4rem 1fr;
+    padding: 0.45rem 0.7rem;
+  }
+  .quiz-opt summary::-webkit-details-marker {
+    display: none;
+  }
+  .quiz-opt summary:hover {
+    background: var(--bg-muted);
+  }
+  .quiz-letter {
+    font-weight: 700;
+    color: var(--text-muted);
+  }
+  .quiz-opt.is-right[open] {
+    border-color: var(--c-decide);
+  }
+  .quiz-opt.is-wrong[open] {
+    border-color: var(--c-pitfall);
+  }
+  .quiz-opt.is-right[open] .quiz-letter,
+  .quiz-opt.is-right[open] strong {
+    color: var(--c-decide);
+  }
+  .quiz-opt.is-wrong[open] .quiz-letter,
+  .quiz-opt.is-wrong[open] strong {
+    color: var(--c-pitfall);
+  }
+  .quiz-why {
+    margin: 0;
+    padding: 0 0.7rem 0.55rem 2.1rem;
+    font-size: 0.93rem;
+  }
+</style>

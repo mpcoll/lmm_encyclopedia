@@ -1,0 +1,220 @@
+---
+import 'katex/dist/katex.min.css';
+import '../styles/global.css';
+import { url } from '../lib/paths';
+import { R_VERSION, LME4_VERSION } from '../data/versions';
+import { SITE_VERSION, SITE_TITLE, REPO_URL } from '../data/site';
+import { sisterSites } from '../data/sister-links';
+
+interface Props {
+  title: string;
+  description?: string;
+}
+
+const { title, description = 'An interactive encyclopedia of linear mixed models, with theory, simulations and practical advice for choosing between modelling options.' } = Astro.props;
+const fullTitle = title === SITE_TITLE ? title : `${title} · ${SITE_TITLE}`;
+import Search from '../components/Search.astro';
+---
+
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>{fullTitle}</title>
+    <meta name="description" content={description} />
+    <link rel="icon" type="image/svg+xml" href={url('favicon.svg')} />
+    <script is:inline>
+      (() => {
+        const stored = localStorage.getItem('theme');
+        const theme = stored ?? (matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light');
+        document.documentElement.dataset.theme = theme;
+      })();
+    </script>
+  </head>
+  <body>
+    <a class="skip" href="#main">Skip to content</a>
+    <header class="site-header">
+      <div class="header-inner">
+        <button class="menu-toggle" aria-label="Toggle navigation" aria-expanded="false" data-menu-toggle>
+          <svg width="22" height="22" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6h18M3 12h18M3 18h18" stroke="currentColor" stroke-width="2" stroke-linecap="round" /></svg>
+        </button>
+        <a class="brand" href={url()}>
+          <svg width="28" height="28" viewBox="0 0 32 32" aria-hidden="true" class="brand-logo">
+            <!-- Group-level regression lines (thin) around the population line (thick): partial pooling -->
+            <rect x="1" y="1" width="30" height="30" rx="7" fill="#1e293b" />
+            <line x1="6" y1="22" x2="26" y2="12" stroke="#38bdf8" stroke-width="1.8" stroke-linecap="round" />
+            <line x1="6" y1="25" x2="26" y2="9" stroke="#f472b6" stroke-width="1.8" stroke-linecap="round" />
+            <line x1="6" y1="19" x2="26" y2="15" stroke="#facc15" stroke-width="1.8" stroke-linecap="round" />
+            <line x1="6" y1="22" x2="26" y2="12" stroke="#fff" stroke-width="3" stroke-linecap="round" opacity="0.95" />
+          </svg>
+          <span>{SITE_TITLE}</span>
+        </a>
+        <nav class="top-nav" aria-label="Primary">
+          <a href={url('learning-paths')}>Learning paths</a>
+          <a href={url('reference/glossary')}>Glossary</a>
+          <a href={url('about/how-to-use')}>About</a>
+          <a href={REPO_URL} rel="noopener">GitHub</a>
+        </nav>
+        <Search />
+        <button class="theme-toggle" aria-label="Toggle dark mode" data-theme-toggle>
+          <svg class="icon-sun" width="20" height="20" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4.5" fill="none" stroke="currentColor" stroke-width="2" /><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4" stroke="currentColor" stroke-width="2" stroke-linecap="round" /></svg>
+          <svg class="icon-moon" width="20" height="20" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 14.5A8 8 0 0 1 9.5 4a8 8 0 1 0 10.5 10.5Z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" /></svg>
+        </button>
+      </div>
+    </header>
+    <slot />
+    <footer class="site-footer">
+      <p class="footer-disclaimer">
+        This site is an educational resource, not an authoritative source. Always check its suggestions
+        against the scientific literature and your toolbox's documentation before relying on them.
+        Code examples were written and checked with R {R_VERSION} and lme4 {LME4_VERSION}; functions and defaults
+        change between versions, so check that they have not changed in yours before using them.
+      </p>
+      <p>
+        {SITE_TITLE}{' · '}Code <a href={`${REPO_URL}/blob/main/LICENSE`}>MIT</a>{' · '}Content{' '}
+        <a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>{' · '}
+        <a href={`${REPO_URL}/issues`}>Report an issue</a>{' · '}
+        <a href={url('about/citing')}>Version {SITE_VERSION} · How to cite</a>{' · '}
+        Sister sites: <a href={`${sisterSites.eeg.url}/`}>{sisterSites.eeg.name}</a>{' · '}<a href={`${sisterSites.fmri.url}/`}>{sisterSites.fmri.name}</a>
+      </p>
+      <p class="footer-credit">
+        An initiative of the <a href="https://painlearninglab.ca/" rel="noopener">Pain and Learning Lab</a> at Université Laval
+      </p>
+    </footer>
+    <script>
+      const root = document.documentElement;
+      document.querySelector('[data-theme-toggle]')?.addEventListener('click', () => {
+        const next = root.dataset.theme === 'dark' ? 'light' : 'dark';
+        root.dataset.theme = next;
+        localStorage.setItem('theme', next);
+      });
+      const menuBtn = document.querySelector<HTMLButtonElement>('[data-menu-toggle]');
+      menuBtn?.addEventListener('click', () => {
+        const open = document.body.classList.toggle('nav-open');
+        menuBtn.setAttribute('aria-expanded', String(open));
+      });
+    </script>
+  </body>
+</html>
+
+<style is:global>
+  .skip {
+    position: absolute;
+    left: -999px;
+  }
+  .skip:focus {
+    left: 1rem;
+    top: 0.5rem;
+    z-index: 100;
+    background: var(--bg-elev);
+    padding: 0.4rem 0.8rem;
+  }
+  .site-header {
+    position: sticky;
+    top: 0;
+    z-index: 50;
+    height: var(--header-h);
+    background: var(--header-bg);
+    color: var(--header-text);
+  }
+  .site-header::after {
+    content: '';
+    position: absolute;
+    left: 0;
+    right: 0;
+    bottom: -3px;
+    height: 3px;
+    background: var(--hot-stripe);
+  }
+  .header-inner {
+    height: 100%;
+    display: flex;
+    align-items: center;
+    gap: 1rem;
+    padding: 0 1.25rem;
+    max-width: 1500px;
+    margin: 0 auto;
+  }
+  .brand {
+    display: flex;
+    align-items: center;
+    gap: 0.55rem;
+    font-family: var(--font-display);
+    font-weight: 600;
+    font-size: 1.15rem;
+    color: var(--header-text);
+    text-decoration: none;
+    margin-right: auto;
+  }
+  .top-nav {
+    display: flex;
+    gap: 1.2rem;
+    font-size: 0.93rem;
+  }
+  .top-nav a {
+    color: var(--header-muted);
+    text-decoration: none;
+  }
+  .top-nav a:hover {
+    color: var(--header-text);
+  }
+  .theme-toggle,
+  .menu-toggle {
+    background: none;
+    border: 1px solid var(--header-border);
+    border-radius: 8px;
+    color: var(--header-muted);
+    padding: 0.3rem;
+    display: grid;
+    place-items: center;
+    cursor: pointer;
+  }
+  .menu-toggle {
+    display: none;
+  }
+  :root[data-theme='dark'] .icon-sun,
+  :root:not([data-theme='dark']) .icon-moon {
+    display: none;
+  }
+  .site-footer p {
+    margin: 0.3rem 0;
+  }
+  .footer-disclaimer {
+    max-width: 46rem;
+    margin: 0 auto 0.8rem !important;
+    font-style: italic;
+  }
+  .footer-credit {
+    font-size: 0.9rem;
+    color: var(--text);
+  }
+  .site-footer {
+    border-top: 1px solid var(--border);
+    color: var(--text-muted);
+    font-size: 0.85rem;
+    text-align: center;
+    padding: 1.5rem 1rem;
+    margin-top: 4rem;
+  }
+  @media (max-width: 900px) {
+    .menu-toggle {
+      display: grid;
+    }
+    .top-nav {
+      display: none;
+    }
+    .nav-open .top-nav {
+      display: flex;
+      position: fixed;
+      top: var(--header-h);
+      left: 0;
+      right: 0;
+      z-index: 45;
+      padding: 0.7rem 1.25rem;
+      background: var(--header-bg);
+      border-bottom: 1px solid var(--header-border);
+      flex-wrap: wrap;
+    }
+  }
+</style>

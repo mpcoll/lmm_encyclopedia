@@ -1,0 +1,13 @@
+# R packages used by data/scripts/*.R and the companion notebooks (keep in step with src/data/versions.ts)
+lme4
+lmerTest
+pbkrtest
+emmeans
+glmmTMB
+DHARMa
+simr
+faux
+brms
+ordinal
+mgcv
+jsonlite

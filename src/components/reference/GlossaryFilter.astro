@@ -1,0 +1,78 @@
+---
+/**
+ * Search box and A–Z bar for the glossary page. Filters `.entry` elements inside `#glossary-list` by their text and
+ * hides letter groups left empty. Works without JavaScript as a plain list with letter links.
+ */
+interface Props {
+  letters: string[];
+}
+const { letters } = Astro.props;
+---
+
+<div class="gl-tools">
+  <input id="glossary-search" type="search" placeholder="Search terms and definitions…" aria-label="Search the glossary" />
+  <nav class="gl-letters" aria-label="Jump to letter">
+    {letters.map((l) => <a href={`#letter-${l.toLowerCase()}`}>{l}</a>)}
+  </nav>
+  <p class="gl-count" aria-live="polite"></p>
+</div>
+
+<script>
+  const input = document.getElementById('glossary-search') as HTMLInputElement | null;
+  const list = document.getElementById('glossary-list');
+  const count = document.querySelector('.gl-count');
+  if (input && list) {
+    const entries = Array.from(list.querySelectorAll<HTMLElement>('.entry'));
+    const groups = Array.from(list.querySelectorAll<HTMLElement>('.gl-group'));
+    const update = () => {
+      const q = input.value.trim().toLowerCase();
+      let shown = 0;
+      for (const e of entries) {
+        const hit = !q || (e.textContent ?? '').toLowerCase().includes(q);
+        e.hidden = !hit;
+        if (hit) shown++;
+      }
+      for (const g of groups) g.hidden = !g.querySelector('.entry:not([hidden])');
+      if (count) count.textContent = q ? `${shown} of ${entries.length} terms` : `${entries.length} terms`;
+    };
+    input.addEventListener('input', update);
+    update();
+  }
+</script>
+
+<style>
+  .gl-tools {
+    position: sticky;
+    top: 0;
+    z-index: 5;
+    background: var(--bg);
+    padding: 0.6rem 0 0.4rem;
+    border-bottom: 1px solid var(--border);
+    margin-bottom: 0.5rem;
+  }
+  #glossary-search {
+    width: 100%;
+    box-sizing: border-box;
+    padding: 0.5rem 0.7rem;
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    background: var(--bg-elev);
+    color: var(--text);
+    font: inherit;
+  }
+  .gl-letters {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.15rem 0.55rem;
+    margin-top: 0.5rem;
+    font-weight: 600;
+  }
+  .gl-letters a {
+    text-decoration: none;
+  }
+  .gl-count {
+    margin: 0.3rem 0 0;
+    font-size: 0.85rem;
+    color: var(--text-muted);
+  }
+</style>

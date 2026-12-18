@@ -1,0 +1,70 @@
+---
+/** An APA and a BibTeX citation, each with a Copy button. */
+interface Props {
+  apa: string;
+  bibtex: string;
+}
+const { apa, bibtex } = Astro.props;
+---
+
+<div class="cite-box">
+  <p class="cb-format">APA</p>
+  <div class="cb-copy">
+    <pre tabindex="0">{apa}</pre>
+    <button type="button" class="cb-copy-btn" data-copy={apa}>Copy</button>
+  </div>
+  <p class="cb-format">BibTeX</p>
+  <div class="cb-copy">
+    <pre tabindex="0">{bibtex}</pre>
+    <button type="button" class="cb-copy-btn" data-copy={bibtex}>Copy</button>
+  </div>
+</div>
+
+<script>
+  document.querySelectorAll<HTMLButtonElement>('.cb-copy-btn').forEach((b) =>
+    b.addEventListener('click', async () => {
+      try {
+        await navigator.clipboard.writeText(b.dataset.copy ?? '');
+        b.textContent = 'Copied';
+      } catch {
+        b.textContent = 'Select and copy';
+      }
+      setTimeout(() => (b.textContent = 'Copy'), 1800);
+    }),
+  );
+</script>
+
+<style>
+  .cb-format {
+    margin: 0.6rem 0 0.2rem;
+    font-size: 0.8rem;
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+    color: var(--text-muted);
+  }
+  .cb-copy {
+    position: relative;
+  }
+  .cb-copy pre {
+    margin: 0;
+    padding: 0.6rem 4.5rem 0.6rem 0.7rem;
+    white-space: pre-wrap;
+    word-break: break-word;
+    font-size: 0.8rem;
+    background: var(--bg-muted);
+    border: 1px solid var(--border);
+    border-radius: 6px;
+  }
+  .cb-copy-btn {
+    position: absolute;
+    top: 0.4rem;
+    right: 0.4rem;
+    font-size: 0.78rem;
+    padding: 0.15rem 0.5rem;
+    border: 1px solid var(--border);
+    border-radius: 5px;
+    background: var(--bg-elev);
+    color: var(--text);
+    cursor: pointer;
+  }
+</style>

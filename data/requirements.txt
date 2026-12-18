@@ -1,0 +1,2 @@
+# Python packages for data/scripts (only the reference checker needs Python; it uses the standard library).
+# R packages for simulations, fixtures and notebooks are listed in data/r-packages.txt.
