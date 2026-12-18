@@ -1,0 +1,229 @@
+{
+ "fixed": {
+  "nsim": 1000,
+  "linear": {
+   "spec": {
+    "nSubj": 24,
+    "trialsPerCond": 40,
+    "beta0": 600,
+    "effect": 0,
+    "sdInt": 60,
+    "sdEffect": 20,
+    "practice": 80,
+    "sdPractice": 30,
+    "sigma": 80,
+    "design": "fixed",
+    "shape": "linear"
+   },
+   "ignore": {
+    "formula": "rt ~ cond + (1 + cond | subj)",
+    "falsePositive": 1,
+    "meanEstimate": -41.11829425905927,
+    "sdEstimate": 6.536303903601858,
+    "meanSE": 6.312809928798115,
+    "singular": 0.002
+   },
+   "trial": {
+    "formula": "rt ~ cond + trial_c + (1 + cond + trial_c | subj)",
+    "falsePositive": 0.042,
+    "meanEstimate": -0.5723009863785967,
+    "sdEstimate": 8.463339329989813,
+    "meanSE": 8.687685773812124,
+    "singular": 0.515
+   }
+  },
+  "levels-off": {
+   "spec": {
+    "nSubj": 24,
+    "trialsPerCond": 40,
+    "beta0": 600,
+    "effect": 0,
+    "sdInt": 60,
+    "sdEffect": 20,
+    "practice": 80,
+    "sdPractice": 30,
+    "sigma": 80,
+    "design": "fixed",
+    "shape": "levels-off"
+   },
+   "ignore": {
+    "formula": "rt ~ cond + (1 + cond | subj)",
+    "falsePositive": 0.999,
+    "meanEstimate": -31.812125702780133,
+    "sdEstimate": 6.17573096589389,
+    "meanSE": 5.9970544297462824,
+    "singular": 0.006
+   },
+   "trial": {
+    "formula": "rt ~ cond + trial_c + (1 + cond + trial_c | subj)",
+    "falsePositive": 0.099,
+    "meanEstimate": 6.760989090969894,
+    "sdEstimate": 8.463247195135489,
+    "meanSE": 8.71328750472914,
+    "singular": 0.533
+   }
+  }
+ },
+ "random": {
+  "nsim": 1000,
+  "linear": {
+   "spec": {
+    "nSubj": 24,
+    "trialsPerCond": 40,
+    "beta0": 600,
+    "effect": 0,
+    "sdInt": 60,
+    "sdEffect": 20,
+    "practice": 80,
+    "sdPractice": 30,
+    "sigma": 80,
+    "design": "random",
+    "shape": "linear"
+   },
+   "ignore": {
+    "formula": "rt ~ cond + (1 + cond | subj)",
+    "falsePositive": 0.054,
+    "meanEstimate": 0.16070671618494176,
+    "sdEstimate": 5.633112179973692,
+    "meanSE": 5.560704852269031,
+    "singular": 0.026
+   },
+   "trial": {
+    "formula": "rt ~ cond + trial_c + (1 + cond + trial_c | subj)",
+    "falsePositive": 0.059,
+    "meanEstimate": 0.10176435390709741,
+    "sdEstimate": 5.504949945137345,
+    "meanSE": 5.445790008136671,
+    "singular": 0.126
+   },
+   "half": {
+    "formula": "rt ~ cond + half + (1 + cond | subj)",
+    "falsePositive": 0.064,
+    "meanEstimate": 0.1298481319513553,
+    "sdEstimate": 5.570241090163382,
+    "meanSE": 5.476102079196906,
+    "singular": 0.021
+   }
+  },
+  "levels-off": {
+   "spec": {
+    "nSubj": 24,
+    "trialsPerCond": 40,
+    "beta0": 600,
+    "effect": 0,
+    "sdInt": 60,
+    "sdEffect": 20,
+    "practice": 80,
+    "sdPractice": 30,
+    "sigma": 80,
+    "design": "random",
+    "shape": "levels-off"
+   },
+   "ignore": {
+    "formula": "rt ~ cond + (1 + cond | subj)",
+    "falsePositive": 0.056,
+    "meanEstimate": 0.1509812793182934,
+    "sdEstimate": 5.614177159489026,
+    "meanSE": 5.543249887826131,
+    "singular": 0.025
+   },
+   "trial": {
+    "formula": "rt ~ cond + trial_c + (1 + cond + trial_c | subj)",
+    "falsePositive": 0.063,
+    "meanEstimate": 0.10325362843958112,
+    "sdEstimate": 5.528938381878843,
+    "meanSE": 5.470368456202545,
+    "singular": 0.226
+   },
+   "half": {
+    "formula": "rt ~ cond + half + (1 + cond | subj)",
+    "falsePositive": 0.062,
+    "meanEstimate": 0.12710024506513232,
+    "sdEstimate": 5.584270131661977,
+    "meanSE": 5.491709685232222,
+    "singular": 0.019
+   }
+  }
+ },
+ "counterbalanced": {
+  "nsim": 1000,
+  "linear": {
+   "spec": {
+    "nSubj": 24,
+    "trialsPerCond": 40,
+    "beta0": 600,
+    "effect": 0,
+    "sdInt": 60,
+    "sdEffect": 20,
+    "practice": 80,
+    "sdPractice": 30,
+    "sigma": 80,
+    "design": "counterbalanced",
+    "shape": "linear"
+   },
+   "ignore": {
+    "formula": "rt ~ cond + (1 + cond | subj)",
+    "falsePositive": 0,
+    "meanEstimate": -0.3139975966174702,
+    "sdEstimate": 6.450324909292508,
+    "meanSE": 10.585790453583435,
+    "singular": 0
+   },
+   "trial": {
+    "formula": "rt ~ cond + trial_c + (1 + cond + trial_c | subj)",
+    "falsePositive": 0.059,
+    "meanEstimate": -0.328983221799414,
+    "sdEstimate": 6.456155109778579,
+    "meanSE": 5.994026806473665,
+    "singular": 0.428
+   },
+   "half": {
+    "formula": "rt ~ cond + half + (1 + cond | subj)",
+    "falsePositive": 0.048,
+    "meanEstimate": -0.3139975966176256,
+    "sdEstimate": 6.450324909292573,
+    "meanSE": 6.25202535236584,
+    "singular": 0.003
+   }
+  },
+  "levels-off": {
+   "spec": {
+    "nSubj": 24,
+    "trialsPerCond": 40,
+    "beta0": 600,
+    "effect": 0,
+    "sdInt": 60,
+    "sdEffect": 20,
+    "practice": 80,
+    "sdPractice": 30,
+    "sigma": 80,
+    "design": "counterbalanced",
+    "shape": "levels-off"
+   },
+   "ignore": {
+    "formula": "rt ~ cond + (1 + cond | subj)",
+    "falsePositive": 0.004,
+    "meanEstimate": -0.29129192634067447,
+    "sdEstimate": 6.151835715376495,
+    "meanSE": 8.88439910189442,
+    "singular": 0
+   },
+   "trial": {
+    "formula": "rt ~ cond + trial_c + (1 + cond + trial_c | subj)",
+    "falsePositive": 0.054,
+    "meanEstimate": -0.31277157214396084,
+    "sdEstimate": 6.216864184555968,
+    "meanSE": 5.808562572313798,
+    "singular": 0.49
+   },
+   "half": {
+    "formula": "rt ~ cond + half + (1 + cond | subj)",
+    "falsePositive": 0.051,
+    "meanEstimate": -0.29129192634066386,
+    "sdEstimate": 6.151835715376677,
+    "meanSE": 5.945809188752518,
+    "singular": 0.007
+   }
+  }
+ }
+}

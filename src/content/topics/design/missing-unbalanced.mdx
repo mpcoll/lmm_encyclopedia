@@ -1,0 +1,212 @@
+---
+description: Why mixed models handle unequal trial counts and dropout better than repeated-measures ANOVA, the missing-at-random assumption that makes them valid, what goes wrong when it fails, and what to check and report.
+status: draft
+updated: 2026-12-18
+---
+import DropoutDemo from '../../../components/demos/design/DropoutDemo.tsx';
+
+<TLDR>
+A mixed model uses every observation it has: a participant who missed a session, or lost a third of their trials to
+errors, still contributes what they did provide, weighted by how much information it carries. Repeated-measures
+ANOVA instead needs a complete, balanced table, so it drops whole participants (or averages over unequal numbers of
+trials as if they were equal). Using all the data is not only more efficient: when dropout depends on what was
+already observed (**missing at random**, MAR), the mixed model's estimates stay unbiased while the complete-case
+analysis is biased. When missingness depends on the values that went missing (**not at random**, MNAR), no analysis
+of the observed data alone is safe.
+</TLDR>
+
+## Intuition
+
+<Cite id="rubin1976" narrative /> sorted missing data into three kinds, by what the probability of a value being
+missing depends on:
+
+- **Missing completely at random (MCAR):** on nothing related to the study. A recording failed, a participant moved
+  away. The observed data are a random subset; every sensible analysis is unbiased, and they differ only in how much
+  data they throw away.
+- **Missing at random (MAR):** on things that were observed. Patients whose symptoms were high at their last visit
+  are more likely to stop coming; trials with errors (recorded) are excluded from an RT analysis. The observed data
+  are no longer a random subset, but the observed scores carry the information needed to correct for it.
+- **Missing not at random (MNAR):** on the missing values themselves. Patients stop coming *because* they are getting
+  worse right now, and the visit that would have shown it never happens.
+
+The words are confusing (MAR is not random), but the logic is simple. Under MAR, the mixed model's likelihood uses
+each participant's observed trajectory: a patient whose scores were high before they dropped out pulls the estimated
+trajectory in the right direction, so their missing later scores are, in effect, predicted from their own earlier
+scores and from everybody else's. A complete-case analysis deletes exactly those patients and estimates the change in
+the ones who stayed, a selected group.
+
+<Demo
+  title="Who drops out, and what each analysis concludes"
+  todo="Start with dropout that depends on the last score (MAR) and compare the three estimates of the change per wave with the truth (−2); press Repeat 100 datasets. Then switch to MCAR, and finally to MNAR, repeating each time."
+  insight="The mixed model on all available data is unbiased when dropout is completely at random or depends on observed scores; the completers-only analysis and the observed means are biased under MAR. When dropout depends on the missed scores themselves (MNAR), every analysis of the observed data is biased."
+  caption="Sixty participants, five waves. True model: score = 50 + participant intercept (SD 8) + (−2 + participant slope (SD 1.5)) × wave + noise (SD 4). Dropout is monotone: before each wave after the first, a participant still in the study drops out with probability logit⁻¹(logit(p) + selectivity × z), where z is the standardized score at the previous wave (MAR) or at the wave about to be missed (MNAR), and selectivity = 0 for MCAR. The mixed model is y ~ time + (1 + time | subj), fitted by REML in your browser to all observed rows or to completers only; CIs use Satterthwaite df. Repeated datasets use seeds 1000 onwards."
+>
+  <DropoutDemo client:visible />
+</Demo>
+
+In 1,000 simulated studies per mechanism with the demo's default settings (`data/sims/missing-unbalanced.sim.ts`):
+
+| Dropout | Completers (of 60) | Mixed model, all data: mean estimate (95% CI coverage) | Completers only: mean estimate (coverage) | Slope of observed wave means |
+|---|---|---|---|---|
+| None | 60 | −2.01 (95.1%) | −2.01 (95.1%) | −2.01 |
+| MCAR | 31.4 | −2.02 (95.5%) | −2.03 (96.2%) | −2.01 |
+| MAR | 28.2 | −2.01 (91.0%) | −2.19 (91.8%) | −3.38 |
+| MNAR | 28.6 | −2.58 (55.2%) | −2.43 (79.1%) | −3.48 |
+
+Under MCAR every analysis is unbiased; the mixed model on all data is simply more precise (SD of estimates 0.31
+against 0.35 for completers). Under MAR the mixed model is unbiased while completers overstate the decline and the
+observed means overstate it badly. Its coverage, though, is 91% rather than 95%: the standard errors (mean 0.33)
+are smaller than the actual variability of the estimates (SD 0.40). A likely reason: lme4's standard errors for
+fixed effects, $(\mathbf X^\top \hat{\mathbf V}^{-1} \mathbf X)^{-1}$, treat the fixed effects and the variance
+parameters as uncorrelated, which holds on average under MCAR but not under MAR; standard errors from the observed
+information matrix, which keeps those cross terms, remain valid under MAR <Cite id="kenward1998" />. Under MNAR
+nothing computed from the observed data alone recovers the truth.
+
+## Unbalanced data without dropout
+
+The same machinery handles the commonest kind of imbalance in experiments: unequal numbers of trials per participant
+and condition, after excluding errors, outliers or artefact-contaminated EEG epochs. An analysis of participant means
+gives a mean of 12 trials the same weight as a mean of 60. A mixed model weights each participant by the information
+their trials carry, 1/(τ² + σ²/n), so noisy participants count less, but never so little that a few participants with
+many trials dominate (see [partial pooling](../../foundations/pooling/)). It also needs no special handling for
+missing cells: a participant with no trials in one condition still informs the intercept and the other conditions.
+
+This is valid under the same conditions as for dropout. Trials lost to equipment failures or artefacts are usually
+close to MCAR. Exclusions that depend on the outcome itself, such as trimming unusually slow responses, are a decision
+about what the outcome is, and change what the model estimates: decide them in advance and report them.
+
+<TheMath>
+**Why MAR is "ignorable" for likelihood methods.** Let $\mathbf y = (\mathbf y_{\text{obs}}, \mathbf y_{\text{mis}})$
+and let $\mathbf R$ indicate which values are observed. The joint density of what we see is
+
+$$
+f(\mathbf y_{\text{obs}}, \mathbf R \mid \theta, \phi) = \int f(\mathbf y_{\text{obs}}, \mathbf y_{\text{mis}} \mid \theta)\, f(\mathbf R \mid \mathbf y_{\text{obs}}, \mathbf y_{\text{mis}}, \phi)\, d\mathbf y_{\text{mis}}.
+$$
+
+Under MAR, $f(\mathbf R \mid \mathbf y_{\text{obs}}, \mathbf y_{\text{mis}}, \phi) = f(\mathbf R \mid \mathbf y_{\text{obs}}, \phi)$
+does not depend on $\mathbf y_{\text{mis}}$ and comes out of the integral:
+$f(\mathbf y_{\text{obs}}, \mathbf R) = f(\mathbf y_{\text{obs}} \mid \theta) \cdot f(\mathbf R \mid \mathbf y_{\text{obs}}, \phi)$.
+If $\theta$ and $\phi$ are distinct, maximizing the likelihood of the observed data alone,
+$f(\mathbf y_{\text{obs}} \mid \theta)$, which is what lmer does, gives the same estimates as modelling the dropout
+too <Cite id="rubin1976" />. Two conditions hide in this: the model for $\mathbf y$ must be right (here, including the
+random slopes that link a participant's early and late scores), and whatever the dropout depends on must be in the
+model or in the observed outcomes.
+
+**Why complete cases are biased under MAR.** Completers are selected on their observed scores, which are correlated
+with their random intercepts and slopes. Their average slope estimates $E(\beta_1 + u_{1s} \mid \text{completer})$,
+which differs from $\beta_1$ whenever completion depends on scores that depend on $u_{1s}$.
+
+**Under MNAR**, $\mathbf R$ depends on $\mathbf y_{\text{mis}}$ and the factorization fails. Models that represent the
+dropout explicitly (selection or pattern-mixture models) can help, but rest on assumptions the data cannot check;
+their main use is sensitivity analysis <Cite id="schafer2002" />.
+</TheMath>
+
+<Decisions>
+| Decision | Recommended default | Trade-off |
+|---|---|---|
+| Participants with missing waves or cells | Keep them; fit the model to all observed rows | Complete-case analysis loses power under MCAR and is biased under MAR |
+| Variables that predict dropout | Include them in the model if they belong there (baseline scores, group), or use multiple imputation with them as auxiliary variables | Leaving out a predictor of dropout that also predicts the outcome turns MAR into MNAR from the model's point of view <Cite id="schafer2002" /> |
+| Random slopes in longitudinal models | Keep the by-participant slope of time | A participant's early scores inform their later ones only through the random effects; without the slope, MAR corrections are incomplete |
+| Missing predictors | Impute them (multiple imputation) or model them; do not let lmer drop rows silently | lmer, like lm, deletes every row with a missing predictor, which is complete-case analysis again |
+| Possible MNAR | A sensitivity analysis (e.g. pattern-mixture models, or a range of assumed differences for dropouts) | The data cannot distinguish MAR from MNAR; say so and show how much it matters |
+</Decisions>
+
+<Pitfalls>
+- **Last observation carried forward (LOCF).** Filling a dropout's later waves with their last score assumes they
+  stopped changing; it biases the trajectory and makes the data look more certain than they are.
+- **Treating MAR as something a test can confirm.** You can show that dropout depends on observed variables, but
+  never that it does not depend on the missing values.
+- **Silent row deletion.** pymer4 and lme4 drop rows with a missing value in any variable in the formula, outcome or
+  predictor. Count the rows before and after fitting.
+- **Excluding participants below a trial-count threshold** "for balance". A mixed model does not need balance; set
+  exclusion rules for data quality reasons, before seeing the results.
+- **Equal weighting of unequal means.** Averaging first and then running rmANOVA treats a participant with 5 valid
+  trials like one with 60; see [aggregating first](../../foundations/aggregation/).
+</Pitfalls>
+
+## Code
+
+Simulate a five-wave study with MAR dropout (the higher a patient's last score, the likelier they leave), then fit the
+same model to all observed data and to completers only.
+
+<CodeTabs>
+
+```python
+import numpy as np
+import polars as pl
+from pymer4.models import lmer
+
+rng = np.random.default_rng(11)
+n_subj, waves = 60, 5
+rows = []
+for s in range(n_subj):
+    u0, u1 = rng.normal(0, 8), rng.normal(0, 1.5)               # participant intercept and slope
+    y = 50 + u0 + (-2 + u1) * np.arange(waves) + rng.normal(0, 4, waves)  # true change: -2 per wave
+    for t in range(waves):
+        rows.append({"subj": f"p{s}", "time": t, "y": y[t]})
+        # MAR dropout: the higher this (observed) score, the more likely to miss all later waves
+        z = (y[t] - (50 - 2 * t)) / np.sqrt(64 + (1.5 * t) ** 2 + 16)
+        if t < waves - 1 and rng.random() < 1 / (1 + np.exp(-(np.log(0.15 / 0.85) + 1.5 * z))):
+            break
+df = pl.DataFrame(rows)
+completers = df.filter(pl.len().over("subj") == waves)
+print(f"{df.height} observations; {completers['subj'].n_unique()} of {n_subj} participants completed all waves")
+
+all_data = lmer("y ~ time + (1 + time | subj)", data=df)           # uses every observed wave
+all_data.fit()
+complete_cases = lmer("y ~ time + (1 + time | subj)", data=completers)  # what rmANOVA would use
+complete_cases.fit()
+print(all_data.result_fit.filter(pl.col("term") == "time"))
+print(complete_cases.result_fit.filter(pl.col("term") == "time"))
+```
+
+```r
+library(lme4)
+library(lmerTest)
+
+set.seed(11)
+n_subj <- 60; waves <- 5
+d <- do.call(rbind, lapply(1:n_subj, function(s) {
+  u0 <- rnorm(1, 0, 8); u1 <- rnorm(1, 0, 1.5)                       # participant intercept and slope
+  y <- 50 + u0 + (-2 + u1) * (0:(waves - 1)) + rnorm(waves, 0, 4)    # true change: -2 per wave
+  last <- waves
+  for (t in 0:(waves - 2)) {
+    # MAR dropout: the higher this (observed) score, the more likely to miss all later waves
+    z <- (y[t + 1] - (50 - 2 * t)) / sqrt(64 + (1.5 * t)^2 + 16)
+    if (runif(1) < plogis(qlogis(0.15) + 1.5 * z)) { last <- t + 1; break }
+  }
+  data.frame(subj = paste0("p", s), time = 0:(last - 1), y = y[1:last])
+}))
+completers <- subset(d, ave(time, subj, FUN = length) == waves)
+cat(nrow(d), "observations;", length(unique(completers$subj)), "of", n_subj, "participants completed all waves\n")
+
+all_data <- lmer(y ~ time + (1 + time | subj), data = d)                 # uses every observed wave
+complete_cases <- lmer(y ~ time + (1 + time | subj), data = completers)  # what rmANOVA would use
+summary(all_data)$coefficients["time", ]
+summary(complete_cases)$coefficients["time", ]
+```
+
+</CodeTabs>
+
+In one run of the Python code, 26 of 60 participants completed all waves (197 observations in all); the model on all
+data estimated the change per wave at −2.18 (SE 0.39) and the completers-only model at −2.28 (SE 0.46). One dataset
+says little about bias: the table above, from 1,000 datasets, does.
+
+<Reporting>
+Report how much was missing, where, and why, and what the analysis assumed:
+
+> *"Of 60 participants, … completed all five waves; … contributed at least two. Missing waves were due to dropout
+> (…% by the final wave). All available observations were analysed with a linear mixed model with by-participant
+> random intercepts and slopes for time, which gives unbiased estimates if dropout depends only on observed variables
+> in the model (missing at random). Dropout was more likely after high symptom scores (…); a sensitivity analysis
+> assuming … gave …"*
+</Reporting>
+
+<References
+  ids={['rubin1976', 'schafer2002', 'kenward1998']}
+  notes={{
+    rubin1976: 'The definitions of MCAR, MAR and MNAR, and why likelihood inference can ignore MAR missingness.',
+    schafer2002: 'A readable review of missing-data methods for psychologists: maximum likelihood, multiple imputation, and what to avoid.',
+    kenward1998: 'Why standard errors from the expected information can be wrong under MAR, and the observed information is not.',
+  }}
+/>

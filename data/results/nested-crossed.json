@@ -1,0 +1,42 @@
+{
+ "spec": {
+  "nSchool": 8,
+  "classesPerSchool": 4,
+  "pupilsPerClass": 12,
+  "mean": 50,
+  "schoolSD": 4,
+  "classSD": 6,
+  "sigma": 10,
+  "methodEffect": 0
+ },
+ "nsim": 1000,
+ "formulas": {
+  "nested": "score ~ method + (1 | school/class)",
+  "unique": "score ~ method + (1 | school) + (1 | classid)",
+  "reused": "score ~ method + (1 | school) + (1 | class)"
+ },
+ "nested": {
+  "falsePositive": 0.04,
+  "sdEstimate": 2.315396161219811,
+  "meanSE": 2.3305088176644917,
+  "medianDf": 23.00000017891999,
+  "meanClassSD": 5.902937814405342,
+  "singular": 0.102
+ },
+ "unique": {
+  "falsePositive": 0.04,
+  "sdEstimate": 2.3153961612198124,
+  "meanSE": 2.3305088175754674,
+  "medianDf": 23.000000060903457,
+  "meanClassSD": 5.902937815081681,
+  "singular": 0.102
+ },
+ "reused": {
+  "falsePositive": 0.332,
+  "sdEstimate": 2.383959708023112,
+  "meanSE": 1.1836869383053246,
+  "medianDf": 369.6072276872933,
+  "meanClassSD": 1.8827653598805285,
+  "singular": 0.146
+ }
+}

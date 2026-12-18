@@ -160,6 +160,17 @@ export const references: Record<string, Reference> = {
     pages: '685–709',
     doi: '10.1007/s11336-013-9328-2',
   },
+  chung2015: {
+    authors: 'Chung, Y., Gelman, A., Rabe-Hesketh, S., Liu, J., & Dorie, V.',
+    short: 'Chung et al.',
+    year: 2015,
+    title: 'Weakly informative prior for point estimation of covariance matrices in hierarchical models',
+    source: 'Journal of Educational and Behavioral Statistics',
+    volume: '40',
+    issue: '2',
+    pages: '136–157',
+    doi: '10.3102/1076998615570945',
+  },
   clark1973: {
     authors: 'Clark, H. H.',
     short: 'Clark',

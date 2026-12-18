@@ -1,0 +1,229 @@
+---
+description: How to tell whether two grouping factors are nested (pupils in classes in schools) or crossed (every participant sees every item), why it changes the model, and the reused-label trap that silently turns nested factors into crossed ones.
+status: draft
+updated: 2026-12-18
+---
+import StructureGridDemo from '../../../components/demos/design/StructureGridDemo.tsx';
+import NestedIdDemo from '../../../components/demos/design/NestedIdDemo.tsx';
+
+<TLDR>
+Two <Term id="grouping-factor">grouping factors</Term> are **nested** when every level of one belongs to exactly one
+level of the other (each class is in one school, each cell in one animal), and **crossed** when their levels combine
+(every participant sees many items, every item is seen by many participants). The distinction is a property of the
+data, and lme4 reads it from the data: with unique codes for every class, cell or item, `(1 | school) + (1 | class)`
+and `(1 | school/class)` are the same model. The danger is labelling: if classes are numbered 1 to 4 inside every
+school, lme4 sees four classes crossed with schools, and the test of anything measured at the class level becomes
+badly overconfident.
+</TLDR>
+
+## Intuition
+
+Ask, for two grouping factors A and B: **can a level of A occur with more than one level of B?**
+
+- **No: A is nested in B.** A pupil is in one class, a class in one school; a trial is in one session, a session in
+  one participant; a neuron is recorded in one slice, a slice comes from one animal. The levels of A are "inside" the
+  levels of B, and knowing the A level tells you the B level.
+- **Yes, freely: A and B are crossed.** In a typical experiment with stimuli, each participant responds to many
+  items and each item is responded to by many participants. Knowing the item tells you nothing about the participant.
+  An observation sits at the intersection of one participant and one item, and both its participant and its item
+  make it resemble other observations ([crossed random effects](../../specification/crossed-random-effects/)).
+- **Yes, but not all combinations occur: partially crossed.** Each participant sees a subset of the items, or a
+  participant is tested by two of five experimenters. Still crossed, as far as the model is concerned; lme4 needs no
+  special syntax.
+
+Nesting can also be mixed with crossing: trials are nested in participants, participants in sites, while items are
+crossed with participants (and perhaps with sites). Sorting out every pair is the first step in writing the model;
+the [grouping factors](../grouping-factors/) page lists the usual suspects.
+
+<Demo
+  title="Who contributes data with whom"
+  todo="Switch between the three designs and compare the grid, the check computed on the long-format rows, and the model."
+  insight="Crossed or nested is read off the data: whether an item ever occurs with more than one participant. The formula then follows, and partial crossing needs no special treatment."
+  caption="Six participants (rows) and twelve items (columns); a filled cell means the combination occurs in the data, ×3 that it occurs three times. The check counts, for each item, the participants it occurs with (nested: always one) and the share of participant × item combinations present."
+>
+  <StructureGridDemo client:visible />
+</Demo>
+
+### Why it changes the model
+
+A random effect describes what makes observations resemble each other. With nesting, the two sources of resemblance
+are stacked: two pupils in the same class share their class *and* their school; two pupils in different classes of
+the same school share only the school. The model has a variance for schools and a variance for classes within
+schools, `(1 | school) + (1 | school:class)`, and a predictor measured at the class level (a teaching method) is
+tested against the variation between classes, not between pupils.
+
+With crossing, the two sources are side by side: two responses by the same participant to different items share the
+participant; two responses to the same item by different participants share the item. Neither factor is inside the
+other, and a predictor can vary within both. Leaving one out has different consequences in the two cases, but the
+same root: the model counts observations that share a level as independent evidence
+([pseudoreplication](../../foundations/pseudoreplication/)).
+
+## The reused-label trap
+
+lme4 (and pymer4, which calls it) does not know which factors you *meant* to be nested. It sees labels. A data file
+in which classes are numbered 1 to 4 within each school contains only four distinct class labels, so
+`(1 | school) + (1 | class)` describes four "classes", each spread over all eight schools and crossed with them.
+The real classes have disappeared from the model.
+
+<Demo
+  title="Same data, two codings of the classes"
+  todo="Compare the two rows: the number of class levels, the class SD and the test of the teaching method. Press New sample of schools a few times, then set True class SD to 0."
+  insight="With labels reused across schools, the model cannot see the real classes: their variance leaks into the residual, and the class-level teaching method is tested as if pupils were independent, with hundreds of df and a far too small SE."
+  caption="Eight schools × 4 classes × 12 pupils (384 rows). Data-generating model: score = 50 + school effect (SD 4) + class effect (SD, slider) + method effect × m + pupil noise (SD 10), where m = ±0.5 and the teaching method is randomized to two of the four classes in each school. Classes are labelled 1–4 in every school; the nested model (1 | school/class) is equivalent to using unique class codes. Both models are fitted by REML in your browser; p from Satterthwaite t tests."
+>
+  <NestedIdDemo client:visible />
+</Demo>
+
+In 1,000 simulated datasets with no method effect and a class SD of 6 points (`data/sims/nested-crossed.sim.ts`),
+the model with reused labels rejected the null in **33.2%** of datasets, with a mean SE of 1.18 points against a true
+spread of 2.38 points and a median of 370 df. The nested model rejected it in 4.0%, with a mean SE of 2.33 against a
+true spread of 2.32, and 23 df (32 classes, minus 8 schools, minus 1 for the method: the classes within schools are
+the replication units of a class-level predictor). The reused-label model also estimated the class SD at 1.9 points
+on average, against a true 6.
+
+<TheMath>
+**Nesting in the formula.** For grouping factors `a` and `b`, `(1 | a/b)` is shorthand for `(1 | a) + (1 | a:b)`,
+where `a:b` is the interaction factor whose levels are the combinations of `a` and `b` that occur. If the codes of
+`b` are already unique across levels of `a`, then `b` and `a:b` have the same levels and
+`(1 | a) + (1 | b)` is the same model. Writing `(1 | a/b)` is therefore never wrong for nested factors; writing
+`(1 | a) + (1 | b)` is right only with unique codes.
+
+**The model.** For pupil $p$ in class $c$ of school $s$:
+
+$$
+y_{scp} = \beta_0 + \beta_1 m_{sc} + u_s + v_{sc} + \varepsilon_{scp},
+\qquad u_s \sim \mathcal N(0, \tau_s^2),\; v_{sc} \sim \mathcal N(0, \tau_c^2),\; \varepsilon_{scp} \sim \mathcal N(0, \sigma^2).
+$$
+
+The class effect $v_{sc}$ has two indices: class 1 of school 3 and class 1 of school 5 are different classes with
+independent effects. With reused labels the model instead has $v_c$, one effect per label, shared by "class 1" in
+every school. In the random-effects matrix $\mathbf Z$, the nested model has one column per real class (32 here) and
+the mislabelled model one column per label (4).
+
+**Crossed factors.** For participant $s$ and item $i$, $y_{si} = \beta_0 + u_s + w_i + \varepsilon_{si}$: the item
+effect $w_i$ has one index, because item $i$ is the same item whoever sees it. Two responses to the same item share
+$w_i$ whatever the participant, so the covariance between observations is $\tau_u^2$ for the same participant,
+$\tau_w^2$ for the same item, and 0 otherwise. In a nested design the covariance between two observations of
+different schools is always 0.
+</TheMath>
+
+<Decisions>
+| Decision | Recommended default | Trade-off |
+|---|---|---|
+| Codes for nested units | Unique codes across the whole dataset (`school_class`, `animal_slice_cell`) | Unique codes make `(1 \| a) + (1 \| b)` safe and data checks simpler; nothing is lost |
+| Formula for nested factors | `(1 \| a/b)` or, with unique codes, `(1 \| a) + (1 \| b)` | Identical models; the first protects against reused labels |
+| Partially crossed designs | `(1 \| subj) + (1 \| item)`, as if fully crossed | The variances are estimated from the combinations that occur; very sparse crossing makes them less precise |
+| Upper levels with few units | A random effect needs enough levels; with 2 or 3 sites, use site as a fixed effect | See [grouping factors](../grouping-factors/) and [few groups](../../estimation/few-groups/) |
+| Check before modelling | Count, for each inner unit, the outer units it occurs with (always 1 if nested) | A few lines of code; catches reused labels and data-entry errors |
+</Decisions>
+
+<Pitfalls>
+- **Reused labels.** Classes numbered 1–4 in every school, slices numbered 1–3 in every animal, sessions numbered
+  1–2 for every participant. Make the codes unique or write the nesting in the formula.
+- **Writing nesting for crossed factors.** `(1 | subj/item)` when every participant sees every item gives each
+  participant their own copy of each item (`subj:item`), so the item effect shared across participants is never
+  estimated. With one observation per participant × item, `subj:item` is also confounded with the residual. For
+  crossed factors, write `(1 | subj) + (1 | item)`.
+- **Assuming the design is what the protocol says.** Lists, exclusions and data-entry errors can make a crossed design
+  partially crossed, or reuse an item code for two stimuli. Check on the data.
+- **Forgetting an intermediate level.** Trials in sessions in participants: if session matters (recording days,
+  electrode caps, scanner runs), observations within a session resemble each other more than across sessions.
+  Leaving the session level out is a mild form of the same problem when predictors vary only between sessions.
+- **Treating a grouping factor as a predictor.** Participants are nested in groups (patients and controls), but
+  *group* is a fixed effect you test, not a grouping factor: there are two groups, and they are not a sample of
+  groups.
+</Pitfalls>
+
+## Code
+
+Check whether class is nested in school, make unique codes, and fit the model both ways (the data are simulated with
+no effect of the teaching method).
+
+<CodeTabs>
+
+```python
+import numpy as np
+import polars as pl
+from pymer4.models import lmer
+
+rng = np.random.default_rng(4)
+n_school, n_class, n_pupil = 8, 4, 12
+rows = []
+for s in range(n_school):
+    u_school = rng.normal(0, 4)                                  # school SD 4 points
+    methods = rng.permutation([-0.5, -0.5, 0.5, 0.5])            # method randomized to classes within school
+    for c in range(n_class):
+        u_class = rng.normal(0, 6)                               # class SD 6 points
+        for p in range(n_pupil):
+            score = 50 + u_school + u_class + 0 * methods[c] + rng.normal(0, 10)  # no method effect
+            rows.append({"score": score, "school": f"S{s + 1}", "class": str(c + 1), "method": methods[c]})
+df = pl.DataFrame(rows)
+
+# Is class nested in school? Count the schools each class label occurs in.
+print(df.group_by("class").agg(pl.col("school").n_unique().alias("n_schools")))  # 8 each: labels are reused
+
+df = df.with_columns(classid=pl.concat_str(["school", "class"], separator="_"))  # unique class codes
+print(df.group_by("classid").agg(pl.col("school").n_unique()).get_column("school").max())  # 1: nested
+
+wrong = lmer("score ~ method + (1 | school) + (1 | class)", data=df)    # 4 "classes" crossed with schools
+wrong.fit()
+right = lmer("score ~ method + (1 | school) + (1 | classid)", data=df)  # same as (1 | school/class)
+right.fit()
+print(wrong.result_fit)   # SE of method too small: pupils treated as independent within the real classes
+print(right.result_fit)
+print(right.ranef_var)
+```
+
+```r
+library(lme4)
+library(lmerTest)
+
+set.seed(4)
+d <- expand.grid(pupil = 1:12, class = 1:4, school = 1:8)
+u_school <- rnorm(8, 0, 4)                                   # school SD 4 points
+u_class <- matrix(rnorm(8 * 4, 0, 6), nrow = 8)              # class SD 6 points (school x class)
+method <- t(replicate(8, sample(c(-0.5, -0.5, 0.5, 0.5))))   # method randomized to classes within school
+d$method <- method[cbind(d$school, d$class)]
+d$score <- 50 + u_school[d$school] + u_class[cbind(d$school, d$class)] + 0 * d$method + rnorm(nrow(d), 0, 10)
+d$school <- factor(paste0("S", d$school))
+d$class <- factor(d$class)                                   # labels 1-4 reused in every school
+
+# Is class nested in school? Count the schools each class label occurs in.
+tapply(d$school, d$class, function(s) length(unique(s)))     # 8 each: labels are reused
+d$classid <- interaction(d$school, d$class, drop = TRUE)     # unique class codes
+max(tapply(d$school, d$classid, function(s) length(unique(s))))  # 1: nested
+
+wrong <- lmer(score ~ method + (1 | school) + (1 | class), data = d)   # 4 "classes" crossed with schools
+right <- lmer(score ~ method + (1 | school/class), data = d)           # same as (1 | school) + (1 | classid)
+summary(wrong)$coefficients   # SE of method too small
+summary(right)$coefficients
+VarCorr(right)
+ngrps(wrong); ngrps(right)    # class: 4 levels vs class:school: 32 levels
+```
+
+</CodeTabs>
+
+In one run of the Python code, the model with reused labels estimated the method effect at 3.0 points with an SE of
+1.2 and 374 df (p = .015); the correct model gave 4.5 points with an SE of 2.8 and 23 df (p = .13). There was no true
+effect. The two estimates also differ because the models weight the classes differently.
+
+<Reporting>
+Describe the structure in words and in the formula, with the number of units at each level:
+
+> *"Pupils (N = 384) were nested in classes (32), which were nested in schools (8). The teaching method, assigned to
+> classes within schools, was tested in a linear mixed model with random intercepts for schools and for classes
+> within schools, `score ~ method + (1 | school/class)`."*
+
+For crossed designs, give both numbers: *"… with crossed random effects for participants (N = 40) and items (N = 60);
+each participant saw every item once."*
+</Reporting>
+
+<References
+  ids={['baayen2008', 'bates2015', 'gelman2007', 'schielzeth2009']}
+  notes={{
+    baayen2008: 'Crossed random effects for participants and items, and how they differ from nested ones.',
+    bates2015: 'The lme4 paper: how grouping factors, nesting and crossing are represented in Z and Λ.',
+    gelman2007: 'Multilevel models with nested and non-nested (crossed) groupings, with many worked examples.',
+    schielzeth2009: 'Why the level at which a predictor varies decides which random effects its test needs.',
+  }}
+/>

@@ -1,0 +1,322 @@
+---
+description: Why words, faces, images or pain stimuli are a sample just like participants, what goes wrong when they are treated as fixed (the language-as-fixed-effect fallacy), and how crossed random effects fix it.
+status: draft
+updated: 2026-12-18
+---
+import StimulusFallacyDemo from '../../../components/demos/design/StimulusFallacyDemo.tsx';
+import SimulationArena from '../../../components/demos/arena/SimulationArena.tsx';
+
+<TLDR>
+If your conclusion is about words, faces, images or pain stimuli *in general*, and not only about the ones you
+happened to use, then the stimuli are a sample, exactly like the participants, and the analysis must treat them as a
+random factor. Ignoring them makes the false-positive rate climb, and it climbs further, not less, as you add
+participants: with stimuli that belong to one condition each, no number of participants can make up for too few
+stimuli. The fix is a model with [crossed random effects](../../specification/crossed-random-effects/) for
+participants and items, and a design with enough items.
+</TLDR>
+
+## Intuition
+
+A lexical-decision experiment compares 8 concrete and 8 abstract words; 24 participants each see all 16. Suppose
+concreteness does nothing at all. The 16 words still differ: some are long, some rare, some just odd, and these
+differences shift response times by tens of milliseconds. Eight words drawn at random from each category will almost
+never have exactly the same average, so the observed "concreteness effect" is partly a property of *these* 16 words.
+
+A by-participant analysis (average each participant's RTs per condition, then a paired t test, or a mixed model with
+participants as the only random factor) asks: would *the same 16 words* produce this difference in other
+participants? Every participant sees the same words, so every participant shows the same word-driven difference, and
+the analysis reads that consistency as evidence. The question you meant to ask is different: would *other concrete and
+abstract words* produce the difference? Answering it needs the variation between words, and an analysis that never
+looks at it cannot be calibrated for it. <Cite id="clark1973" narrative /> called this the **language-as-fixed-effect
+fallacy**; <Cite id="judd2012" narrative /> showed that it is just as common, and just as damaging, in social
+psychology with faces, vignettes and other stimuli.
+
+The same logic holds wherever stimuli are sampled: images in a memory task, sounds, odours, the heat or electrical
+stimuli of a pain study, the videos of an fMRI experiment <Cite id="westfall2016" />. Whether to treat a factor as
+random is the practical question of [fixed vs random effects](../../foundations/fixed-vs-random/): to what population
+should the conclusion generalize?
+
+<Demo
+  title="More participants make it worse"
+  todo="Read the left plot from left to right: the false-positive rate of an analysis that ignores the items, as participants are added. Then raise Items and see which curve you move to; set Item intercept SD to 0."
+  insight="When items differ and belong to one condition each, the item-to-item variation sets a floor under the true standard error that only more items can lower. An analysis that ignores items keeps shrinking its standard error as participants are added, so its false-positive rate climbs towards 100%."
+  caption="Clark's design: every participant sees every item once; half of the items belong to each condition (c = ±0.5). Data-generating model: RT = 500 + participant intercept + item intercept (SD τ, slider) + (0 + participant slope (SD, slider)) × c + noise (SD 100 ms); no true effect. The false-positive rate is that of a paired t test on participants' condition means (F1), computed exactly from the variance formulas below (it matches simulation; a participants-only mixed model behaves almost identically). True SE: the standard deviation of the estimated effect across experiments, which the crossed mixed model estimates."
+>
+  <StimulusFallacyDemo client:visible />
+</Demo>
+
+The right-hand plot shows why. The true standard error of the effect has three parts: item-to-item variation, divided
+by the number of items; participant-to-participant variation in the effect, divided by the number of participants;
+and trial noise, divided by both. Adding participants shrinks the last two, never the first. The items-ignored
+analysis does not see the first term at all, so its SE (dashed) goes to zero while the true SE flattens at the item
+floor.
+
+## The same experiments, analysed four ways
+
+<Demo
+  title="Participants only, or participants and items"
+  todo="Run the simulation with the defaults (no true effect). Then set Participants to 80 and run again. Then set Items to 48 instead, and finally set True effect to 40 ms."
+  insight="Only the analyses that let items vary keep false positives near 5%; more participants make the participants-only analyses worse, and only more items buy back power."
+  caption="Each simulated experiment: participants × items, every participant sees every item once, and each item belongs to one condition (half the items per condition). True model: RT = 500 + participant intercept (SD 60) + item intercept (SD 40) + (effect + participant slope (SD 30)) × c + noise (SD 100), c = ±0.5, uncorrelated random effects. Mixed models fitted by REML in your browser, tested with Satterthwaite t tests. F1: paired t test on participants' condition means; F2: two-sample t test on item means. Intervals are 95% Wilson intervals for the Monte Carlo uncertainty."
+>
+  <SimulationArena
+    client:visible
+    spec={{ nSubj: 24, nItem: 16, reps: 1, layout: 'between-items', beta: [500, 0], subj: { int: 60, slope: 30, cor: 0 }, item: { int: 40, slope: 0, cor: 0 }, sigma: 100 }}
+    analyses={[
+      { id: 'crossed', label: 'Crossed: (1 + c | subj) + (1 | item)', kind: 'lmer', formula: 'y ~ c + (1 + c | subj) + (1 | item)' },
+      { id: 'subj', label: 'Participants only: (1 + c | subj)', kind: 'lmer', formula: 'y ~ c + (1 + c | subj)' },
+      { id: 'f1', label: 'By-participant t test (F1)', kind: 'aggregate', by: 'subj' },
+      { id: 'f2', label: 'By-item t test (F2)', kind: 'aggregate', by: 'item' },
+    ]}
+    controls={['item.int', 'nItem', 'nSubj', 'effect', 'subj.slope']}
+    nsimOptions={[100, 250, 500, 1000]}
+  />
+</Demo>
+
+We ran the arena's settings with 1,000 experiments each (500 with 96 participants, where each fit takes longer; `data/sims/stimuli-random.sim.ts`):
+
+| Analysis | 24 participants, 16 items, no effect: false positives | 96 participants, 16 items, no effect | 24 participants, 16 items, effect 40 ms: power | 96 participants, 16 items, effect 40 ms | 24 participants, 48 items, effect 40 ms |
+|---|---|---|---|---|---|
+| Crossed mixed model | 4.9% | 5.4% | 38.0% | 41.2% | 78.7% |
+| Participants only | **27.1%** | **52.2%** | – | – | – |
+| By-participant t test (F1) | **28.3%** | **53.0%** | – | – | – |
+| By-item t test (F2) | 6.4% | 5.4% | 39.7% | 41.8% | 83.0% |
+
+Power is shown only for the analyses whose false-positive rate is close to nominal (F2 is slightly liberal, which
+inflates its power a little). With 24 participants and 16
+items, the analyses that ignore items reject a true null in more than a quarter of experiments, and their 95%
+intervals cover the truth only 72–73% of the time: their reported SE (about 12 ms) is about half the real spread of the
+estimates (23 ms). Quadrupling the participants pushes their false-positive rate from 28% to 53%, while the crossed model's power
+barely moves; tripling the items instead raises it from 38% to 79%. In the crossed model, the item SD is
+estimated with only 16 items and the participant slope SD of 30 ms is small for the data, so some fits are singular
+(24% of experiments with 24 participants): the test of the effect stays valid.
+
+The by-item analysis (F2) looks almost fine here because the participant slope variance is small; it ignores that
+variance in the same way F1 ignores the items. Raise *Participant slope SD* and F2 drifts above 5% too. This is why
+the old remedy was to require both F1 and F2 to be significant, or to combine them into Clark's min F′, and why
+crossed mixed models replaced both <Cite id="baayen2008" />.
+
+<TheMath>
+**Clark's design.** $S$ participants each see the same $m$ items once; items $1, \dots, m/2$ are in condition A and
+the rest in B, coded $c = \pm 0.5$. The model is
+
+$$
+y_{si} = \beta_0 + u_{0s} + w_{0i} + (\beta_1 + u_{1s})\,c_i + \varepsilon_{si},
+\qquad u_{0s} \sim \mathcal N(0, \tau_{0}^2),\; u_{1s} \sim \mathcal N(0, \tau_{1}^2),\;
+w_{0i} \sim \mathcal N(0, \omega^2),\; \varepsilon_{si} \sim \mathcal N(0, \sigma^2).
+$$
+
+There is no by-item slope: each item is in one condition, so an item-specific condition effect cannot be told apart
+from the item's intercept.
+
+**Variance of the estimate.** In a balanced design the estimate is the difference between the two condition means.
+The participant intercepts cancel (each participant contributes equally to both conditions), and
+
+$$
+\operatorname{Var}(\hat\beta_1) = \underbrace{\frac{4\omega^2}{m}}_{\text{items}}
++ \underbrace{\frac{\tau_1^2}{S}}_{\text{participants}}
++ \underbrace{\frac{4\sigma^2}{S m}}_{\text{trials}}.
+$$
+
+As $S \to \infty$ the variance tends to $4\omega^2/m$, not zero: $\operatorname{SE}(\hat\beta_1) \geq 2\omega/\sqrt m$
+whatever the number of participants. This ceiling on precision, and therefore on power, is the central result of
+<Cite id="westfall2014" narrative />.
+
+**What the by-participant analysis assumes.** Each participant's difference score is
+$d_s = \beta_1 + u_{1s} + \bar w_B - \bar w_A + e_s$. The item term $\bar w_B - \bar w_A$ is *the same for every
+participant*, so it does not appear in the spread of the $d_s$, and the paired t test estimates
+$\operatorname{Var}(\hat\beta_1)$ as $\tau_1^2/S + 4\sigma^2/(Sm)$, without the first term. Writing $r$ for the ratio
+of the true variance to this one, the F1 statistic is distributed as $\sqrt r \times t_{S-1}$ under the null, so its
+actual false-positive rate is
+
+$$
+P\!\left(|t_{S-1}| > t_{S-1,\,0.975} / \sqrt r\right),
+\qquad r = 1 + \frac{4\omega^2/m}{\tau_1^2/S + 4\sigma^2/(Sm)} = 1 + \frac{4 S \omega^2}{m\tau_1^2 + 4\sigma^2}.
+$$
+
+$r$ grows linearly with $S$: more participants, more false positives. This is the formula behind the first demo; with
+the arena's settings it gives 30.1%, against 28.3% in 1,000 simulated experiments (Monte Carlo SE 1.4 points).
+
+**When items are counterbalanced.** If every item appears in both conditions (across participants, as in the
+[random slopes](../../specification/random-slopes/) arena), the item intercepts cancel like the participant
+intercepts, and what remains is the variance of the *effect* across items, the by-item random slope
+$(1 + c \mid \text{item})$. Counterbalancing protects against differences between items, not against items differing
+in how strongly they show the effect.
+</TheMath>
+
+<ClassicResult cite="clark1973" title="The language-as-fixed-effect fallacy">
+#### The study
+Clark's paper was a critique, not an experiment. He pointed out that psycholinguists routinely tested their effects
+against the variation between participants only (with words treated as a fixed factor) while drawing conclusions
+about language in general, that is, about words they had not tested. He showed how to treat participants and words
+as two random factors in an analysis of variance, with the quasi-F ratio F′, and proposed min F′, a lower bound on F′
+that can be computed from the by-participant (F1) and by-item (F2) analyses alone.
+
+#### What they found
+Clark showed that the usual by-participant F test is biased towards significance whenever words vary, so effects
+reported as significant might not hold for other words. Reporting both F1 and F2, and sometimes min F′, became
+standard in psycholinguistics.
+
+#### Why it matters for this method
+The paper defined the problem that crossed random effects solve. A mixed model with random effects for participants
+and items is the modern form of Clark's F′: it estimates both sources of variation, handles missing data and
+unbalanced designs, and does not need the aggregation of F1 and F2 <Cite id="baayen2008" />.
+
+#### Later critique
+<Cite id="wike1976" narrative /> objected that items are rarely sampled at random from a defined population, so the
+justification for treating them as random is weak. <Cite id="raaijmakers1999" narrative /> showed that the practice
+that grew out of Clark's paper was often misapplied: requiring F1 and F2 to be significant separately is not the test
+Clark proposed, min F′ is conservative, and in designs where items are matched or counterbalanced across conditions
+the by-participant test can be the right one. Outside psycholinguistics the lesson was largely ignored until
+<Cite id="judd2012" narrative /> showed, for social psychology, that ignoring stimulus variance can inflate the
+false-positive rate to very high levels, and <Cite id="westfall2014" narrative /> showed that the number of stimuli,
+not participants, often limits power. <Cite id="yarkoni2022" narrative /> extends the argument to every factor a
+study samples but does not model.
+</ClassicResult>
+
+<Choosing>
+- **Treat stimuli as random when:** you want the conclusion to hold for other stimuli of the same kind (other words,
+  faces, images, heat pulses); the stimuli are one of many possible sets; there are enough of them to estimate a
+  variance (with fewer than about 6 to 8 levels, a variance is very poorly estimated).
+- **Treat them as fixed when:** the stimuli *are* the population of interest (the six basic emotions, the two
+  vowels of a contrast, every month of the year), or there are so few that a variance cannot be estimated. Then say
+  that the conclusion is about these stimuli.
+- **It matters most when:** stimuli belong to one condition each (item type is the manipulation: concrete vs
+  abstract words, angry vs happy faces), and when you have many participants relative to items.
+- **It matters less when:** every item appears in every condition (counterbalanced): the item intercepts cancel,
+  but by-item slopes can still matter; see [crossed random effects](../../specification/crossed-random-effects/).
+- **Alternatives:** F1 and F2 with min F′ (conservative, needs balance); by-item analysis alone (ignores
+  participants); a Bayesian crossed model when there are few items. For planning, see
+  [participants vs items](../../simulation/participants-vs-items/).
+</Choosing>
+
+<Decisions>
+| Decision | Recommended default | Trade-off |
+|---|---|---|
+| Items as random | Yes, whenever the conclusion is about the kind of stimulus, not the specific set <Cite id="judd2012" /> | Costs power relative to an analysis that ignores items, but that analysis' power is not real |
+| By-item slopes | One per predictor that varies within items, e.g. `(1 + c \| item)` when each item appears in both conditions | None possible for item-level predictors (item type, word frequency): those are tested against the item intercept variance |
+| Number of items | Plan it like the number of participants, by simulation or with the formulas of <Cite id="westfall2014" narrative />; with items nested in conditions it usually matters more | More items per participant lengthen the session; repeating items within participants adds trials but not items |
+| Item identifiers | One code per stimulus, constant across participants and lists | If the same stimulus gets different codes in different lists, the model sees more items than there are |
+| Testing the effect | Satterthwaite or Kenward–Roger df | For an item-level predictor with substantial item variance the df approach $m - 2$ (14 with 16 items), however many participants there are |
+</Decisions>
+
+<Pitfalls>
+- **Adding participants to rescue power.** With items nested in conditions, power has a ceiling set by the number
+  of items. Beyond a point, only more items help.
+- **Averaging over items first.** An analysis of participants' condition means (rmANOVA, paired t test) is exactly
+  the by-participant analysis: it cannot see the items. See [aggregating first](../../foundations/aggregation/).
+- **Treating "items were matched on frequency and length" as a substitute.** Matching removes known differences,
+  not the variation that remains; the item SD of the residual differences is what the model needs.
+- **Giving the same item different IDs across counterbalancing lists,** or reusing an item code for two different
+  stimuli. Check that each item code maps to one stimulus; see [long-format data](../long-format/).
+- **Dropping the item random effect because it is "not significant".** With few items, its test has little power,
+  and leaving it out brings back the fallacy.
+- **Thinking it only matters in psycholinguistics.** Faces, scenes, pain stimuli, vignettes and fMRI stimulus sets
+  are samples too <Cite id="westfall2016" />.
+</Pitfalls>
+
+<Pitfalls title="What the warning means">
+- **`boundary (singular) fit: see help('isSingular')`** — with few items the item SD, or a small participant slope
+  SD, is often estimated at 0. The test of the effect is still valid (in the simulations above, 24% of crossed fits
+  were singular and the false-positive rate was 4.9%). Do not drop the item term because of it; see
+  [singular fits](../../estimation/singular-fits/).
+</Pitfalls>
+
+## Code
+
+Simulate one experiment in Clark's design and fit the model with and without items. Python uses pymer4, which runs
+lme4 and lmerTest in R.
+
+<CodeTabs>
+
+```python
+import numpy as np
+import polars as pl
+from pymer4.models import lmer
+
+rng = np.random.default_rng(7)
+n_subj, n_item = 24, 16          # 8 items per condition
+beta0, beta1 = 500, 0            # no true difference between the two kinds of items
+sd_subj = [60, 30]               # participant intercept and condition-effect SDs (ms)
+sd_item = 40                     # item intercept SD (ms): items differ, whatever their condition
+sigma = 100                      # trial-to-trial SD (ms)
+
+# Every participant sees every item once; each item belongs to one condition (Clark's design).
+subj, item = np.meshgrid(np.arange(n_subj), np.arange(n_item), indexing="ij")
+subj, item = subj.ravel(), item.ravel()
+c = np.where(item % 2 == 0, -0.5, 0.5)
+
+S = rng.normal(0, sd_subj, size=(n_subj, 2))   # (intercept, slope) for each participant
+I = rng.normal(0, sd_item, size=n_item)        # intercept for each item
+rt = beta0 + S[subj, 0] + I[item] + (beta1 + S[subj, 1]) * c + rng.normal(0, sigma, c.size)
+df = pl.DataFrame({"rt": rt, "c": c, "subj": [f"s{s}" for s in subj], "item": [f"w{i}" for i in item]})
+
+crossed = lmer("rt ~ c + (1 + c | subj) + (1 | item)", data=df)
+crossed.fit()
+subj_only = lmer("rt ~ c + (1 + c | subj)", data=df)
+subj_only.fit()
+print(crossed.result_fit)      # SE of c includes the variance between items
+print(subj_only.result_fit)    # same estimate, SE far too small
+print(crossed.ranef_var)       # the item SD is estimated alongside the participant SDs
+```
+
+```r
+library(lme4)
+library(lmerTest)  # Satterthwaite df and p-values in summary()
+
+set.seed(7)
+n_subj <- 24; n_item <- 16        # 8 items per condition
+beta0 <- 500; beta1 <- 0          # no true difference between the two kinds of items
+sd_subj <- c(60, 30)              # participant intercept and condition-effect SDs (ms)
+sd_item <- 40                     # item intercept SD (ms)
+sigma <- 100                      # trial-to-trial SD (ms)
+
+# Every participant sees every item once; each item belongs to one condition (Clark's design).
+d <- expand.grid(subj = 1:n_subj, item = 1:n_item)
+d$c <- ifelse(d$item %% 2 == 0, -0.5, 0.5)
+
+S <- cbind(rnorm(n_subj, 0, sd_subj[1]), rnorm(n_subj, 0, sd_subj[2]))  # (intercept, slope) per participant
+I <- rnorm(n_item, 0, sd_item)                                          # intercept per item
+d$rt <- beta0 + S[d$subj, 1] + I[d$item] + (beta1 + S[d$subj, 2]) * d$c + rnorm(nrow(d), 0, sigma)
+d$subj <- factor(d$subj)
+d$item <- factor(d$item)
+
+crossed <- lmer(rt ~ c + (1 + c | subj) + (1 | item), data = d)
+subj_only <- lmer(rt ~ c + (1 + c | subj), data = d)
+summary(crossed)$coefficients     # SE of c includes the variance between items
+summary(subj_only)$coefficients   # same estimate, SE far too small
+VarCorr(crossed)                  # the item SD is estimated alongside the participant SDs
+```
+
+</CodeTabs>
+
+In one run of the Python code, both models estimated the effect at −19.3 ms; the crossed model gave an SE of 23.6 ms
+with 14 Satterthwaite df (p = .43), the participants-only model an SE of 10.5 ms with 269 df (p = .068). The
+participant slope SD came out near zero (a singular fit), which does not affect the comparison. Note the df: with
+items in the model, the test of an item-level predictor has about $m - 2$ df, because the items are its replication
+units.
+
+<Reporting>
+Say which factors were treated as random and why, and give the numbers of participants and items:
+
+> *"Response times were analysed with a linear mixed model with word type (concrete vs abstract, deviation coded
+> −0.5/+0.5) as a fixed effect, by-participant random intercepts and slopes for word type, and by-item random
+> intercepts (word type varies between items, so no by-item slope is defined). Participants and items were treated
+> as crossed random factors so that the conclusions generalize to other words of each type <Cite id="clark1973" />.
+> The model was fitted by REML with lme4 (version …) through pymer4 (version …); the effect of word type was tested
+> with Satterthwaite's degrees of freedom. The estimated SD between items was … ms and between participants … ms."*
+</Reporting>
+
+<References
+  ids={['clark1973', 'judd2012', 'westfall2014', 'raaijmakers1999', 'wike1976', 'baayen2008', 'westfall2016', 'yarkoni2022']}
+  notes={{
+    clark1973: 'The original argument that words are a random factor, with F′ and min F′.',
+    judd2012: 'The same problem in social psychology, with simulations of the inflated false-positive rate and mixed models as the solution.',
+    westfall2014: 'Power when both participants and stimuli are sampled: why the number of stimuli caps power, with an online calculator.',
+    raaijmakers1999: 'What Clark did and did not say: common misuses of F1 × F2, and when a by-participant test is enough.',
+    wike1976: 'A reply to Clark: items are rarely a random sample, so treating them as random is not automatically right.',
+    baayen2008: 'Crossed random effects for participants and items as the replacement for F1/F2 analyses.',
+    westfall2016: 'The stimulus-as-fixed-effect fallacy in task fMRI, and how to fix it.',
+    yarkoni2022: 'A broader argument: every factor that is sampled but not modelled limits what a study can claim.',
+  }}
+/>

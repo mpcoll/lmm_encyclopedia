@@ -1,0 +1,208 @@
+---
+description: A step-by-step guide to classifying every predictor as within- or between-unit for every grouping factor, the check that decides which random slopes a design allows, with code to do it on your own long-format data.
+status: draft
+updated: 2026-12-18
+---
+import WithinBetweenDemo from '../../../components/demos/design/WithinBetweenDemo.tsx';
+
+<TLDR>
+For every predictor and every <Term id="grouping-factor">grouping factor</Term>, ask one question: **does the
+predictor take different values within a single level of the factor?** If it does, the effect of that predictor can
+differ between levels, the model can estimate how much, and a confirmatory test of the predictor needs that
+[random slope](../../specification/random-slopes/). If it does not, no slope is possible for that factor. The answers,
+collected in a small table, give the maximal random-effects structure of the design. Compute them from the data, not
+from memory of the protocol.
+</TLDR>
+
+## The question, and why it decides the model
+
+A random slope for predictor x by grouping factor g says "the effect of x differs from one level of g to the next".
+To see an effect of x inside one level of g, that level must contain observations at different values of x.
+
+- A participant who did both conditions has their own condition effect: condition varies **within** participants.
+- A participant is either a patient or a control: group is constant within each participant, it varies only
+  **between** participants, and no participant has a "group effect" of their own.
+- The same predictor can be within one factor and between another. Word frequency is a property of a word, so it is
+  between words; every participant sees words of many frequencies, so it is within participants. A participant's age
+  is between participants and within words.
+
+The classification is per pair (predictor, grouping factor), which is why it fits in a table. The rule from
+<Cite id="barr2013" narrative /> then reads: include a by-g slope for every predictor that varies within g (for the
+effects you test), and none for those that do not.
+
+## Step by step
+
+1. **List the grouping factors** (participants, items, sessions, classes, animals…) and how they relate: nested or
+   crossed ([nested vs crossed](../nested-crossed/)).
+2. **List the predictors** in the fixed effects, including interactions.
+3. **For each predictor and grouping factor, check the data**: does the predictor take more than one value within the
+   levels of the factor? Mark it within, between, or both.
+4. **Interactions**: an interaction gets a by-g slope only if *every* predictor in it varies within g. For condition
+   (within participants) × group (between participants), the by-participant slope of condition already allows each
+   participant their own condition effect; there is no separate by-participant slope for the interaction.
+5. **Check that each slope can be estimated**: a slope needs replication, more than one observation per level of g at
+   each value of the predictor (or enough spread of a continuous predictor), and enough levels of g.
+6. **Predictors that vary both within and between** (a mood rating at every visit, trial-level arousal): their single
+   slope mixes the within-person and the between-person effect. Decide which you want, or split the predictor
+   ([separating within and between effects](../../specification/within-between-decomposition/)).
+7. **Write the maximal structure** and decide in advance how you will simplify it if it does not converge
+   ([choosing the random-effects structure](../../specification/random-structure-strategies/)).
+
+<Demo
+  title="What varies within what, computed from the rows"
+  todo="Switch between the three datasets. For each, read the table: which predictors vary within which grouping factor, and how the table turns into the random-effects part of the formula."
+  insight="Which random slopes a design allows is a fact about the data, read off one predictor and one grouping factor at a time; it also shows where a predictor mixes within- and between-unit variation, and where a slope exists in principle but cannot be estimated."
+  caption="Three simulated long-format datasets (one row per observation; the outcome is omitted). For each predictor and grouping factor, the share of the predictor's variation that lies within the factor's levels: the within-level sum of squares over the total (for categorical predictors, of their indicator columns). Within ≥ 98%, between ≤ 2%, both in between. The formula gives a slope for every predictor not purely between."
+>
+  <WithinBetweenDemo client:visible />
+</Demo>
+
+## The rules in one table
+
+| Predictor measured at the level of… | Example | By-participant slope? | By-item slope? |
+|---|---|---|---|
+| The observation (trial) | condition, counterbalanced; trial number | Yes | Yes, if the item appears at several values |
+| The participant | age, group, questionnaire score | No | Yes, if each item is seen by participants with different values |
+| The item | word frequency, image category | Yes, if each participant sees items with different values | No |
+| The participant and the item together | list assignment in a Latin square | Depends on the design: check it | Depends on the design: check it |
+| Both within and between (time-varying covariate) | mood at each visit, trial-wise pupil size | Yes, but the slope mixes two effects | Same |
+
+For nested factors the same logic applies level by level: in the clinic example of the demo, time varies within
+patients and within clinics; treatment, randomized to patients within each clinic, varies between patients but within
+clinics, so it can have a by-clinic slope (the treatment effect may differ between clinics) but not a by-patient one;
+clinic size varies only between clinics.
+
+<Decisions>
+| Decision | Recommended default | Trade-off |
+|---|---|---|
+| Source of the classification | The data, with code like the snippet below | Protocols, lists and exclusions change what actually varies within what |
+| Threshold for "within" | Any real variation within most levels; look at the share, not just yes/no | A predictor that varies within only a few levels gives a poorly estimated slope |
+| Slopes for control covariates | Not needed for covariates you do not test, unless they interact with the tested effect | Fewer parameters; the test of interest is protected by its own slope <Cite id="barr2013" /> |
+| Predictors that are both within and between | Split into cluster mean and deviation when the two effects can differ | Two coefficients instead of one, but each has a clear meaning <Cite id="enders2007" /> |
+| Interactions | By-g slope only when all components vary within g | Adding slopes for within × between interactions makes the model unidentifiable |
+</Decisions>
+
+<Pitfalls>
+- **A by-participant slope for a between-participant predictor**, e.g. `(1 + group | subj)`: there is nothing to
+  estimate. lme4 may not fail cleanly; it can return a fit with an arbitrary or singular variance.
+- **Forgetting by-item slopes for participant-level predictors.** If words are crossed with participants, the age
+  effect (or the group effect) can differ between words, and a test of age that ignores that variation is
+  overconfident in the same way as one that ignores by-participant slopes.
+- **Assuming "within" from the design document.** After exclusions, some participants may have only one condition,
+  or some items may never appear in one condition. Check the data; the share of levels in which the predictor varies
+  is part of the answer.
+- **Slopes that vary within but cannot be estimated.** With one observation per cell and condition (each neuron
+  recorded once before and once after a drug), a by-cell slope is confounded with the residual. lme4 stops with the
+  error below.
+- **Treating a time-varying covariate's single slope as a within-person effect.** If the predictor also varies
+  between people, its coefficient is a blend; see [within- vs between-unit effects](../../foundations/within-between/).
+</Pitfalls>
+
+<Pitfalls title="What the warning means">
+- **`number of observations (=96) <= number of random effects (=96) for term (1 + drug_c | cell); the random-effects
+  parameters and the residual variance (or scale parameter) are probably unidentifiable`** — a slope was requested for
+  a grouping factor whose levels have no replication at each value of the predictor. Keep the random intercept for
+  that factor, put the slope at a higher level (by animal), or collect several observations per level and condition.
+- **`boundary (singular) fit: see help('isSingular')`** — often a slope for a predictor that varies within only a
+  few levels, or barely varies. Check the within-shares before reading it as "no variation in the effect"; see
+  [singular fits](../../estimation/singular-fits/).
+</Pitfalls>
+
+## Code
+
+Classify each predictor for each grouping factor from a long-format table, and assemble the maximal random-effects
+structure.
+
+<CodeTabs>
+
+```python
+import numpy as np
+import polars as pl
+
+# A lexical-decision design in long format: 12 participants x 20 words, prime counterbalanced across lists.
+rng = np.random.default_rng(5)
+subj, item = np.meshgrid(np.arange(12), np.arange(20), indexing="ij")
+subj, item = subj.ravel(), item.ravel()
+df = pl.DataFrame({
+    "subj": [f"s{s:02d}" for s in subj],
+    "item": [f"w{i:02d}" for i in item],
+    "prime": np.where((subj + item) % 2 == 1, "related", "unrelated"),
+    "log_freq": rng.normal(3, 1, 20).round(1)[item],      # a property of the word
+    "age": rng.normal(25, 6, 12).round()[subj],            # a property of the participant
+    "trial": (item + 3 * subj) % 20 + 1,                   # position in the session
+})
+
+def within_share(df, x, g):
+    """Share of the variation of x that lies within the levels of g (0 = between only, 1 = within only)."""
+    if df.schema[x] == pl.String:                           # categorical: use the indicator of each level
+        cols = [(pl.col(x) == lev).cast(pl.Float64).alias(str(lev)) for lev in df[x].unique()]
+        d = df.select(pl.col(g), *cols)
+        xs = [c for c in d.columns if c != g]
+    else:
+        d, xs = df.select(pl.col(g), pl.col(x).cast(pl.Float64)), [x]
+    within = sum(((d[c] - d.select(pl.col(c).mean().over(g)).to_series()) ** 2).sum() for c in xs)
+    total = sum(((d[c] - d[c].mean()) ** 2).sum() for c in xs)
+    return within / total if total > 0 else 0.0
+
+predictors, groups = ["prime", "log_freq", "age", "trial"], ["subj", "item"]
+table = pl.DataFrame({"predictor": predictors} | {f"within_{g}": [round(within_share(df, p, g), 2) for p in predictors] for g in groups})
+print(table)   # 1 = varies only within, 0 = only between, in between = both
+
+# Maximal random effects: a slope for every predictor that varies within the grouping factor.
+re = [f"(1 + {' + '.join(p for p in predictors if within_share(df, p, g) > 0.02)} | {g})" for g in groups]
+print("rt ~ " + " + ".join(predictors) + " + " + " + ".join(re))
+```
+
+```r
+# A lexical-decision design in long format: 12 participants x 20 words, prime counterbalanced across lists.
+set.seed(5)
+d <- expand.grid(item = 1:20, subj = 1:12)
+d$prime <- ifelse((d$subj + d$item) %% 2 == 1, "related", "unrelated")
+d$log_freq <- round(rnorm(20, 3, 1), 1)[d$item]      # a property of the word
+d$age <- round(rnorm(12, 25, 6))[d$subj]             # a property of the participant
+d$trial <- (d$item + 3 * d$subj) %% 20 + 1           # position in the session
+d$subj <- factor(sprintf("s%02d", d$subj))
+d$item <- factor(sprintf("w%02d", d$item))
+
+# Share of the variation of x that lies within the levels of g (0 = between only, 1 = within only).
+within_share <- function(x, g) {
+  X <- if (is.numeric(x)) matrix(x) else model.matrix(~ 0 + factor(x))  # indicators for categorical x
+  within <- sum((X - apply(X, 2, ave, g))^2)
+  total <- sum(sweep(X, 2, colMeans(X))^2)
+  if (total > 0) within / total else 0
+}
+
+predictors <- c("prime", "log_freq", "age", "trial"); groups <- c("subj", "item")
+tab <- sapply(groups, function(g) sapply(predictors, function(p) within_share(d[[p]], d[[g]])))
+round(tab, 2)   # 1 = varies only within, 0 = only between, in between = both
+
+# Maximal random effects: a slope for every predictor that varies within the grouping factor.
+re <- sapply(groups, function(g) sprintf("(1 + %s | %s)", paste(predictors[tab[, g] > 0.02], collapse = " + "), g))
+paste("rt ~", paste(predictors, collapse = " + "), "+", paste(re, collapse = " + "))
+```
+
+</CodeTabs>
+
+Both versions print the same table (prime within both factors, word frequency within participants only, age within
+words only, trial number within both) and the formula
+`rt ~ prime + log_freq + age + trial + (1 + prime + log_freq + trial | subj) + (1 + prime + age + trial | item)`. That
+is the maximal structure; whether to keep every slope for covariates you do not test is a separate decision (see the
+table above).
+
+<Reporting>
+Report which predictors varied within which grouping factors, and the structure that follows:
+
+> *"Prime type varied within participants and within items, word frequency within participants, and age within items.
+> The maximal random-effects structure therefore included by-participant random slopes for prime type and word
+> frequency and by-item random slopes for prime type and age <Cite id="barr2013" />."*
+</Reporting>
+
+<References
+  ids={['barr2013', 'brauer2018', 'schielzeth2009', 'enders2007']}
+  notes={{
+    barr2013: 'The rule that a slope is justified for every predictor that varies within a grouping factor, including interactions.',
+    brauer2018: 'A practical walk-through of which random slopes each kind of design allows, with continuous and categorical predictors.',
+    schielzeth2009: 'Why random slopes matter for within-individual predictors in ecology and evolution.',
+    enders2007: 'Centering predictors that vary both within and between clusters, and what each coefficient then means.',
+  }}
+/>

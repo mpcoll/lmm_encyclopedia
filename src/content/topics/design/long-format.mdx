@@ -1,0 +1,157 @@
+---
+description: A practical guide to long-format data for mixed models - one row per observation - with wide-to-long reshaping in polars and R, identifiers that keep nested levels unique, and the checks to run before fitting.
+status: draft
+updated: 2026-12-18
+---
+import LongFormatDemo from '../../../components/demos/design/LongFormatDemo.tsx';
+
+<TLDR>
+Mixed-model software expects **long-format** data: one row per observation (one trial, one visit, one cell), with
+columns for the outcome, every predictor, and an identifier for every grouping factor. Data often arrive **wide**, one
+row per participant with a column per condition or wave, and must be reshaped. Then check, before fitting: one row per
+observation, unique codes for nested units, predictors constant where they should be, and the number of rows that will
+be dropped for missing values.
+</TLDR>
+
+## What long format looks like
+
+In long format, every row is one measurement, and everything known about that measurement sits in the same row:
+
+| subj | item | condition | trial | age | rt |
+|---|---|---|---|---|---|
+| s01 | w07 | related | 1 | 23 | 534 |
+| s01 | w12 | unrelated | 2 | 23 | 611 |
+| s02 | w07 | unrelated | 1 | 31 | 702 |
+
+Participant-level variables (age) repeat on every row of that participant; item-level variables repeat on every row
+of that item. That repetition is not redundancy: it is how the model knows which level each predictor varies at
+([what varies within what](../within-between-predictors/)).
+
+Two consequences are worth stating plainly:
+
+- **Trial level, not cell means.** A wide file of condition means reshaped to long gives one row per participant and
+  condition, which is already aggregated: the model cannot see trial-to-trial variation, item effects, or unequal
+  numbers of trials. If the trial-level data exist, start from them ([aggregating first](../../foundations/aggregation/)).
+- **Missing observations are absent rows** (or rows with a missing outcome, which the software drops). No placeholder
+  values, no imputed means ([missing and unbalanced data](../missing-unbalanced/)).
+
+<Demo
+  title="From wide to long, cell by cell"
+  todo="Click a score in the wide table and find its row in the long table (or the other way round). Then tick the two boxes and read the checks."
+  insight="Reshaping moves every measurement to a row of its own, carrying its identifiers and its participant-level variables with it; simple checks on the long table catch duplicated rows and coding errors before they reach the model."
+  caption="Three participants measured at four waves in a wide file (P03 missed wave 2). The long table is what the reshaping code below produces. The checks are computed from the long table: duplicates of (id, wave), rows per participant, missing outcomes, and whether group is constant within participants."
+>
+  <LongFormatDemo client:visible />
+</Demo>
+
+## Identifiers
+
+- **One column per grouping factor**, as text, never as a number the software might treat as a continuous predictor.
+  `subj = "s01"` rather than `subj = 1`. (In pymer4, string columns are factors; in R, convert with `factor()`.)
+- **Unique codes for nested units.** If classes are numbered 1 to 4 within every school, or cells 1 to 6 within every
+  animal, build a unique code (`school_class`, `animal_cell`) before modelling. With reused codes the model silently
+  treats the units as crossed; see [the reused-label trap](../nested-crossed/#the-reused-label-trap).
+- **Stable item codes.** The same stimulus must have the same code in every list and session, and two stimuli must
+  never share one, or the model sees a different set of items from the one you used ([stimuli as a random factor](../stimuli-random/)).
+- **Keep the order variables**: trial number, block, session, date. They are cheap to keep and needed for
+  [time and order effects](../time-and-order/) and [residual autocorrelation checks](../../diagnostics/autocorrelation/).
+
+## Checks before modelling
+
+| Check | Why | How |
+|---|---|---|
+| One row per observation | Duplicated rows (merges, double exports) inflate the data and bias the estimates | Count rows per combination of identifiers (participant × trial, participant × wave) |
+| Rows per level of each grouping factor | Shows imbalance, near-empty levels and failed recordings | Group by each identifier and count |
+| Nested codes are unique | Reused codes turn nested factors into crossed ones | For each inner unit, count the outer units it occurs in (must be 1) |
+| Level-specific variables are constant | A participant whose age or group changes between rows is a coding error | Count distinct values within each level |
+| Missing values | lmer drops every row with a missing value in any variable of the formula | Count missing values per column, and rows before and after fitting |
+| Factor levels | Typos create spurious levels ("Congruent" vs "congruent ") | List the distinct values of each categorical column |
+
+<Pitfalls>
+- **Analysing wide data with one column per condition** as separate outcomes, or reshaping cell means and treating
+  them as trials.
+- **Merging trial data with a participant table on a misspelled key**, which drops participants or duplicates rows.
+  Check the row count after every join.
+- **Numeric identifiers read as numbers.** `(1 | subj)` with a numeric `subj` still works in lme4 (it is converted to
+  a factor inside the random-effect term), but the same column in the fixed effects would be a linear predictor.
+  Store identifiers as text.
+- **Exclusions applied in the wide file** ("drop participants with any missing cell") throw away the data the mixed
+  model could have used.
+</Pitfalls>
+
+## Code
+
+Reshape the wide file of the demo to long format and run the checks.
+
+<CodeTabs>
+
+```python
+import polars as pl
+import polars.selectors as cs
+
+# A wide file: one row per participant, one column per wave (as exported by many survey and clinical systems).
+wide = pl.DataFrame({
+    "id": ["P01", "P02", "P03"],
+    "group": ["therapy", "waitlist", "therapy"],
+    "score_w0": [52, 47, 58],
+    "score_w1": [49, 48, 51],
+    "score_w2": [44, 46, None],      # P03 missed wave 2
+    "score_w3": [41, 47, 45],
+})
+
+long = (
+    wide.unpivot(index=["id", "group"], on=cs.starts_with("score_"), variable_name="wave", value_name="score")
+    .with_columns(pl.col("wave").str.extract(r"w(\d+)").cast(pl.Int64))   # "score_w2" -> 2
+    .drop_nulls("score")                                                  # missing waves: no row at all
+    .sort("id", "wave")
+)
+print(long)
+
+# Checks before modelling
+assert long.select(pl.struct("id", "wave").is_unique().all()).item(), "two rows for the same participant and wave"
+print(long.group_by("id").len().sort("id"))                                  # observations per participant
+print(long.group_by("id").agg(pl.col("group").n_unique()).get_column("group").max())  # 1: group constant within id
+```
+
+```r
+library(tidyr)
+library(dplyr)
+
+# A wide file: one row per participant, one column per wave (as exported by many survey and clinical systems).
+wide <- tibble(
+  id = c("P01", "P02", "P03"),
+  group = c("therapy", "waitlist", "therapy"),
+  score_w0 = c(52, 47, 58),
+  score_w1 = c(49, 48, 51),
+  score_w2 = c(44, 46, NA),      # P03 missed wave 2
+  score_w3 = c(41, 47, 45)
+)
+
+long <- wide |>
+  pivot_longer(starts_with("score_"), names_to = "wave", names_prefix = "score_w",
+               names_transform = list(wave = as.integer), values_to = "score",
+               values_drop_na = TRUE) |>                       # missing waves: no row at all
+  arrange(id, wave)
+print(long)
+
+# Checks before modelling
+stopifnot(!anyDuplicated(long[c("id", "wave")]))              # one row per participant and wave
+count(long, id)                                               # observations per participant
+long |> group_by(id) |> summarise(n_group = n_distinct(group)) |> pull(n_group) |> max()  # 1: group constant within id
+```
+
+</CodeTabs>
+
+Both give 11 rows (P03 has three), pass the duplicate check, and confirm that group is constant within participants.
+When column names hold two variables (`rt_congruent_block1`), split the name after reshaping: in polars with
+`.str.split("_")`, in tidyr with `names_sep = "_"` and several `names_to` columns. For the checks on nesting and on
+what varies within what, see the code on [nested vs crossed](../nested-crossed/) and
+[what varies within what](../within-between-predictors/).
+
+<Reporting>
+Data preparation belongs in the methods: how many observations were recorded, how many were excluded and why, and
+how many entered the model:
+
+> *"Of … recorded trials (… participants × … trials), … were excluded (… errors, … response times below … ms);
+> … trials entered the analysis (… to … per participant)."*
+</Reporting>

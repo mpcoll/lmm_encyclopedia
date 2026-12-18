@@ -1,0 +1,177 @@
+---
+description: How to identify the grouping factors in your data (participants, items, sessions, animals, sites), how many levels each has, why the number of levels limits what a random effect can estimate, and what to do with a grouping factor that has only a few levels.
+status: draft
+updated: 2026-12-18
+---
+import FewLevelsDemo from '../../../components/demos/design/FewLevelsDemo.tsx';
+
+<TLDR>
+A <Term id="grouping-factor">grouping factor</Term> is any variable whose levels make observations resemble each
+other beyond what the predictors explain: the participant who produced them, the word or image they responded to, the
+animal a cell came from, the session, the site. Every grouping factor you leave out of the model is a source of
+[pseudoreplication](../../foundations/pseudoreplication/). Each one also needs enough levels: a random effect
+estimates a variance from the spread of its levels, and with 3 to 5 levels that variance is barely estimable, often
+estimated at exactly zero.
+</TLDR>
+
+## Finding the grouping factors
+
+Go through your data one row at a time and ask: **what does this observation share with some other observations, that
+could make them alike for reasons the predictors do not capture?** Each answer is a candidate grouping factor.
+
+| Field and design | One observation | Grouping factors | How they relate |
+|---|---|---|---|
+| Reaction-time experiment with words | One trial | participant, word | crossed |
+| Single-trial EEG | One epoch's amplitude | participant, session (if several), stimulus | session nested in participant; stimuli crossed with participants |
+| Slice electrophysiology | One cell | animal, slice, (litter, recording day) | cell in slice in animal; litter above animal |
+| Longitudinal clinical study | One visit | patient, clinic, (therapist) | visit in patient in clinic; therapist may cross clinics |
+| Education | One pupil's score | class, school | class in school |
+| Multi-lab replication | One trial | participant, lab, item | participant in lab; items crossed with both |
+| Ratings of faces | One rating | rater, face | crossed |
+
+Three questions decide what to do with each candidate.
+
+1. **How do they relate?** Nested, crossed or partially crossed, read from the data
+   ([nested vs crossed](../nested-crossed/)).
+2. **Is it a sample you want to generalize beyond?** Participants, words, animals and classes usually are; that is
+   the practical meaning of a [random effect](../../foundations/fixed-vs-random/). The two hemispheres, the three
+   doses, the patient and control groups are not: they are predictors.
+3. **How many levels does it have?** Enough to estimate a variance, or not (below).
+
+Some grouping factors are easy to miss because they are not part of the design: the litter, the cage, the recording
+day, the scanner, the experimenter, the batch of reagent. They matter when they are confounded with a predictor
+(all knock-out animals from one litter, all patients scanned on the old scanner), and then no model can separate them
+from the effect: it is a design problem first <Cite id="lazic2018" />.
+
+## How many levels?
+
+A random effect's variance is estimated from how much its levels differ, so the number of levels plays the role of a
+sample size for that variance, and the number of observations per level only sets how precisely each level is
+measured.
+
+<Demo
+  title="Estimating a between-group SD from few groups"
+  todo="Set Levels of the grouping factor to 3, then 5, 10 and 30, and watch the spread of the estimates and the share estimated at exactly 0. Then raise Observations per level instead."
+  insight="With few levels, the estimated variance is mostly noise and often exactly zero (a singular fit), however many observations each level has; only more levels make it precise."
+  caption="1,000 simulated datasets: J groups × n observations, y = group effect (SD τ) + noise (SD 1). Each is fitted by REML with y ~ 1 + (1 | g) (closed-form solution for balanced data, identical to lme4). The histogram shows the estimated between-group SD across datasets; the first bar includes the estimates of exactly 0."
+>
+  <FewLevelsDemo client:visible />
+</Demo>
+
+With 10 observations per group and a true SD of half the residual SD, in 10,000 simulated datasets
+(`data/sims/grouping-factors.sim.ts`):
+
+| Levels | Estimated at 0 | Middle 80% of estimates (truth 0.5) |
+|---|---|---|
+| 3 | 24% | 0 to 0.83 |
+| 5 | 11% | 0 to 0.76 |
+| 10 | 2.3% | 0.25 to 0.69 |
+| 20 | 0.1% | 0.34 to 0.64 |
+| 40 | 0% | 0.39 to 0.60 |
+
+With 3 groups, a quarter of the fits put the variance at zero, and the estimate is anywhere from 0 to almost twice the
+truth. The fixed effects are affected too: a between-group effect is tested against this poorly estimated variance,
+with very few degrees of freedom. Reviews and simulation studies agree that variance components are the first casualty
+of few levels, while fixed effects are more robust, provided their tests use small-sample degrees of freedom
+<Cite id="mcneish2016" />.
+
+### When a grouping factor has few levels
+
+- **Model it as a fixed effect** (one dummy per level): this removes the level differences from the comparison
+  without trying to estimate their variance. It is the usual choice for 2 to 4 sites or batches, but then the
+  conclusions are about these levels, and a predictor that varies only between levels cannot be tested.
+- **Keep it as a random effect** if you want to generalize and accept a wide CI for its variance. In simulations with
+  2 to 8 levels, <Cite id="oberpriller2022" narrative /> found that, when only the intercepts varied between
+  levels, the choice between random and fixed intercepts made no difference to the false-positive rate or power for
+  a slope, and recommended starting with the mixed model
+  and switching to fixed effects only if the fit is singular.
+- **Use a Bayesian model** with an informative prior on the SD, which keeps the variance away from zero in a
+  principled way ([priors for variance components](../../bayesian/priors-variance/)).
+- **Plan more levels**: if the effect you care about varies between levels (sites, litters), its test depends on the
+  number of levels, not on the observations per level. See [few groups](../../estimation/few-groups/).
+
+<Pitfalls>
+- **Leaving out a grouping factor because it is a nuisance.** If observations share it, they are not independent;
+  leaving it out treats them as if they were. The model needs it whether or not you are interested in its variance.
+- **Hidden grouping factors confounded with a predictor.** All treated animals from one litter, all patients from one
+  clinic: no random effect can rescue a design where the predictor does not vary within the level.
+- **Reading a variance estimated from 4 levels as a finding.** A between-site SD of 0, or a large one, from 4 sites
+  says very little; report it with its CI.
+- **Treating a predictor as a grouping factor.** Group (patients vs controls), condition or hemisphere are not
+  samples of levels; they belong in the fixed effects.
+- **Counting observations instead of levels.** 1,000 cells from 3 animals is a sample of 3 for anything that varies
+  between animals ([design effect](../design-effect/)).
+</Pitfalls>
+
+## Code
+
+Count the levels and the observations per level, then look at the estimated variance with its uncertainty. In Python,
+pymer4 gives confidence intervals for the SDs with a parametric bootstrap; in R, `confint()` profiles the likelihood.
+
+<CodeTabs>
+
+```python
+import numpy as np
+import polars as pl
+from pymer4.models import lmer
+
+# Cells recorded from mice: 6 mice, a different number of cells from each (as usually happens).
+rng = np.random.default_rng(2)
+cells_per_mouse = [12, 5, 9, 15, 7, 10]
+mouse = np.repeat([f"m{k + 1}" for k in range(6)], cells_per_mouse)
+u = dict(zip([f"m{k + 1}" for k in range(6)], rng.normal(0, 3, 6)))  # mouse SD 3 mV
+df = pl.DataFrame({"mouse": mouse}).with_columns(
+    amplitude=pl.Series(-60 + np.array([u[m] for m in mouse]) + rng.normal(0, 4, len(mouse)))
+)
+
+# How many levels, and how many observations per level?
+counts = df.group_by("mouse").len()
+print(f"{counts.height} mice; cells per mouse: min {counts['len'].min()}, "
+      f"median {counts['len'].median()}, max {counts['len'].max()}")
+
+model = lmer("amplitude ~ 1 + (1 | mouse)", data=df)
+model.fit(conf_method="boot", nboot=500)   # parametric bootstrap: CIs for the SDs too
+print(model.ranef_var)   # with 6 mice, the CI for the mouse SD is wide
+```
+
+```r
+library(lme4)
+
+# Cells recorded from mice: 6 mice, a different number of cells from each (as usually happens).
+set.seed(2)
+cells_per_mouse <- c(12, 5, 9, 15, 7, 10)
+d <- data.frame(mouse = factor(rep(paste0("m", 1:6), cells_per_mouse)))
+u <- rnorm(6, 0, 3)                                            # mouse SD 3 mV
+d$amplitude <- -60 + u[d$mouse] + rnorm(nrow(d), 0, 4)
+
+# How many levels, and how many observations per level?
+counts <- table(d$mouse)
+cat(length(counts), "mice; cells per mouse: min", min(counts), ", median", median(counts), ", max", max(counts), "\n")
+
+fit <- lmer(amplitude ~ 1 + (1 | mouse), data = d)
+VarCorr(fit)
+confint(fit, method = "profile", oldNames = FALSE)  # with 6 mice, the CI for the mouse SD is wide
+```
+
+</CodeTabs>
+
+In one run of the R code, the mouse SD was estimated at 3.2 mV (truth 3) with a 95% profile CI from 1.3 to 6.3 mV;
+in one run of the Python code, at 4.6 mV with a bootstrap interval from 1.3 to 7.2 mV. With six mice, the data are
+compatible with mice differing very little or a great deal.
+
+<Reporting>
+For every grouping factor, give the number of levels and the number of observations per level:
+
+> *"The data comprised 1,240 trials from 31 participants (28 to 40 valid trials each) and 40 words, with participants
+> and words as crossed random factors. Recording session was nested in participants (2 per participant)."*
+</Reporting>
+
+<References
+  ids={['lazic2018', 'oberpriller2022', 'mcneish2016', 'gelman2007']}
+  notes={{
+    lazic2018: 'What the unit of replication is in cell-culture and animal experiments, and the grouping factors that are easy to miss.',
+    oberpriller2022: 'Simulations of random vs fixed effects when a grouping factor has few levels: what goes wrong, and what does not.',
+    mcneish2016: 'A review of small-sample behaviour of two-level models: how many groups are needed for which parameters.',
+    gelman2007: 'Multilevel modelling with grouping factors of all sizes, including the case for random effects with few levels.',
+  }}
+/>

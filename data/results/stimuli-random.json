@@ -1,0 +1,417 @@
+{
+ "s24_null": {
+  "spec": {
+   "nSubj": 24,
+   "nItem": 16,
+   "reps": 1,
+   "layout": "between-items",
+   "beta": [
+    500,
+    0
+   ],
+   "subj": {
+    "int": 60,
+    "slope": 30,
+    "cor": 0
+   },
+   "item": {
+    "int": 40,
+    "slope": 0,
+    "cor": 0
+   },
+   "sigma": 100
+  },
+  "nsim": 1000,
+  "f1PredictedUnderH0": 0.3010731856621326,
+  "summaries": [
+   {
+    "id": "crossed",
+    "label": "Crossed: (1 + c | subj) + (1 | item)",
+    "n": 1000,
+    "failed": 0,
+    "rejectRate": 0.049,
+    "rejectSE": 0.006826346021115542,
+    "meanEstimate": 0.5893712058496431,
+    "bias": 0.5893712058496431,
+    "sdEstimate": 22.992051444280577,
+    "meanSE": 22.79682075387895,
+    "coverage": 0.951,
+    "singularRate": 0.24
+   },
+   {
+    "id": "subj",
+    "label": "Participants only: (1 + c | subj)",
+    "n": 1000,
+    "failed": 0,
+    "rejectRate": 0.271,
+    "rejectSE": 0.014055568291606,
+    "meanEstimate": 0.5893712058496501,
+    "bias": 0.5893712058496501,
+    "sdEstimate": 22.992051444280644,
+    "meanSE": 12.195288733820753,
+    "coverage": 0.729,
+    "singularRate": 0.393
+   },
+   {
+    "id": "f1",
+    "label": "By-participant t test (F1)",
+    "n": 1000,
+    "failed": 0,
+    "rejectRate": 0.283,
+    "rejectSE": 0.014244683218660919,
+    "meanEstimate": 0.5893712058496527,
+    "bias": 0.5893712058496527,
+    "sdEstimate": 22.992051444280644,
+    "meanSE": 11.77295365702041,
+    "coverage": 0.717,
+    "singularRate": 0
+   },
+   {
+    "id": "f2",
+    "label": "By-item t test (F2)",
+    "n": 1000,
+    "failed": 0,
+    "rejectRate": 0.064,
+    "rejectSE": 0.007739767438366608,
+    "meanEstimate": 0.5893712058496554,
+    "bias": 0.5893712058496554,
+    "sdEstimate": 22.992051444280644,
+    "meanSE": 21.83545632964032,
+    "coverage": 0.936,
+    "singularRate": 0
+   }
+  ]
+ },
+ "s24_effect": {
+  "spec": {
+   "nSubj": 24,
+   "nItem": 16,
+   "reps": 1,
+   "layout": "between-items",
+   "beta": [
+    500,
+    40
+   ],
+   "subj": {
+    "int": 60,
+    "slope": 30,
+    "cor": 0
+   },
+   "item": {
+    "int": 40,
+    "slope": 0,
+    "cor": 0
+   },
+   "sigma": 100
+  },
+  "nsim": 1000,
+  "f1PredictedUnderH0": 0.3010731856621326,
+  "summaries": [
+   {
+    "id": "crossed",
+    "label": "Crossed: (1 + c | subj) + (1 | item)",
+    "n": 1000,
+    "failed": 0,
+    "rejectRate": 0.38,
+    "rejectSE": 0.015349267083479915,
+    "meanEstimate": 40.58937120584969,
+    "bias": 0.5893712058496874,
+    "sdEstimate": 22.992051444280655,
+    "meanSE": 22.79682071875587,
+    "coverage": 0.951,
+    "singularRate": 0.24
+   },
+   {
+    "id": "subj",
+    "label": "Participants only: (1 + c | subj)",
+    "n": 1000,
+    "failed": 0,
+    "rejectRate": 0.766,
+    "rejectSE": 0.013388203763014663,
+    "meanEstimate": 40.58937120584963,
+    "bias": 0.5893712058496305,
+    "sdEstimate": 22.992051444280634,
+    "meanSE": 12.19528874968538,
+    "coverage": 0.729,
+    "singularRate": 0.393
+   },
+   {
+    "id": "f1",
+    "label": "By-participant t test (F1)",
+    "n": 1000,
+    "failed": 0,
+    "rejectRate": 0.772,
+    "rejectSE": 0.013267102170406315,
+    "meanEstimate": 40.58937120584962,
+    "bias": 0.5893712058496234,
+    "sdEstimate": 22.992051444280648,
+    "meanSE": 11.772953657020409,
+    "coverage": 0.717,
+    "singularRate": 0
+   },
+   {
+    "id": "f2",
+    "label": "By-item t test (F2)",
+    "n": 1000,
+    "failed": 0,
+    "rejectRate": 0.397,
+    "rejectSE": 0.01547226550961429,
+    "meanEstimate": 40.58937120584964,
+    "bias": 0.5893712058496376,
+    "sdEstimate": 22.992051444280655,
+    "meanSE": 21.835456329640316,
+    "coverage": 0.936,
+    "singularRate": 0
+   }
+  ]
+ },
+ "s24_items48_effect": {
+  "spec": {
+   "nSubj": 24,
+   "nItem": 48,
+   "reps": 1,
+   "layout": "between-items",
+   "beta": [
+    500,
+    40
+   ],
+   "subj": {
+    "int": 60,
+    "slope": 30,
+    "cor": 0
+   },
+   "item": {
+    "int": 40,
+    "slope": 0,
+    "cor": 0
+   },
+   "sigma": 100
+  },
+  "nsim": 1000,
+  "f1PredictedUnderH0": 0.23253191801810857,
+  "summaries": [
+   {
+    "id": "crossed",
+    "label": "Crossed: (1 + c | subj) + (1 | item)",
+    "n": 1000,
+    "failed": 0,
+    "rejectRate": 0.787,
+    "rejectSE": 0.012947239087929132,
+    "meanEstimate": 39.781362356822555,
+    "bias": -0.21863764317744483,
+    "sdEstimate": 14.157400821113256,
+    "meanSE": 14.152779026130828,
+    "coverage": 0.96,
+    "singularRate": 0.034
+   },
+   {
+    "id": "subj",
+    "label": "Participants only: (1 + c | subj)",
+    "n": 1000,
+    "failed": 0,
+    "rejectRate": 0.938,
+    "rejectSE": 0.00762600813007697,
+    "meanEstimate": 39.78136235682246,
+    "bias": -0.2186376431775372,
+    "sdEstimate": 14.157400821113272,
+    "meanSE": 8.378992558659695,
+    "coverage": 0.761,
+    "singularRate": 0.072
+   },
+   {
+    "id": "f1",
+    "label": "By-participant t test (F1)",
+    "n": 1000,
+    "failed": 0,
+    "rejectRate": 0.939,
+    "rejectSE": 0.007568289106528638,
+    "meanEstimate": 39.78136235682247,
+    "bias": -0.2186376431775301,
+    "sdEstimate": 14.157400821113278,
+    "meanSE": 8.344297829711502,
+    "coverage": 0.761,
+    "singularRate": 0
+   },
+   {
+    "id": "f2",
+    "label": "By-item t test (F2)",
+    "n": 1000,
+    "failed": 0,
+    "rejectRate": 0.83,
+    "rejectSE": 0.0118785521003193,
+    "meanEstimate": 39.78136235682246,
+    "bias": -0.2186376431775372,
+    "sdEstimate": 14.157400821113283,
+    "meanSE": 12.797227306711234,
+    "coverage": 0.926,
+    "singularRate": 0
+   }
+  ]
+ },
+ "s96_effect": {
+  "spec": {
+   "nSubj": 96,
+   "nItem": 16,
+   "reps": 1,
+   "layout": "between-items",
+   "beta": [
+    500,
+    40
+   ],
+   "subj": {
+    "int": 60,
+    "slope": 30,
+    "cor": 0
+   },
+   "item": {
+    "int": 40,
+    "slope": 0,
+    "cor": 0
+   },
+   "sigma": 100
+  },
+  "nsim": 500,
+  "f1PredictedUnderH0": 0.5725957008132494,
+  "summaries": [
+   {
+    "id": "crossed",
+    "label": "Crossed: (1 + c | subj) + (1 | item)",
+    "n": 500,
+    "failed": 0,
+    "rejectRate": 0.412,
+    "rejectSE": 0.02201163328787757,
+    "meanEstimate": 39.45289882336633,
+    "bias": -0.5471011766336673,
+    "sdEstimate": 21.101898478151977,
+    "meanSE": 20.34497103433223,
+    "coverage": 0.946,
+    "singularRate": 0.052
+   },
+   {
+    "id": "subj",
+    "label": "Participants only: (1 + c | subj)",
+    "n": 500,
+    "failed": 0,
+    "rejectRate": 0.92,
+    "rejectSE": 0.012132600710482479,
+    "meanEstimate": 39.45289882336668,
+    "bias": -0.5471011766333191,
+    "sdEstimate": 21.101898478151895,
+    "meanSE": 5.9791013685074805,
+    "coverage": 0.478,
+    "singularRate": 0.192
+   },
+   {
+    "id": "f1",
+    "label": "By-participant t test (F1)",
+    "n": 500,
+    "failed": 0,
+    "rejectRate": 0.92,
+    "rejectSE": 0.012132600710482479,
+    "meanEstimate": 39.45289882336664,
+    "bias": -0.5471011766333618,
+    "sdEstimate": 21.101898478151927,
+    "meanSE": 5.932645742846998,
+    "coverage": 0.47,
+    "singularRate": 0
+   },
+   {
+    "id": "f2",
+    "label": "By-item t test (F2)",
+    "n": 500,
+    "failed": 0,
+    "rejectRate": 0.418,
+    "rejectSE": 0.02205792374635473,
+    "meanEstimate": 39.452898823366624,
+    "bias": -0.547101176633376,
+    "sdEstimate": 21.101898478151934,
+    "meanSE": 20.103235446520515,
+    "coverage": 0.946,
+    "singularRate": 0
+   }
+  ]
+ },
+ "s96_null": {
+  "spec": {
+   "nSubj": 96,
+   "nItem": 16,
+   "reps": 1,
+   "layout": "between-items",
+   "beta": [
+    500,
+    0
+   ],
+   "subj": {
+    "int": 60,
+    "slope": 30,
+    "cor": 0
+   },
+   "item": {
+    "int": 40,
+    "slope": 0,
+    "cor": 0
+   },
+   "sigma": 100
+  },
+  "nsim": 500,
+  "f1PredictedUnderH0": 0.5725957008132494,
+  "summaries": [
+   {
+    "id": "crossed",
+    "label": "Crossed: (1 + c | subj) + (1 | item)",
+    "n": 500,
+    "failed": 0,
+    "rejectRate": 0.054,
+    "rejectSE": 0.010107818755794942,
+    "meanEstimate": -0.5471011766315568,
+    "bias": -0.5471011766315568,
+    "sdEstimate": 21.101898478152805,
+    "meanSE": 20.344971018356564,
+    "coverage": 0.946,
+    "singularRate": 0.052
+   },
+   {
+    "id": "subj",
+    "label": "Participants only: (1 + c | subj)",
+    "n": 500,
+    "failed": 0,
+    "rejectRate": 0.522,
+    "rejectSE": 0.0223390241505756,
+    "meanEstimate": -0.5471011766333529,
+    "bias": -0.5471011766333529,
+    "sdEstimate": 21.101898478151888,
+    "meanSE": 5.979101284829011,
+    "coverage": 0.478,
+    "singularRate": 0.192
+   },
+   {
+    "id": "f1",
+    "label": "By-participant t test (F1)",
+    "n": 500,
+    "failed": 0,
+    "rejectRate": 0.53,
+    "rejectSE": 0.022320394261750844,
+    "meanEstimate": -0.5471011766333371,
+    "bias": -0.5471011766333371,
+    "sdEstimate": 21.101898478151927,
+    "meanSE": 5.932645742846998,
+    "coverage": 0.47,
+    "singularRate": 0
+   },
+   {
+    "id": "f2",
+    "label": "By-item t test (F2)",
+    "n": 500,
+    "failed": 0,
+    "rejectRate": 0.054,
+    "rejectSE": 0.010107818755794942,
+    "meanEstimate": -0.5471011766333378,
+    "bias": -0.5471011766333378,
+    "sdEstimate": 21.101898478151938,
+    "meanSE": 20.103235446520515,
+    "coverage": 0.946,
+    "singularRate": 0
+   }
+  ]
+ }
+}

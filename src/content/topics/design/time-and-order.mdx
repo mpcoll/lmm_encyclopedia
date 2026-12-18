@@ -1,0 +1,257 @@
+---
+description: Practice, fatigue and other changes over a session or a study - why a fixed order of conditions confounds them with the effect, what counterbalancing and randomization buy, how to put time in the model, and how to code it.
+status: draft
+updated: 2026-12-18
+---
+import TimeOrderDemo from '../../../components/demos/design/TimeOrderDemo.tsx';
+
+<TLDR>
+Responses change over a session: people get faster with practice, slower or sloppier with fatigue, and they adapt to
+the stimuli. If every participant does the conditions in the same order, that change is part of the estimated effect,
+and no model can take it out without assuming the shape of the change. Counterbalancing the order, or randomizing
+trials, removes the bias; then putting the position in the session into the model (trial number, block or half)
+takes the change out of the error and can make the estimate of the effect markedly more precise.
+</TLDR>
+
+## Time is a predictor, whether you model it or not
+
+In almost every repeated-measures study, the observations are made in a sequence, and something changes along it:
+participants learn the task and the response mapping, tire, lose motivation, or adapt to the stimuli; electrodes dry
+out, cells run down, the room warms up. In longitudinal studies, time is usually the question itself. In
+experiments, it is a nuisance, but one that is built into every trial.
+
+The design decides whether this nuisance can bias the effect. If condition A always comes before condition B, the
+difference between them includes whatever changed between the first and the second half of the session. If the order
+varies between participants (counterbalancing) or between trials (randomization), the change over time is spread
+evenly over the conditions: it cannot bias the effect, but it still adds variability, which the model can remove if
+it knows the position of each trial.
+
+<Demo
+  title="Practice and the order of conditions"
+  todo="With the order the same for everyone and no true effect, look at the first analysis: a large 'effect' of B. Switch to counterbalanced, then random, and compare the SEs of the three analyses. Then go back to the fixed order and switch the practice effect between its two shapes."
+  insight="A fixed order confounds the effect with practice; adding a linear trial term removes the bias only if practice really is linear. With counterbalancing or randomization the estimate is unbiased whatever the analysis; with counterbalanced blocks, leaving the position out of the model makes the SE too large."
+  caption="24 participants, conditions A and B with 40 trials each. True model: RT = 600 + participant intercept (SD 60) + (effect + participant effect (SD 20)) × cond + practice + noise (SD 80), cond = ±0.5. Practice: a speed-up over the session that varies between participants (SD 30 ms), either steady (linear) or exponential with a time constant of 20 trials. Counterbalanced: participants alternate between the orders AB and BA. trial_c is the trial number centred and divided by 80; half is −0.5 for trials 1 to 40 and +0.5 for 41 to 80. Mixed models fitted by REML in your browser; Satterthwaite t tests. Item effects are left out to keep the example small."
+>
+  <TimeOrderDemo client:visible />
+</Demo>
+
+In 1,000 simulated experiments per row, with no true effect and the demo's default settings (a speed-up of 80 ms,
+`data/sims/time-and-order.sim.ts`):
+
+| Trial order | Practice | Analysis | False positives | Mean estimate (truth 0) | SD of estimates | Mean SE |
+|---|---|---|---|---|---|---|
+| Same for everyone | levels off | ignore time | **99.9%** | −31.8 | 6.2 | 6.0 |
+| | | + linear trial | **9.9%** | 6.8 | 8.5 | 8.7 |
+| | linear | ignore time | **100%** | −41.1 | 6.5 | 6.3 |
+| | | + linear trial | 4.2% | −0.6 | 8.5 | 8.7 |
+| Counterbalanced | levels off | ignore time | 0.4% | −0.3 | 6.2 | **8.9** |
+| | | + linear trial | 5.4% | −0.3 | 6.2 | 5.8 |
+| | | + half of session | 5.1% | −0.3 | 6.2 | 5.9 |
+| | linear | ignore time | 0.0% | −0.3 | 6.5 | **10.6** |
+| | | + linear trial | 5.9% | −0.3 | 6.5 | 6.0 |
+| | | + half of session | 4.8% | −0.3 | 6.5 | 6.3 |
+| Random | levels off | ignore time | 5.6% | 0.2 | 5.6 | 5.5 |
+| | | + linear trial | 6.3% | 0.1 | 5.5 | 5.5 |
+| | | + half of session | 6.2% | 0.1 | 5.6 | 5.5 |
+| | linear | ignore time | 5.4% | 0.2 | 5.6 | 5.6 |
+| | | + linear trial | 5.9% | 0.1 | 5.5 | 5.5 |
+| | | + half of session | 6.4% | 0.1 | 5.6 | 5.5 |
+
+With the same order for everyone, ignoring time turns an 80 ms speed-up into a 32 to 41 ms "effect" that is
+significant in essentially every experiment. A linear trial term removes it when practice is linear, but over-corrects
+when practice levels off (+6.8 ms on average, 9.9% false positives). With counterbalanced blocks, all three analyses
+give the same estimate, centred on the truth; what differs is the SE. Ignoring the order, the model reports an SE of
+about 9 to 11 ms for an estimate whose real spread is about 6 ms, so the test almost never rejects a true null, and it
+misses real effects more often than it should. With random trial order, practice hardly matters: every analysis is
+close to nominal and the SEs agree (false-positive rates of 5.4% to 6.4%, Monte Carlo SE about 0.7 points). The
+linear trial term often makes the by-participant slope of trial singular (13% to 53% of fits here), without harm to
+the test of the condition.
+
+## What the model can and cannot fix
+
+**A fixed order** makes condition and position in the session the same thing at the level of the design: everybody's
+A trials are early and their B trials late. The only information that separates them is the shape of the change
+within each block. A model with a linear trial term uses that shape and gives the right answer when practice really
+is linear, at the price of a much larger SE; when practice levels off, as it usually does, the linear term misreads
+the early speed-up and the bias returns, sometimes with the opposite sign. No amount of data fixes this, because the
+problem is in the design, not in the sample size. Do not plan an experiment this way; if you have one, say so and
+present the effect as confounded with order.
+
+**Counterbalanced blocks** make the order effect cancel out: half the participants have it in one direction and half
+in the other. The estimate is unbiased whatever the analysis, and with equal numbers in each order it is the same
+estimate whether or not the order is in the model. But an analysis that ignores the order sees each participant's
+effect pushed up or down by the order, takes that for variation of the effect between participants, and reports an
+SE that is too large. Adding the half of the session (or, equivalently, an `order × condition` interaction) removes
+the order effect from that variation and gives the SE the design deserves.
+
+**Randomized trials** mix the conditions along the whole session. Practice is then spread over both conditions and
+adds little noise: in the simulations above, modelling it hardly changed the SE of the effect. It is still worth
+including when the change over the session is large, and when you want to report it.
+
+<TheMath>
+Let $d_s$ be the difference in average speed between participant $s$'s first and second block (with an exponential
+speed-up of $P$ ms and a time constant of a quarter of the session, $d_s \approx 0.39\,P$; with a linear one,
+$d_s \approx 0.5\,P$). With $n$ trials per condition and $S$ participants, the difference between a participant's
+condition means is
+
+$$
+D_s = \beta + u_{1s} \pm d_s + \bar e_{sB} - \bar e_{sA},
+$$
+
+with $+$ for participants who did B first and $-$ for those who did A first.
+
+- **Fixed order** (everyone A first): $E(\hat\beta) = \beta - \bar d$. With $P = 80$ ms, $\bar d \approx 31$ ms
+  (levels off) or $40$ ms (linear).
+- **Counterbalanced:** with equal numbers of participants in each order, the $\pm \bar d$ cancel exactly in the
+  average of the $D_s$, and only the variation of $d_s$ around $\bar d$ remains:
+  $\operatorname{Var}(\hat\beta) \approx (\tau_1^2 + \operatorname{Var}(d_s) + 2\sigma^2/n)/S$.
+- **Counterbalanced, order ignored:** the model sees the $D_s$ spread by $\pm \bar d$ and estimates the variance of
+  the effect between participants as about $\tau_1^2 + \bar d^2 + \operatorname{Var}(d_s)$, so its SE is about
+  $\sqrt{(\tau_1^2 + \bar d^2 + \operatorname{Var}(d_s) + 2\sigma^2/n)/S}$: too large.
+- **Counterbalanced, order in the model:** the term for the half of the session estimates $\bar d$, and the reported
+  SE matches the true one.
+
+With the demo's values ($\tau_1 = 20$, $\sigma = 80$, $n = 40$, $S = 24$, $\bar d \approx 31$, SD of $d_s \approx 12$),
+the true SE is about 6.0 ms, and the SE reported when the order is ignored about 8.7 ms; the simulations above give
+6.2 and 8.9 ms. The variance a design leaves in the estimate depends on how much of the change over time lands in each
+participant's condition difference; see the [design effect](../design-effect/) for the same arithmetic with
+clusters.
+</TheMath>
+
+## Coding time
+
+- **Put the position in the data.** Record trial number, block and session for every observation; with a
+  [long-format](../long-format/) table, it is one more column. Without it, none of the analyses above is possible.
+- **Choose the scale.** A slope per trial is tiny and its variance even tinier, which can upset the optimizer; divide
+  trial by the number of trials (as `trial_c` above), or count blocks (see
+  [centering and scaling](../../specification/centering-scaling/)).
+- **Choose where zero is.** Centering trial in the middle of the session makes the condition effect the effect at an
+  average point of the session; in a longitudinal study, time = 0 at baseline makes the intercept the baseline level
+  and the intercept variance the variation at baseline.
+- **Let it vary between participants.** People learn and tire at different rates. If time is in the model, a
+  by-participant <Term id="random-slope">random slope</Term> of time keeps the test of the time trend honest; with few
+  trials or a small change, its variance may be estimated at 0 (see [singular fits](../../estimation/singular-fits/)).
+- **Allow a curve when the change is not linear.** Practice usually levels off. Splines or polynomials of trial
+  ([non-linear predictors](../../specification/nonlinear-predictors/)) or a factor for block describe it better than a
+  straight line.
+- **Unequal spacing is fine.** In longitudinal data, use the actual time of each measurement (days since baseline),
+  not the visit number, when visits are irregular; a mixed model needs no equal spacing and no complete data (see
+  [missing and unbalanced data](../missing-unbalanced/)).
+
+Neighbouring trials can also be more alike than the model expects, beyond any trend: after a slow trial, the next is
+often slow too. lme4 has no option for correlated residuals; `nlme::lme` (with `correlation = corAR1()`, see
+<Cite id="pinheiro2000" />) and glmmTMB can model them. With a reasonable trend and random slope of time, the effect
+of a manipulated condition is usually little affected; the SEs of time-related effects can be.
+
+<Decisions>
+| Decision | Recommended default | Trade-off |
+|---|---|---|
+| Order of conditions | Randomize trials, or counterbalance blocks across participants | Blocked designs are sometimes needed (instructions, task sets); then counterbalance and model the position |
+| Position in the session | Record trial, block and session for every observation | None; it costs one column |
+| Time in the model (experiments) | Include the position (half, block or trial) when the order was counterbalanced, or when the change over the session is large | One or a few more parameters; with randomized trials the gain in precision is often small |
+| Shape of the trend | A factor for block, or a spline of trial, when practice levels off | A linear term is simpler but can misfit early trials |
+| Random slope of time | By participant, when time is in the model | Often estimated near 0 for short sessions |
+</Decisions>
+
+<Pitfalls>
+- **The same order for everyone.** The effect of the condition and the effect of time cannot be separated without an
+  assumption about the shape of the change; a linear trial term is such an assumption, and usually a wrong one.
+- **Counterbalancing and then ignoring it.** The estimate is unbiased, but the order effect is counted as
+  participant-to-participant variation of the effect, which inflates the SE and costs power.
+- **Dropping the trial number when aggregating or reshaping.** Once the data are means per condition, the position is
+  gone.
+- **Time in raw units.** A slope per millisecond of session time or per trial can make random-slope variances so
+  small that the fit is numerically unstable; rescale.
+- **Dropping early trials after seeing the data.** Excluding the first block because responses were slow changes
+  what the effect describes; decide on practice trials in advance and report the decision.
+</Pitfalls>
+
+## Code
+
+Check that the conditions are balanced over the session, then compare the model without and with the position. In
+both languages, the data are simulated with a counterbalanced block order, an exponential speed-up and no average
+effect of the condition.
+
+<CodeTabs>
+
+```python
+import numpy as np
+import polars as pl
+from pymer4.models import lmer
+
+# 24 participants, conditions A and B in blocks of 40 trials; half do A first, half B first.
+# Responses get faster over the session (practice) by about 80 ms, quickly at first.
+rng = np.random.default_rng(1)
+rows = []
+for s in range(24):
+    order = ["A"] * 40 + ["B"] * 40 if s % 2 == 0 else ["B"] * 40 + ["A"] * 40
+    u0, u1, practice = rng.normal(0, 60), rng.normal(0, 20), rng.normal(80, 30)
+    for t, c in enumerate(order, start=1):
+        rt = 600 + u0 + u1 * (0.5 if c == "B" else -0.5) + practice * np.exp(-(t - 1) / 20) + rng.normal(0, 80)  # no average A/B effect
+        rows.append({"subj": f"s{s + 1:02d}", "trial": t, "cond": c, "rt": rt,
+                     "order": "AB" if s % 2 == 0 else "BA"})
+df = pl.DataFrame(rows).with_columns(
+    cond_c=pl.when(pl.col("cond") == "B").then(0.5).otherwise(-0.5),
+    trial_c=(pl.col("trial") - 40.5) / 80,                     # one unit = the whole session
+    half=pl.when(pl.col("trial") > 40).then(0.5).otherwise(-0.5),
+)
+
+# Check the counterbalancing: each condition should appear equally often in each half of the session.
+print(df.group_by("cond", "half").len().sort("cond", "half"))
+
+ignore = lmer("rt ~ cond_c + (1 + cond_c | subj)", data=df)
+ignore.fit()
+timed = lmer("rt ~ cond_c + half + (1 + cond_c | subj)", data=df)   # half of session = order x condition
+timed.fit()
+print(ignore.result_fit)
+print(timed.result_fit)   # same estimate for cond_c, much smaller SE
+```
+
+```r
+library(lmerTest)
+
+# 24 participants, conditions A and B in blocks of 40 trials; half do A first, half B first.
+# Responses get faster over the session (practice) by about 80 ms, quickly at first.
+set.seed(3)
+d <- do.call(rbind, lapply(1:24, function(s) {
+  order <- if (s %% 2 == 1) rep(c("A", "B"), each = 40) else rep(c("B", "A"), each = 40)
+  u0 <- rnorm(1, 0, 60); u1 <- rnorm(1, 0, 20); practice <- rnorm(1, 80, 30)
+  trial <- 1:80
+  data.frame(subj = sprintf("s%02d", s), trial = trial, cond = order,
+             rt = 600 + u0 + u1 * ifelse(order == "B", 0.5, -0.5) + practice * exp(-(trial - 1) / 20) + rnorm(80, 0, 80))  # no average A/B effect
+}))
+d$cond_c  <- ifelse(d$cond == "B", 0.5, -0.5)
+d$trial_c <- (d$trial - 40.5) / 80                 # one unit = the whole session
+d$half    <- ifelse(d$trial > 40, 0.5, -0.5)
+
+# Check the counterbalancing: each condition should appear equally often in each half of the session.
+with(d, table(cond, half))
+
+ignore <- lmer(rt ~ cond_c + (1 + cond_c | subj), data = d)
+timed  <- lmer(rt ~ cond_c + half + (1 + cond_c | subj), data = d)  # half of session = order x condition
+coef(summary(ignore))["cond_c", c("Estimate", "Std. Error", "Pr(>|t|)")]
+coef(summary(timed))[c("cond_c", "half"), c("Estimate", "Std. Error", "Pr(>|t|)")]  # same estimate, much smaller SE
+```
+
+</CodeTabs>
+
+In one run of the Python code, the effect of the condition was estimated at −3.8 ms with an SE of 8.0 ms when the
+order was ignored and 5.4 ms with the half of the session in the model; the R run gave 1.5 ms with SEs of 9.5 and
+6.7 ms. The estimate is the same, because with exactly balanced orders the term for the half of the session is
+uncorrelated with the condition; only the reported SE changes, and the one without the half of the session is too
+large.
+
+<Reporting>
+Say how the order of conditions was determined and whether time was in the model:
+
+> *"The order of the two blocks was counterbalanced across participants (12 started with each). The model included
+> the half of the session as a fixed effect, in addition to condition, with by-participant random intercepts and
+> condition slopes; responses became faster by … ms from the first to the second half."*
+</Reporting>
+
+<References
+  ids={['pinheiro2000']}
+  notes={{
+    pinheiro2000: 'The nlme book: correlation structures for residuals within a group, including AR(1), and how to fit them.',
+  }}
+/>

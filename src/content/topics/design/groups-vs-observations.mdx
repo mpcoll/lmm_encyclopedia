@@ -1,0 +1,202 @@
+---
+description: More participants or more trials? How the variance of a mixed-model estimate splits into a between-participant part that only more participants can shrink and a within-participant part that trials can, the optimal number of trials for a fixed budget, and what changes for different parameters.
+status: draft
+updated: 2026-12-18
+---
+import GroupsObservationsDemo from '../../../components/demos/design/GroupsObservationsDemo.tsx';
+
+<TLDR>
+The precision of an average over participants depends on two things: how much participants really differ (τ), and
+how noisily each participant is measured (σ/√n with n trials). Trials shrink only the second part, so beyond a point
+extra trials buy almost nothing and only extra participants help. Where that point lies depends on the ratio σ²/τ²:
+when the effect barely differs between people, trials are almost as good as participants; when it differs a lot,
+participants matter most. For a fixed budget in which each participant has a set-up cost, the best number of trials
+per participant is about (σ/τ)√cost.
+</TLDR>
+
+## Intuition
+
+Suppose you want the average response time of a population of people. Each participant's true mean differs from the
+population mean by some amount (SD τ), and each of their trials differs from their own mean by trial noise (SD σ). A
+participant's observed mean over n trials therefore misses the population mean for two reasons: who they are, and how
+noisy their n trials were. Averaging S participants divides both by S:
+
+$$
+\operatorname{Var}(\hat\mu) = \frac{\tau^2 + \sigma^2/n}{S}.
+$$
+
+More trials shrink σ²/n but leave τ² untouched: with 20 participants, no number of trials brings the standard error
+below τ/√20. More participants shrink both. The same formula holds for the average of any quantity measured within
+participants, such as the effect of a condition, with τ the SD of that effect across people (the random-slope SD) and
+σ²/n replaced by the noise variance of one participant's effect (2σ²/n with n trials per condition; see
+[random slopes](../../specification/random-slopes/)).
+
+<Demo
+  title="Participants, trials, and a fixed budget"
+  todo="Move Trials per participant along the top plot and watch the SE flatten at the floor. Then look at the bottom plot: lower Cost of a participant to 0, then raise it to 200, and watch where the best design moves. Press Check by simulation to compare the formula with simulated experiments."
+  insight="Trials and participants are not interchangeable: trials can only remove the measurement noise of each participant, never the real differences between participants. Which one to buy depends on σ/τ and on what a new participant costs."
+  caption="Data-generating model: y = 500 + participant effect (SD τ) + trial noise (SD σ), S participants × n trials, balanced. Curves: SE = √((τ² + σ²/n)/S). Bottom plot: S = budget / (c + n), with c the cost of recruiting and setting up one participant, in trial-equivalents. The check simulates 1,000 experiments at the chosen design and fits y ~ 1 + (1 | subj) to each by REML (closed form for balanced data, identical to lme4); it reports the SD of the estimates and the mean SE the model reports."
+>
+  <GroupsObservationsDemo client:visible />
+</Demo>
+
+Two numbers summarize the trade-off. The **break-even number of trials**, n = σ²/τ², is where the two parts of the
+variance are equal (14 trials with the demo's defaults, τ = 40 ms and σ = 150 ms): below it, trials are cheap
+precision; above it, each doubling of the trials removes less than a quarter of the variance. And with a fixed budget,
+the **optimal number of trials** n* = (σ/τ)√c grows with the noise ratio and with the cost of a participant: with a
+set-up cost of 30 trials it is about 21 trials, here with 79 participants and an SE of 5.84 ms; if participants
+cost nothing beyond their trials, it is best to test as many people as possible with as few trials as the model
+needs <Cite id="raudenbush1997" />.
+
+## It depends on the parameter
+
+The formula is for an average over participants. Other quantities in the same model are driven by different parts of
+the design.
+
+| You want to estimate | Precision driven by | More trials help? |
+|---|---|---|
+| The average effect of a within-participant condition | Slope SD τ₁ (between people) and σ²/n | Until n ≈ 2σ²/τ₁² trials per condition; a lot when the effect barely varies between people |
+| A between-participant difference (patients vs controls) | τ₀ (intercept SD), σ²/n | Only through σ²/n; usually participants matter more |
+| The SD of an effect across people (individual differences) | The number of participants, and the reliability τ²/(τ² + σ²/n) of each person's estimate | Yes: unreliable individual estimates hide real differences <Cite id="hedge2018" /> |
+| One participant's own effect (single-case, BLUPs) | n, and shrinkage towards the mean | Yes, directly |
+| An effect of stimulus type (items in one condition each) | The number of items | No, nor do participants beyond a point; see [stimuli as a random factor](../stimuli-random/) |
+
+The first line explains why some fields run many participants with few trials (social psychology, where effects
+vary a lot between people) while others run few participants with thousands of trials (psychophysics, where the
+effect of interest varies little and σ is large). Both can be right for their own τ/σ <Cite id="baker2021" />.
+
+<TheMath>
+**The variance.** For $y_{sk} = \mu + u_s + \varepsilon_{sk}$ with $u_s \sim \mathcal N(0, \tau^2)$,
+$\varepsilon_{sk} \sim \mathcal N(0, \sigma^2)$, $S$ participants and $n$ trials each, participant $s$'s mean is
+$\bar y_s = \mu + u_s + \bar\varepsilon_s$ with variance $\tau^2 + \sigma^2/n$, and in a balanced design the
+mixed-model estimate of $\mu$ is the mean of the $\bar y_s$:
+$\operatorname{Var}(\hat\mu) = (\tau^2 + \sigma^2/n)/S$. As $n \to \infty$, $\operatorname{SE} \to \tau/\sqrt S$.
+
+With unequal numbers of trials, the mixed model weights participant $s$ by $1/(\tau^2 + \sigma^2/n_s)$: participants
+with few trials count less, but never more than $1/\tau^2$, however many trials they have.
+
+**Optimal allocation.** If a participant costs $c$ (recruitment, consent, set-up, practice) in units of one trial,
+a budget $B$ buys $S = B/(c + n)$ participants. Then
+
+$$
+B \cdot \operatorname{Var}(\hat\mu) = (c + n)\left(\tau^2 + \frac{\sigma^2}{n}\right) = c\tau^2 + \sigma^2 + n\tau^2 + \frac{c\,\sigma^2}{n},
+$$
+
+which is smallest at $n^{*} = \frac{\sigma}{\tau}\sqrt{c}$. This is the classic optimal-design result for two-level
+designs <Cite id="raudenbush1997" />. In practice $n$ is also bounded below by what the model needs (at least a few
+trials per condition to separate τ from σ) and above by fatigue and learning effects
+([time and order](../time-and-order/)).
+
+**Power.** For an effect $\delta$, a normal approximation gives
+$\text{power} \approx \Phi\!\left(\delta/\operatorname{SE} - 1.96\right)$. With few participants, the t distribution
+of the actual test lowers this; plan the final numbers by [simulation](../../simulation/power-simulation/).
+</TheMath>
+
+<Decisions>
+| Decision | Recommended default | Trade-off |
+|---|---|---|
+| Trials per condition | Enough that σ²/n is well below τ² for the effect you test; estimate τ and σ from pilot or published data | More trials cost session time and can add fatigue or learning; fewer make each participant's estimate noisy |
+| Participants | As many as the budget allows once trials are past the break-even point | Recruiting has a fixed cost per person, which is what makes trials worth buying |
+| Planning numbers | τ and σ from previous mixed-model fits (the variance components), not from effect sizes of aggregated data | A standardized effect from aggregated data mixes τ and σ/√n, and changes with the number of trials |
+| Stimuli | Count items as a third sample size when they are a random factor | Neither participants nor trials replace items <Cite id="westfall2014" /> |
+</Decisions>
+
+<Pitfalls>
+- **Planning with an effect size from aggregated data.** A Cohen's d computed from participant means depends on how
+  many trials each mean was based on, so it does not carry over to a study with a different number of trials. Plan
+  with τ and σ.
+- **Doubling trials to fix low power when τ dominates.** If participants differ a lot, the SE is near its floor
+  already; only more participants help.
+- **Too few trials to separate τ from σ.** With 1 or 2 trials per participant and condition, the model can barely
+  tell between-participant variance from noise; random slopes then come out [singular](../../estimation/singular-fits/).
+- **Trading participants for trials when the question is about individual differences.** Correlating individual
+  effects with a trait needs reliable individual estimates, which needs many trials, and many participants on top.
+</Pitfalls>
+
+## Code
+
+Compare four designs with the same budget: the formula, the spread of simulated estimates, and the SE the mixed model
+reports. The Python version simulates the estimates with NumPy (the mixed-model estimate of a balanced mean is the
+grand mean) and fits one model per design with pymer4, because each pymer4 fit takes a second or two; the R version
+refits the model to every dataset.
+
+<CodeTabs>
+
+```python
+import numpy as np
+import polars as pl
+from pymer4.models import lmer
+
+tau, sigma = 40, 150          # between-participant SD and trial-to-trial SD (ms)
+cost, budget = 30, 4000       # one participant costs as much as 30 trials; total budget in trial-equivalents
+
+def se_formula(S, n):
+    return np.sqrt((tau**2 + sigma**2 / n) / S)
+
+def simulate(rng, S, n):
+    subj = np.repeat(np.arange(S), n)
+    y = 500 + rng.normal(0, tau, S)[subj] + rng.normal(0, sigma, S * n)
+    return pl.DataFrame({"y": y, "subj": [f"s{s}" for s in subj]})
+
+rng = np.random.default_rng(1)
+for n in [5, 20, 50, 100]:
+    S = budget // (cost + n)
+    # In a balanced design the mixed-model estimate of the mean is the grand mean,
+    # so its sampling SD can be simulated quickly without refitting the model.
+    means = [simulate(rng, S, n)["y"].mean() for _ in range(2000)]
+    model = lmer("y ~ 1 + (1 | subj)", data=simulate(rng, S, n))  # one fit, for the SE the model reports
+    model.fit()
+    print(f"S = {S:3d}, n = {n:3d}: formula SE {se_formula(S, n):5.2f}, "
+          f"SD of 2000 estimates {np.std(means, ddof=1):5.2f}, SE from one lmer fit {model.result_fit['std_error'][0]:5.2f}")
+```
+
+```r
+library(lme4)
+
+tau <- 40; sigma <- 150       # between-participant SD and trial-to-trial SD (ms)
+cost <- 30; budget <- 4000    # one participant costs as much as 30 trials; total budget in trial-equivalents
+
+se_formula <- function(S, n) sqrt((tau^2 + sigma^2 / n) / S)
+
+simulate <- function(S, n) {
+  subj <- rep(seq_len(S), each = n)
+  data.frame(y = 500 + rnorm(S, 0, tau)[subj] + rnorm(S * n, 0, sigma), subj = factor(subj))
+}
+
+set.seed(1)
+for (n in c(5, 20, 50, 100)) {
+  S <- budget %/% (cost + n)
+  fits <- replicate(200, {
+    fit <- suppressMessages(lmer(y ~ 1 + (1 | subj), data = simulate(S, n)))  # silence singular-fit messages
+    c(est = fixef(fit)[[1]], se = sqrt(vcov(fit)[1, 1]))
+  })
+  cat(sprintf("S = %3d, n = %3d: formula SE %5.2f, SD of estimates %5.2f, mean reported SE %5.2f\n",
+              S, n, se_formula(S, n), sd(fits["est", ]), mean(fits["se", ])))
+}
+```
+
+</CodeTabs>
+
+In one run of the R code, the formula gave SEs of 7.31, 5.84, 6.40 and 7.80 ms for 5, 20, 50 and 100 trials (114,
+80, 50 and 30 participants); the SDs of the 200 simulated estimates were 7.24, 6.29, 6.53 and 7.71 ms, and the mean
+reported SEs 7.31, 5.85, 6.34 and 7.75 ms. The best of the four designs is the one closest to n* ≈ 21.
+
+<Reporting>
+Justify both sample sizes, and the numbers they rest on:
+
+> *"We planned … participants with … trials per condition. With a between-participant SD of the effect of … ms and
+> a trial-level SD of … ms (estimated from the mixed model of [pilot / previous study]), this allocation minimizes the
+> standard error of the average effect for our budget, in which one participant costs about as much as … trials;
+> simulation of this design gave …% power for an effect of … ms, the smallest effect of interest."*
+</Reporting>
+
+<References
+  ids={['baker2021', 'raudenbush1997', 'westfall2014', 'hedge2018', 'debruine2021']}
+  notes={{
+    baker2021: 'Power as a function of both participants and trials ("power contours"), with examples from psychology and neuroscience.',
+    raudenbush1997: 'Optimal allocation of units at two levels under a cost constraint, for cluster-randomized designs.',
+    westfall2014: 'Power when stimuli are a third sample: why participants alone cannot buy precision.',
+    hedge2018: 'Why tasks with robust average effects can still measure individuals poorly: the reliability side of the trade-off.',
+    debruine2021: 'A tutorial on simulating participants × items designs, the way to plan when formulas run out.',
+  }}
+/>

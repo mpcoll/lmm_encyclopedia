@@ -1,0 +1,150 @@
+{
+ "MNAR": {
+  "spec": {
+   "nSubj": 60,
+   "waves": 5,
+   "beta0": 50,
+   "beta1": -2,
+   "sd0": 8,
+   "sd1": 1.5,
+   "sigma": 4,
+   "rate": 0.15,
+   "strength": 1.5,
+   "mechanism": "MNAR"
+  },
+  "nsim": 1000,
+  "formula": "y ~ time + (1 + time | subj)",
+  "meanObservedRows": 206.745,
+  "meanCompleters": 28.569,
+  "lmmAllData": {
+   "meanEstimate": -2.5837147552138724,
+   "bias": -0.5837147552138724,
+   "sdEstimate": 0.3465356954296149,
+   "meanSE": 0.3174858265426472,
+   "coverage": 0.552
+  },
+  "lmmCompleters": {
+   "meanEstimate": -2.4323241618131552,
+   "bias": -0.43232416181315525,
+   "sdEstimate": 0.35214782753122686,
+   "meanSE": 0.351875693565898,
+   "coverage": 0.791
+  },
+  "waveMeans": {
+   "meanEstimate": -3.4751679988683115,
+   "bias": -1.4751679988683115,
+   "sdEstimate": 0.4063243816716421
+  }
+ },
+ "MAR": {
+  "spec": {
+   "nSubj": 60,
+   "waves": 5,
+   "beta0": 50,
+   "beta1": -2,
+   "sd0": 8,
+   "sd1": 1.5,
+   "sigma": 4,
+   "rate": 0.15,
+   "strength": 1.5,
+   "mechanism": "MAR"
+  },
+  "nsim": 1000,
+  "formula": "y ~ time + (1 + time | subj)",
+  "meanObservedRows": 205.966,
+  "meanCompleters": 28.2,
+  "lmmAllData": {
+   "meanEstimate": -2.0110276326726693,
+   "bias": -0.011027632672669263,
+   "sdEstimate": 0.39852726171766906,
+   "meanSE": 0.33113514502573255,
+   "coverage": 0.91
+  },
+  "lmmCompleters": {
+   "meanEstimate": -2.1873667126597196,
+   "bias": -0.1873667126597196,
+   "sdEstimate": 0.3731740739103008,
+   "meanSE": 0.36102822751067626,
+   "coverage": 0.918
+  },
+  "waveMeans": {
+   "meanEstimate": -3.380145116179312,
+   "bias": -1.3801451161793121,
+   "sdEstimate": 0.4381059107096856
+  }
+ },
+ "none": {
+  "spec": {
+   "nSubj": 60,
+   "waves": 5,
+   "beta0": 50,
+   "beta1": -2,
+   "sd0": 8,
+   "sd1": 1.5,
+   "sigma": 4,
+   "rate": 0.15,
+   "strength": 1.5,
+   "mechanism": "none"
+  },
+  "nsim": 1000,
+  "formula": "y ~ time + (1 + time | subj)",
+  "meanObservedRows": 300,
+  "meanCompleters": 60,
+  "lmmAllData": {
+   "meanEstimate": -2.0136186363157025,
+   "bias": -0.013618636315702481,
+   "sdEstimate": 0.24734318347208592,
+   "meanSE": 0.25247423253156204,
+   "coverage": 0.951
+  },
+  "lmmCompleters": {
+   "meanEstimate": -2.0136186363157025,
+   "bias": -0.013618636315702481,
+   "sdEstimate": 0.24734318347208592,
+   "meanSE": 0.25247423253156204,
+   "coverage": 0.951
+  },
+  "waveMeans": {
+   "meanEstimate": -2.0136186363156985,
+   "bias": -0.013618636315698485,
+   "sdEstimate": 0.2473431834720905
+  }
+ },
+ "MCAR": {
+  "spec": {
+   "nSubj": 60,
+   "waves": 5,
+   "beta0": 50,
+   "beta1": -2,
+   "sd0": 8,
+   "sd1": 1.5,
+   "sigma": 4,
+   "rate": 0.15,
+   "strength": 1.5,
+   "mechanism": "MCAR"
+  },
+  "nsim": 1000,
+  "formula": "y ~ time + (1 + time | subj)",
+  "meanObservedRows": 222.689,
+  "meanCompleters": 31.384,
+  "lmmAllData": {
+   "meanEstimate": -2.016991711825154,
+   "bias": -0.01699171182515391,
+   "sdEstimate": 0.31219544969879715,
+   "meanSE": 0.31189997745387005,
+   "coverage": 0.955
+  },
+  "lmmCompleters": {
+   "meanEstimate": -2.0261558501938666,
+   "bias": -0.02615585019386657,
+   "sdEstimate": 0.35053680907846957,
+   "meanSE": 0.3493126743565369,
+   "coverage": 0.962
+  },
+  "waveMeans": {
+   "meanEstimate": -2.0094016721210206,
+   "bias": -0.00940167212102061,
+   "sdEstimate": 0.4059636031574382
+  }
+ }
+}
