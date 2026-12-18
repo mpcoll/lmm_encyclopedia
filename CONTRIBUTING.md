@@ -27,7 +27,7 @@ Pull requests are built but not deployed.
 | `src/lib/lmm/` | Browser-side statistics for demos: seeded random numbers, partial pooling, and (planned) the mixed-model fitter and Monte Carlo workers. Numerical code is unit-tested, against lme4 output where it fits models (`npm test`) |
 | `src/data/sister-links.ts` | Links from pages here to matching pages of the EEG and fMRI Encyclopedias |
 | `src/data/paths.ts` | Learning paths |
-| `notebooks/` | Companion R notebooks (Quarto/R Markdown or Jupyter with the R kernel) |
+| `notebooks/` | Companion Jupyter notebooks (Python, pymer4 and bambi) |
 | `data/scripts/` | R scripts that generate test fixtures and precomputed simulation grids into `public/data/` (packages in `data/r-packages.txt`), and the Python reference checker |
 
 ## Writing a page
@@ -39,7 +39,7 @@ Pull requests are built but not deployed.
    ---
    description: One sentence for search engines and link previews.
    status: draft        # draft | review; remove the line once the page has been reviewed
-   notebook: notebooks/<section>/<slug>.qmd     # optional
+   notebook: notebooks/<section>/<slug>.ipynb   # optional
    ---
    ```
 
@@ -50,7 +50,10 @@ Pull requests are built but not deployed.
    use it with `client:visible` inside a `<Demo>` frame. Put the statistics in `src/lib/lmm/` with unit tests,
    simulate with the seeded generators in `src/lib/lmm/random.ts`, and state the data-generating model in the
    demo's caption.
-5. Code: R first, in `<CodeToggle>`. When the page simulates data, include the R code that simulates it.
+5. Code: Python first (pymer4, bambi), then the same model in R, as two fenced blocks inside `<CodeTabs>`.
+   When Python has no equivalent, give the R code alone and say so. When the page simulates data, include the
+   code that simulates it. Run every snippet before committing; the versions it was checked with are in
+   `src/data/versions.ts`.
 
 ## References
 

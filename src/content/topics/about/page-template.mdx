@@ -133,14 +133,26 @@ same entries are collected in the [warnings and errors index](../../reference/wa
 </Pitfalls>
 ```
 
-## 9. R code
+## 9. Code
 
-A minimal, copyable snippet, inside `<CodeToggle>` so that it is hidden until the reader opens it. Code is R first
-(lme4 and its companions); tabs for Python (statsmodels, bambi) and Julia (MixedModels.jl) can be added where those
-packages can fit the model. Every page that simulates data also gives the code to simulate it, so readers can
-rerun the demo themselves. Longer examples live in a companion notebook (set `notebook:` in the page frontmatter).
+A minimal, copyable snippet in `<CodeTabs>`: **Python first** (pymer4 for frequentist fits, bambi for Bayesian
+ones), then the same model in **R** (lme4 and its companions). The tab labels come from the languages of the fenced
+blocks, and the reader's choice applies to every block on the site. Where Python has no equivalent, give the R code
+alone and say so. Wrap long snippets in `<CodeToggle>` to hide them until the reader opens them. Every page that
+simulates data also gives the code to simulate it, so readers can rerun the demo themselves. Longer examples live
+in a companion notebook (set `notebook:` in the page frontmatter).
 
-<CodeToggle>
+<CodeTabs>
+
+```python
+import polars as pl
+from pymer4.models import lmer
+
+sleep = pl.read_csv("sleepstudy.csv")  # lme4's sleepstudy data
+model = lmer("Reaction ~ Days + (Days | Subject)", data=sleep)
+model.fit()        # REML; Satterthwaite df for the t tests
+model.result_fit
+```
 
 ```r
 library(lme4)
@@ -151,7 +163,21 @@ fit <- lmer(Reaction ~ Days + (Days | Subject), data = sleepstudy)
 summary(fit)
 ```
 
-</CodeToggle>
+</CodeTabs>
+
+````mdx
+<CodeTabs>
+
+```python
+…
+```
+
+```r
+…
+```
+
+</CodeTabs>
+````
 
 ## 10. How to report it
 
@@ -159,7 +185,7 @@ summary(fit)
 What a methods section must contain for this step, followed by suggested wording:
 
 > *"Reaction times were analysed with a linear mixed model with by-participant random intercepts and random slopes
-> for days of sleep deprivation, and their correlation, fitted by REML with lme4 (version …) in R (version …). Fixed
+> for days of sleep deprivation, and their correlation, fitted by REML with lme4 (version …) through pymer4 (version …). Fixed
 > effects were tested with t tests using Satterthwaite's degrees of freedom (lmerTest, version …)."*
 </Reporting>
 

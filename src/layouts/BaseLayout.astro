@@ -2,7 +2,7 @@
 import 'katex/dist/katex.min.css';
 import '../styles/global.css';
 import { url } from '../lib/paths';
-import { R_VERSION, LME4_VERSION } from '../data/versions';
+import { PYMER4_VERSION, BAMBI_VERSION, LME4_VERSION } from '../data/versions';
 import { SITE_VERSION, SITE_TITLE, REPO_URL } from '../data/site';
 import { sisterSites } from '../data/sister-links';
 
@@ -68,7 +68,7 @@ import Search from '../components/Search.astro';
       <p class="footer-disclaimer">
         This site is an educational resource, not an authoritative source. Always check its suggestions
         against the scientific literature and your toolbox's documentation before relying on them.
-        Code examples were written and checked with R {R_VERSION} and lme4 {LME4_VERSION}; functions and defaults
+        Code examples were written and checked with pymer4 {PYMER4_VERSION} (lme4 {LME4_VERSION}) and bambi {BAMBI_VERSION}; functions and defaults
         change between versions, so check that they have not changed in yours before using them.
       </p>
       <p>

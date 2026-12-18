@@ -2,7 +2,7 @@
 description: How to navigate the Mixed Models Encyclopedia and what each page contains.
 ---
 
-import { R_VERSION, LME4_VERSION } from '../../../data/versions';
+import { PYMER4_VERSION, BAMBI_VERSION, R_VERSION, LME4_VERSION, LMERTEST_VERSION } from '../../../data/versions';
 import { REPO_URL } from '../../../data/site';
 
 ## Who this is for
@@ -38,8 +38,8 @@ change the conclusion. This site never presents an option on its own:
 3. Decision guides walk you from your data structure and outcome to a recommendation with caveats.
 
 **Simulation.** Almost every demo simulates data from a model whose true values are known, so you can see whether
-an estimate, a test or an interval does what it claims. The same simulations, written in R on each page, are
-the practical tool for checking an analysis and planning sample sizes before you collect data.
+an estimate, a test or an interval does what it claims. The same simulations, written in Python (and R) on each page,
+are the practical tool for checking an analysis and planning sample sizes before you collect data.
 
 ## What a page contains
 
@@ -63,16 +63,57 @@ documentation and the conventions of your field before relying on them in your o
 find an error, please <a href={`${REPO_URL}/issues`}>tell us</a>.
 
 **Software versions.** The code examples and companion notebooks were written and checked with
-**R {R_VERSION}** and **lme4 {LME4_VERSION}** (other packages' versions are given where they are used). Function
-names, arguments and defaults change between versions, so before you use a snippet, check in the documentation of
-your installed version that nothing it relies on has changed. Run `sessionInfo()` in R to see which versions you
-have.
+**pymer4 {PYMER4_VERSION}** and **bambi {BAMBI_VERSION}** in Python, and **R {R_VERSION}** with **lme4
+{LME4_VERSION}** and **lmerTest {LMERTEST_VERSION}** (other packages' versions are given where they are used).
+Function names, arguments and defaults change between versions, so before you use a snippet, check in the
+documentation of your installed version that nothing it relies on has changed. In Python,
+`importlib.metadata.version("pymer4")` gives a package's version; in R, `sessionInfo()` lists them all.
 
-## Code and license
+## Code
 
-Code examples use R: [lme4](https://github.com/lme4/lme4) for linear and generalized mixed models, with lmerTest,
-emmeans, glmmTMB, brms, DHARMa and simr where they are needed. The site's code is MIT-licensed and the written
-content is [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/): reuse it in your teaching with attribution.
+Code examples are in **Python first**, with the equivalent **R** code in a second tab. Pick a tab once and every
+code block on the site follows your choice.
+
+<CodeTabs>
+
+```python
+import polars as pl
+from pymer4.models import lmer
+
+df = pl.read_csv("experiment.csv")
+model = lmer("rt ~ cond + (1 + cond | subj) + (1 + cond | item)", data=df)
+model.set_factors("cond")
+model.fit()            # REML, Satterthwaite df for the fixed effects
+model.result_fit       # estimates, SEs, CIs, df and p-values
+model.ranef_var        # random-effect SDs and correlations
+```
+
+```r
+library(lme4)
+library(lmerTest)      # Satterthwaite df for the fixed effects
+
+df <- read.csv("experiment.csv")
+df$cond <- factor(df$cond)
+model <- lmer(rt ~ cond + (1 + cond | subj) + (1 + cond | item), data = df)
+summary(model)
+```
+
+</CodeTabs>
+
+- **[pymer4](https://eshinjolly.com/pymer4/)** fits frequentist mixed models. It is a Python front end to R's lme4,
+  lmerTest and emmeans, so the numbers are exactly lme4's, but **it needs a working R installation**. Install it
+  with conda, which brings R and the R packages with it: `conda install -c ejolly -c conda-forge pymer4` (installing
+  with pip is not supported; on Windows, use WSL). See [pymer4's installation page](https://eshinjolly.com/pymer4/pages/installation.html).
+- **[bambi](https://bambinos.github.io/bambi/)** fits Bayesian mixed models (on PyMC) with the same formula syntax,
+  in pure Python. It also covers outcomes that pymer4 cannot, such as ordinal, beta and zero-inflated models.
+- **R** remains the reference: a few things have no Python equivalent yet (residual correlation structures as in
+  nlme, glmmTMB's frequentist negative-binomial, zero-inflated and beta models, simr for power, DHARMa for
+  residual checks). Those pages say so and give R code only.
+
+## License
+
+The site's code is MIT-licensed and the written content is [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/):
+reuse it in your teaching with attribution.
 
 ## Data in the demos
 

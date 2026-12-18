@@ -1,8 +1,5 @@
 ---
-/**
- * Links to a companion notebook in the repo: an R Markdown/Quarto file (GitHub view) or a Jupyter notebook
- * (GitHub view + Colab, which runs R notebooks too).
- */
+/** Links to a companion Jupyter notebook in the repo (GitHub view + Colab). */
 import { REPO_URL } from '../../data/site';
 interface Props { path: string } // e.g. "notebooks/specification/random-slopes.ipynb"
 const { path } = Astro.props;
@@ -10,7 +7,7 @@ const gh = `${REPO_URL}/blob/main/${path}`;
 const colab = path.endsWith('.ipynb') ? `https://colab.research.google.com/github/${REPO_URL.replace('https://github.com/', '')}/blob/main/${path}` : undefined;
 ---
 <div class="nb">
-  <span>Companion notebook (R):</span>
+  <span>Companion notebook (Python):</span>
   <a href={gh}>View on GitHub</a>
   {colab && <a href={colab}>Open in Colab</a>}
 </div>

@@ -11,9 +11,9 @@ the [fMRI Encyclopedia](https://github.com/mpcoll/fmri_encyclopedia), built on t
 |---|---|---|
 | Audience | Graduate students and researchers in psychology, neuroscience and the life sciences who know regression and have met (rm)ANOVA | Foundations are a refresher, not an intro course. Examples come from several fields, with a neuroscience thread (single-trial EEG, trial-wise fMRI, physiology). |
 | Core theme | **Choices and trade-offs** | No option is presented alone: random-effects structure, coding, centering, estimation, p-value method, outcome distribution — each shows the alternatives, their assumptions, and when each wins or fails (section 3). |
-| Second theme | **Simulation** | Almost every demo simulates data from a stated model, so the truth is known. Every page that simulates gives the R code to do it, because simulation is also the practical tool for checking an analysis and planning sample size. |
+| Second theme | **Simulation** | Almost every demo simulates data from a stated model, so the truth is known. Every page that simulates gives the code to do it, because simulation is also the practical tool for checking an analysis and planning sample size. |
 | Language | English only (for now) | No i18n framework. Content lives in Markdown files, never hard-coded in components. |
-| Software | **R first**: lme4, lmerTest, pbkrtest, emmeans, glmmTMB, DHARMa, simr/faux, brms, ordinal, mgcv | R is the reference implementation for mixed models (Python's frequentist support for crossed random effects and GLMMs is limited). The code block is built so Python (statsmodels, bambi, pymer4) and Julia (MixedModels.jl) tabs can be added where those packages fit the model. *Revisit if readers ask for Python first.* |
+| Software | **Python first, R in a second tab**: pymer4 (frequentist; a front end to R's lme4, lmerTest and emmeans) and bambi (Bayesian, on PyMC), then the same model in R (lme4, lmerTest, emmeans, glmmTMB, DHARMa, simr, brms, ordinal, mgcv) | Decided with the site's owner. pymer4 gives lme4's exact numbers from Python, but needs R installed (conda, from the `ejolly` and `conda-forge` channels, installs both; no pip, Windows via WSL). Known gaps, where pages give R code only and say so: residual correlation structures (nlme), GAMMs with by-subject smooths (mgcv), frequentist negative-binomial, zero-inflated and beta GLMMs (glmmTMB; bambi covers them in Bayesian form), simr-style power and DHARMa residual checks (pages show the simulation by hand in Python instead). statsmodels' `MixedLM` is not used: it has no crossed random effects or GLMMs. |
 | Visibility | Public | Free hosting on GitHub Pages. |
 | License | Code under MIT, written content under CC BY 4.0 | See `LICENSE` and `LICENSE-CONTENT`. |
 
@@ -23,7 +23,7 @@ the [fMRI Encyclopedia](https://github.com/mpcoll/fmri_encyclopedia), built on t
   *Foundations → Design & data → Specify → Fit → Check → Infer → Report*.
 - **Simulation is the main teaching tool.** The data are small (thousands of rows), so models are fitted and
   simulated **live in the browser** by a small mixed-model engine written in TypeScript (section 6), rather than
-  precomputed. Heavy Monte Carlo (thousands of fits per setting) is precomputed in R and looked up.
+  precomputed. Heavy Monte Carlo (thousands of fits per setting) is precomputed (R/lme4) and looked up.
 - **A Scenario lab.** The other sites are organized by method only. Here a set of worked cases (section 2, *Scenario
   lab*) takes common designs from start to finish: the "practical advice" half of the site.
 - **Warnings are content.** Convergence warnings and singular fits are what readers search for, so method pages
@@ -157,7 +157,7 @@ Identical to the sister sites (see `src/content/topics/about/page-template.mdx`)
 5. **A classic result** (landmark study + simulated demo of its pattern + later critiques) ·
 6. **Choosing this method** · 7. **Decisions you'll make** · 8. **Common pitfalls**, then
 **What the warning means** (new: the warnings and errors this method produces, what each means, what to do) ·
-9. **R code** (snippet + the code that simulates the demo's data; notebook where longer) · 10. **How to report it** ·
+9. **Code** (Python and R tabs: snippet + the code that simulates the demo's data; notebook where longer) · 10. **How to report it** ·
 11. **Key references** (DOIs checked against Crossref) · 12. **Previous / next**
 
 Compare pages use a shorter template: comparison table → simulation arena → decision guide → references.
@@ -232,7 +232,8 @@ public/data/         # generated data files (not committed)
 ## 7. Build order
 
 1. **Skeleton** — workflow map, structure, page template, navigation, deployment (adapted from the fMRI site). *Done.*
-2. **The core engine + one complete example** — the TypeScript LMM fitter (with lme4 fixtures and tests), the
+2. **The core engine + one complete example** — the TypeScript LMM fitter (with lme4 fixtures and tests; *done*:
+   `src/lib/lmm/`, 11 lme4 fixtures, Satterthwaite t and F tests and LRTs matching lmerTest), the
    Monte Carlo worker and the simulation-arena component, then **"Random slopes"** and **"Compare: random-effects
    structures"** as complete pages. This locks in the method-page and compare-page templates and the code that
    most later demos reuse.

@@ -3,7 +3,7 @@ import BaseLayout from '../layouts/BaseLayout.astro';
 import PipelineMap from '../components/PipelineMap.astro';
 import { learningPaths } from '../data/paths';
 import { url } from '../lib/paths';
-import { R_VERSION, LME4_VERSION } from '../data/versions';
+import { PYMER4_VERSION, LME4_VERSION } from '../data/versions';
 import { SITE_TITLE } from '../data/site';
 ---
 
@@ -13,8 +13,8 @@ import { SITE_TITLE } from '../data/site';
       <h1>Mixed models, step by step — and why each choice matters</h1>
       <p class="lead">
         An interactive encyclopedia of linear and generalized mixed models for graduate students and researchers. Every
-        idea is shown on simulated data where the right answer is known, with the math behind it, R code, practical
-        advice for real designs, and an honest comparison with the alternatives.
+        idea is shown on simulated data where the right answer is known, with the math behind it, Python and R code,
+        practical advice for real designs, and an honest comparison with the alternatives.
       </p>
       <div class="hero-actions">
         <a class="btn primary" href={url('learning-paths')}>Pick a learning path</a>
@@ -22,7 +22,7 @@ import { SITE_TITLE } from '../data/site';
       </div>
       <p class="hero-note">
         A teaching resource, not an authoritative source: check its suggestions against the scientific
-        literature before relying on them. Code was checked with R {R_VERSION} and lme4 {LME4_VERSION}: check that
+        literature before relying on them. Code was checked with pymer4 {PYMER4_VERSION} and lme4 {LME4_VERSION}: check that
         nothing has changed in your version. <a href={url('about/how-to-use') + '#use-with-care'}>Why?</a>
       </p>
     </section>

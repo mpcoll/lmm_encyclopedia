@@ -1,0 +1,116 @@
+---
+/**
+ * Code in several languages, one tab per language: Python first, R second. Put one fenced code block per
+ * language inside; the tab labels come from the blocks' languages.
+ *
+ *   <CodeTabs>
+ *
+ *   ```python
+ *   model = lmer("rt ~ cond + (1 + cond | subj)", data=df)
+ *   ```
+ *
+ *   ```r
+ *   model <- lmer(rt ~ cond + (1 + cond | subj), data = df)
+ *   ```
+ *
+ *   </CodeTabs>
+ *
+ * The reader's choice is remembered and applied to every code block on the site. Without JavaScript, all
+ * languages are shown one after the other, each with its label.
+ */
+---
+
+<div class="code-tabs" data-code-tabs>
+  <div class="code-tabs-bar" role="tablist" aria-label="Language" hidden></div>
+  <div class="code-tabs-body"><slot /></div>
+</div>
+
+<script>
+  const LABELS: Record<string, string> = { python: 'Python', r: 'R', julia: 'Julia', bash: 'Shell', sh: 'Shell' };
+  const KEY = 'codeLanguage';
+
+  function setup(box: HTMLElement) {
+    const blocks = Array.from(box.querySelectorAll<HTMLElement>('.code-tabs-body pre[data-language]'));
+    const langs = blocks.map((b) => b.dataset.language!);
+    if (langs.length < 2) return;
+    const bar = box.querySelector<HTMLElement>('.code-tabs-bar')!;
+    const buttons = langs.map((lang, i) => {
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.role = 'tab';
+      btn.textContent = LABELS[lang] ?? lang;
+      btn.dataset.lang = lang;
+      btn.addEventListener('click', () => {
+        localStorage.setItem(KEY, lang);
+        document.querySelectorAll<HTMLElement>('[data-code-tabs]').forEach((b) => show(b, lang));
+      });
+      btn.addEventListener('keydown', (e) => {
+        const step = e.key === 'ArrowRight' ? 1 : e.key === 'ArrowLeft' ? -1 : 0;
+        if (!step) return;
+        const next = buttons[(i + step + buttons.length) % buttons.length];
+        next.focus();
+        next.click();
+      });
+      bar.appendChild(btn);
+      return btn;
+    });
+    bar.hidden = false;
+    box.classList.add('ready');
+    show(box, localStorage.getItem(KEY) ?? langs[0]);
+  }
+
+  function show(box: HTMLElement, lang: string) {
+    const blocks = Array.from(box.querySelectorAll<HTMLElement>('.code-tabs-body pre[data-language]'));
+    if (!blocks.some((b) => b.dataset.language === lang)) lang = blocks[0]?.dataset.language ?? lang;
+    blocks.forEach((b) => (b.hidden = b.dataset.language !== lang));
+    box.querySelectorAll<HTMLButtonElement>('.code-tabs-bar button').forEach((btn) => {
+      const on = btn.dataset.lang === lang;
+      btn.setAttribute('aria-selected', String(on));
+      btn.tabIndex = on ? 0 : -1;
+    });
+  }
+
+  document.querySelectorAll<HTMLElement>('[data-code-tabs]').forEach(setup);
+</script>
+
+<style>
+  .code-tabs {
+    margin: 0.8rem 0 1.2rem;
+  }
+  .code-tabs-bar {
+    display: flex;
+    gap: 0.2rem;
+    border-bottom: 1px solid var(--border);
+    margin-bottom: 0.4rem;
+  }
+  .code-tabs-bar :global(button) {
+    font: inherit;
+    font-size: 0.85rem;
+    font-weight: 600;
+    padding: 0.35rem 0.9rem;
+    border: 1px solid transparent;
+    border-bottom: none;
+    border-radius: 6px 6px 0 0;
+    background: none;
+    color: var(--text-muted);
+    cursor: pointer;
+    margin-bottom: -1px;
+  }
+  .code-tabs-bar :global(button[aria-selected='true']) {
+    color: var(--accent);
+    background: var(--bg-elev);
+    border-color: var(--border);
+  }
+  /* Without JavaScript: label each block with its language. */
+  .code-tabs:not(.ready) .code-tabs-body :global(pre[data-language])::before {
+    content: attr(data-language);
+    display: block;
+    font-size: 0.75rem;
+    text-transform: uppercase;
+    color: var(--text-muted);
+    margin-bottom: 0.3rem;
+  }
+  .code-tabs-body :global(pre[hidden]) {
+    display: none;
+  }
+</style>

@@ -40,7 +40,7 @@ body:
         - label: The comparison with alternatives and the recommendations are fair and current.
         - label: The pitfalls and reporting advice reflect current practice.
         - label: The simulated data-generating process matches the design described, with plausible values.
-        - label: The R code is correct, current, and fits the model the text describes.
+        - label: The Python and R code are correct, current, and fit the model the text describes.
         - label: The references support the claims they are attached to.
   - type: dropdown
     id: verdict

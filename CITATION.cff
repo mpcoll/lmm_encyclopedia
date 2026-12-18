@@ -6,7 +6,7 @@ abstract: >-
   An interactive, open encyclopedia of linear and generalized mixed-effects models, from the structure of the
   data to specification, fitting, diagnostics, inference and reporting, with simulation-based power analysis,
   Bayesian mixed models and worked scenarios. Each page gives the method's rationale, interactive simulations
-  computed in the browser, comparisons, common pitfalls, R code and references.
+  computed in the browser, comparisons, common pitfalls, Python and R code and references.
 authors:
   - family-names: Coll
     given-names: Michel-Pierre
@@ -22,6 +22,7 @@ keywords:
   - statistics
   - simulation
   - education
+  - Python
   - R
   - lme4
   - open science

@@ -1,2 +1,10 @@
-# Python packages for data/scripts (only the reference checker needs Python; it uses the standard library).
-# R packages for simulations, fixtures and notebooks are listed in data/r-packages.txt.
+# Python packages used by the code examples and companion notebooks. pymer4 runs lme4 in R, so it also needs R
+# and the R packages in data/r-packages.txt. Install pymer4 with conda, not pip:
+#   conda install -c ejolly -c conda-forge pymer4
+pymer4>=0.9.3
+bambi>=0.22
+polars
+pandas
+numpy
+matplotlib
+# data/scripts/verify_references.py uses the standard library only.

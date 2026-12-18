@@ -1,10 +1,10 @@
 {
   "title": "Mixed Models Encyclopedia",
-  "description": "An interactive, open encyclopedia of linear and generalized mixed-effects models, from the structure of the data to specification, fitting, diagnostics, inference and reporting, with simulation-based power analysis, Bayesian mixed models and worked scenarios. Each page gives the method's rationale, interactive simulations computed in the browser, comparisons, common pitfalls, R code and references. Website: https://mpcoll.github.io/lmm_encyclopedia/",
+  "description": "An interactive, open encyclopedia of linear and generalized mixed-effects models, from the structure of the data to specification, fitting, diagnostics, inference and reporting, with simulation-based power analysis, Bayesian mixed models and worked scenarios. Each page gives the method's rationale, interactive simulations computed in the browser, comparisons, common pitfalls, Python and R code and references. Website: https://mpcoll.github.io/lmm_encyclopedia/",
   "upload_type": "lesson",
   "creators": [{ "name": "Coll, Michel-Pierre", "affiliation": "Université Laval" }],
   "license": "cc-by-4.0",
-  "keywords": ["mixed-effects models", "multilevel models", "statistics", "simulation", "education", "R", "lme4", "open science"],
+  "keywords": ["mixed-effects models", "multilevel models", "statistics", "simulation", "education", "Python", "R", "lme4", "open science"],
   "related_identifiers": [
     { "identifier": "https://mpcoll.github.io/lmm_encyclopedia/", "relation": "isDocumentedBy", "resource_type": "other" }
   ]

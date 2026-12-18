@@ -1,10 +1,10 @@
 ---
 /**
- * Collapsible code section ("Show R code"), closed by default. Native <details>, no JavaScript.
+ * Collapsible code section ("Show code"), closed by default. Native <details>, no JavaScript.
  *   <CodeToggle>  ...markdown and code blocks...  </CodeToggle>
  */
 interface Props { label?: string }
-const { label = 'R code' } = Astro.props;
+const { label = 'code' } = Astro.props;
 ---
 <details class="code-section">
   <summary class="code-toggle">
