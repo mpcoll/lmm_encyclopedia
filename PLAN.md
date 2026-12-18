@@ -238,9 +238,11 @@ public/data/         # generated data files (not committed)
    `SimulationArena.tsx`; long runs quoted in the text live in `data/sims/`, `npm run sims`), then **"Random slopes"**
    and **"Compare: random-effects structures"** as complete pages (*done*). This locks in the method-page and compare-page templates and the code that
    most later demos reuse.
-3. Foundations: pooling, shrinkage, pseudoreplication, within/between effects, variance components
-4. Design & specification: nested vs crossed, stimuli as random, coding, centering, formula syntax
-5. Fitting and inference: ML/REML, convergence, singular fits, p-value methods (with the showdown), emmeans, effect sizes
+3. Foundations: pooling, shrinkage, pseudoreplication, within/between effects, variance components (*done*: 12 pages)
+4. Design & specification: nested vs crossed, stimuli as random, coding, centering, formula syntax (*done*: 9 design
+   pages and 14 specification pages)
+5. Fitting and inference: ML/REML, convergence, singular fits (*fitting done*: 8 pages), then p-value methods (with
+   the showdown), emmeans, effect sizes
 6. Diagnostics and Simulate & plan (power surface), plus the first scenarios: RT with participants and items,
    accuracy, repeated ratings
 7. Beyond the Gaussian (GLMM engine by Laplace), then Bayesian mixed models
