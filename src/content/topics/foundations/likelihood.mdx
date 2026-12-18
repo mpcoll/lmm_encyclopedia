@@ -1,0 +1,234 @@
+---
+description: What the likelihood is, how maximum likelihood picks parameter values, why mixed models are fitted by likelihood rather than least squares, what the likelihood surface of a variance looks like, and how ML and REML differ.
+status: draft
+updated: 2026-12-18
+---
+import LikelihoodDemo from '../../../components/demos/foundations/LikelihoodDemo.tsx';
+
+<TLDR>
+The likelihood of a set of parameter values is the probability (density) of the data you observed, if those were the
+true values. **Maximum likelihood** picks the values that make the observed data most probable. Mixed models are
+fitted this way because their variance components, such as the between-participant SD, have no least-squares
+solution, and because the same likelihood then gives likelihood-ratio tests, AIC and BIC, and profile confidence
+intervals. Most fits use **REML**, a variant that corrects the downward bias of ML in the variances. The shape of the
+likelihood says how well the data pin a parameter down: with few participants, the likelihood of a between-participant
+variance is flat, and its maximum can sit at zero.
+</TLDR>
+
+## Intuition
+
+Take one participant's response times and assume they come from a normal distribution with SD 60 ms and unknown mean
+μ. For any candidate value of μ you can compute how probable these response times would be: the normal density of
+each observation, multiplied over observations. Values of μ near the sample mean make the data quite probable; values
+far away make them very improbable. Seen as a function of μ, with the data held fixed, that probability is the
+**likelihood**, and its peak, here the sample mean, is the **maximum likelihood estimate**.
+
+Three things about this function are used everywhere in mixed models.
+
+- **Logs.** Products of many small densities are awkward, so one works with the log-likelihood, a sum over
+  observations. Software reports it as `logLik`, or as the deviance, −2 × log-likelihood.
+- **Shape means precision.** A sharp peak says that few parameter values are compatible with the data; a flat one says
+  that many are. The curvature at the peak gives standard errors, and the drop from the peak gives intervals: values
+  whose log-likelihood is within 1.92 of the maximum form a 95% likelihood-ratio (profile) interval.
+- **Comparisons.** Twice the difference in maximized log-likelihood between two nested models is the likelihood-ratio
+  test statistic, and AIC and BIC are the deviance plus a penalty for the number of parameters.
+
+### Why mixed models need it
+
+In ordinary regression, least squares and maximum likelihood give the same coefficients, and nobody needs to think
+about likelihood. A mixed model has parameters that least squares cannot estimate: the variances of the random effects.
+There is no sum of squares whose minimum is "the between-participant SD". The likelihood provides the criterion.
+
+The random effects themselves are not parameters in this likelihood. Each participant's deviation is unknown, so the
+model averages over all the values it could take, weighted by their normal distribution. For a linear mixed model the
+average has a closed form: a participant's observations are jointly normal, with variance τ² + σ² each and covariance
+τ² between any two of them. That covariance is how the model "knows" that trials of the same participant resemble each
+other, and the likelihood asks which τ and σ make the observed resemblance most probable.
+
+<Demo
+  title="The likelihood surface of a variance"
+  todo="Read the top plot as a map: the darker, the more likely. Then set Participants to 4 and press New sample of participants a few times; then set it to 40. Switch between REML and ML."
+  insight="The data pin down the residual SD precisely but the between-participant SD only loosely, because there are many trials but few participants. With few participants the likelihood of τ is flat, its interval wide, and its maximum is sometimes exactly at zero."
+  caption="Simulated participants with 6 trials each. True model: RT = 500 + participant deviation (SD τ) + trial noise (SD 60 ms). The likelihood of the random-intercept model rt ~ 1 + (1 | subj) is computed exactly for every combination of τ and σ, with the mean set to its best value for each combination; the bottom plot is the profile likelihood of τ (σ set to its best value for each τ). The 95% interval is the set of τ whose profile log-likelihood is within 1.92 of the maximum."
+>
+  <LikelihoodDemo client:visible />
+</Demo>
+
+The top plot is the whole likelihood surface over the two variance parameters. It is narrow in the vertical (σ)
+direction, because every trial says something about trial-to-trial noise, and wide in the horizontal (τ) direction,
+because only the participants' means say anything about how participants differ. The dashed ridge traces, for every
+τ, the σ that fits best; the height of the surface along that ridge is the **profile likelihood** of τ, shown in the
+bottom plot. Where the profile stays within 1.92 of its peak is the 95% profile interval.
+
+With four participants, the interval for τ is very wide: in 2000 samples simulated with the demo's settings (true
+τ = 40 ms, REML; script `data/sims/likelihood.sim.ts`), its upper end was above 80 ms in 78% of samples and its lower
+end was zero in 66%. The data are compatible with participants being identical and with them being very different.
+With ten participants, the same happened in 37% and 29% of samples. And in some samples (15% with four participants, 2% with ten) the peak is at τ = 0, the
+observed participant means being no more spread out than noise alone would make them. The model then reports a
+variance of exactly zero, which is a [singular fit](../../estimation/singular-fits/): not a failure of the optimizer,
+but the true maximum of the likelihood for these data.
+
+## ML and REML
+
+Maximum likelihood estimates of variances are biased downward, for the same reason that dividing a sum of squares by n
+rather than n − 1 underestimates a variance: the estimate treats the fitted fixed effects as if they were known, and
+forgets that estimating them used up some of the information. **Restricted (or residual) maximum likelihood**
+<Term id="reml">(REML)</Term> maximizes the likelihood of the part of the data that does not depend on the fixed
+effects, and removes most of that bias <Cite id="patterson1971" />. Switch the demo between the two: the REML peak
+sits at a larger τ, and the difference is largest with few participants.
+
+The choice has a practical consequence for comparing models:
+
+- REML is the default in lme4 and pymer4 and the usual choice for the final estimates.
+- REML log-likelihoods are only comparable between models with the **same fixed effects**. To compare models that
+  differ in their fixed effects with a likelihood-ratio test or AIC, refit them with ML (`REML = FALSE`); R's
+  `anova()` on lme4 fits does this automatically.
+
+See [ML vs REML](../../estimation/ml-reml/) for the details and the simulations, and
+[how lme4 fits a model](../../estimation/how-lme4-fits/) for how the likelihood is maximized in practice.
+
+## What the likelihood is used for later
+
+- **Estimates** of fixed effects and variance components, and from them the [conditional modes](../../estimation/blups/).
+- **Likelihood-ratio tests** of fixed effects (ML fits) and of random effects (REML fits), with the boundary problem
+  for variances: see [Wald and likelihood-ratio tests](../../inference/wald-lrt/) and
+  [testing random effects](../../inference/testing-random-effects/).
+- **Profile-likelihood confidence intervals**, as in the demo: see [confidence intervals](../../inference/confidence-intervals/).
+- **AIC and BIC** for [model comparison](../../inference/model-comparison/).
+
+<TheMath>
+For data $\mathbf y$ and parameters $\boldsymbol\psi$, the likelihood is the density of the data viewed as a function
+of the parameters, $L(\boldsymbol\psi) = p(\mathbf y \mid \boldsymbol\psi)$, and the log-likelihood of independent
+observations is a sum, $\ell(\boldsymbol\psi) = \sum_i \log p(y_i \mid \boldsymbol\psi)$.
+
+**The mixed model.** For $\mathbf y = \mathbf X\boldsymbol\beta + \mathbf Z\mathbf b + \boldsymbol\varepsilon$ with
+$\mathbf b \sim \mathcal N(\mathbf 0, \boldsymbol\Sigma_b)$ and $\boldsymbol\varepsilon \sim \mathcal N(\mathbf 0, \sigma^2\mathbf I)$
+(see [the model in matrix form](../model-matrix-form/)), the random effects are integrated out:
+
+$$
+L(\boldsymbol\beta, \boldsymbol\Sigma_b, \sigma) = \int p(\mathbf y \mid \mathbf b, \boldsymbol\beta, \sigma)\, p(\mathbf b \mid \boldsymbol\Sigma_b)\, d\mathbf b
+= \mathcal N\!\left(\mathbf y;\ \mathbf X\boldsymbol\beta,\ \mathbf V\right), \qquad
+\mathbf V = \mathbf Z\boldsymbol\Sigma_b\mathbf Z^\top + \sigma^2\mathbf I,
+$$
+
+so that
+
+$$
+-2\ell = n\log 2\pi + \log\lvert\mathbf V\rvert + (\mathbf y - \mathbf X\boldsymbol\beta)^\top\mathbf V^{-1}(\mathbf y - \mathbf X\boldsymbol\beta).
+$$
+
+For the random-intercept model, $\mathbf V$ is block diagonal with one block $\sigma^2\mathbf I + \tau^2\mathbf J$ per
+participant ($\mathbf J$ a matrix of ones). For given variances, the $\boldsymbol\beta$ that maximizes $\ell$ is the
+generalized least-squares estimate $\hat{\boldsymbol\beta} = (\mathbf X^\top\mathbf V^{-1}\mathbf X)^{-1}\mathbf X^\top\mathbf V^{-1}\mathbf y$,
+so the likelihood can be maximized over the variance parameters alone; lme4 does this, with σ profiled out as well
+<Cite id="bates2015" />.
+
+**REML** maximizes
+
+$$
+\ell_R = \ell(\hat{\boldsymbol\beta}) - \tfrac12\log\lvert\mathbf X^\top\mathbf V^{-1}\mathbf X\rvert + \tfrac p2\log 2\pi,
+$$
+
+the log-likelihood of $n - p$ linear combinations of $\mathbf y$ that do not depend on $\boldsymbol\beta$. The extra
+term penalizes variance values that make the fixed effects look more precise than they are.
+
+**Profile intervals and tests.** The profile log-likelihood of a parameter is the maximum of $\ell$ over all other
+parameters with that one held fixed. By Wilks' theorem, twice the drop from the overall maximum is approximately
+$\chi^2_1$ distributed, so the 95% profile interval is the set of values within $\chi^2_{1,0.95}/2 = 3.84/2 = 1.92$
+of the maximum. For a variance whose interval reaches zero, the approximation is poorer, because zero is the edge of the
+parameter space.
+</TheMath>
+
+<Pitfalls>
+- **Comparing REML fits with different fixed effects.** Their likelihoods are of different data transformations and
+  cannot be compared. Refit with ML, or let R's `anova()` do it.
+- **Comparing models fitted to different rows.** A predictor with missing values silently drops rows, and two models
+  fitted to different subsets have incomparable likelihoods. Fit both to the same complete cases.
+- **Comparing models of different outcomes.** The likelihood of a model for log RT and of one for raw RT are densities
+  on different scales; AIC cannot choose between them without a correction for the transformation.
+- **Reading the log-likelihood value itself.** Its absolute value depends on the number of observations and the units
+  of the outcome. Only differences between models fitted to the same data mean something.
+- **Treating a variance estimated at zero as evidence of no variance.** It is the value that makes these data most
+  probable, but the profile interval usually extends to clearly non-zero values, as the demo shows.
+</Pitfalls>
+
+## Code
+
+Fit the same random-intercept model by ML and by REML, then check the ML log-likelihood by computing it directly
+from the multivariate normal distribution of each participant's trials.
+
+<CodeTabs>
+
+```python
+import numpy as np
+import polars as pl
+from scipy.stats import multivariate_normal
+from pymer4.models import lmer
+
+rng = np.random.default_rng(5)
+n_subj, n_trials = 10, 6
+mu, tau, sigma = 500, 40, 60          # true mean, between- and within-participant SDs (ms)
+subj = np.repeat(np.arange(n_subj), n_trials)
+rt = mu + rng.normal(0, tau, n_subj)[subj] + rng.normal(0, sigma, subj.size)
+df = pl.DataFrame({"rt": rt, "subj": [f"s{s:02d}" for s in subj]})
+
+ml = lmer("rt ~ 1 + (1 | subj)", data=df, REML=False)   # maximum likelihood
+ml.fit()
+reml = lmer("rt ~ 1 + (1 | subj)", data=df)             # REML (the default)
+reml.fit()
+print(ml.result_fit_stats.select("logLik", "AIC", "BIC"))
+print(ml.ranef_var)
+print(reml.ranef_var)       # REML's between-participant SD is larger: ML underestimates variances
+
+# The ML log-likelihood by hand: each participant's trials are jointly normal, with
+# variance tau^2 + sigma^2 on the diagonal and covariance tau^2 between trials.
+vc = dict(zip(ml.ranef_var["group"], ml.ranef_var["estimate"]))
+t2, s2 = vc["subj"] ** 2, vc["Residual"] ** 2
+mu_hat = ml.result_fit["estimate"][0]
+V = s2 * np.eye(n_trials) + t2 * np.ones((n_trials, n_trials))
+loglik = sum(multivariate_normal(mean=np.full(n_trials, mu_hat), cov=V).logpdf(rt[subj == j])
+             for j in range(n_subj))
+print(f"log-likelihood by hand: {loglik:.3f}")
+```
+
+```r
+library(lme4)
+
+set.seed(5)
+n_subj <- 10; n_trials <- 6
+mu <- 500; tau <- 40; sigma <- 60     # true mean, between- and within-participant SDs (ms)
+d <- data.frame(subj = factor(rep(1:n_subj, each = n_trials)))
+d$rt <- mu + rnorm(n_subj, 0, tau)[d$subj] + rnorm(nrow(d), 0, sigma)
+
+ml <- lmer(rt ~ 1 + (1 | subj), data = d, REML = FALSE)   # maximum likelihood
+reml <- lmer(rt ~ 1 + (1 | subj), data = d)               # REML (the default)
+logLik(ml)
+VarCorr(ml)
+VarCorr(reml)        # REML's between-participant SD is larger: ML underestimates variances
+confint(reml, parm = "theta_", oldNames = FALSE)   # profile-likelihood intervals for the SDs
+
+# The ML log-likelihood by hand: each participant's trials are jointly normal, with
+# variance tau^2 + sigma^2 on the diagonal and covariance tau^2 between trials.
+t2 <- VarCorr(ml)$subj[1]; s2 <- sigma(ml)^2; mu_hat <- fixef(ml)[[1]]
+V <- s2 * diag(n_trials) + t2 * matrix(1, n_trials, n_trials)
+loglik_subj <- function(y) {
+  r <- y - mu_hat
+  -0.5 * (n_trials * log(2 * pi) + determinant(V)$modulus + sum(r * solve(V, r)))
+}
+sum(tapply(d$rt, d$subj, loglik_subj))
+```
+
+</CodeTabs>
+
+In one run of each, the hand computation reproduced lme4's log-likelihood exactly (−332.487 in Python, −333.089 in R).
+The between-participant SD was 42.3 ms by ML and 45.2 by REML in the Python run, and 24.1 and 26.7 in the R run, whose
+95% profile interval for it ran from 0 to 51.6 ms: ten participants say little about how much participants differ.
+
+<References
+  ids={['bates2015', 'pinheiro2000', 'patterson1971']}
+  notes={{
+    bates2015: 'How lme4 writes the likelihood of a mixed model and maximizes it, with the REML criterion and profiling.',
+    pinheiro2000: 'The standard textbook account of likelihood and REML estimation for mixed models, with many worked examples.',
+    patterson1971: 'The paper that introduced REML.',
+  }}
+/>

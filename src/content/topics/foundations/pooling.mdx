@@ -1,0 +1,235 @@
+---
+description: No pooling, complete pooling and partial pooling - three ways to estimate each participant's mean or regression line, and why mixed models choose the compromise and let the data set its weight.
+status: draft
+updated: 2026-12-18
+---
+import PoolingDemo from '../../../components/demos/foundations/PoolingDemo.tsx';
+import PoolingLinesDemo from '../../../components/demos/foundations/PoolingLinesDemo.tsx';
+
+<TLDR>
+To estimate something for each participant (their mean, their slope), you can use only their own data (**no
+pooling**), ignore who is who and use everyone's data (**complete pooling**), or take a weighted compromise between
+the two (**<Term id="partial-pooling">partial pooling</Term>**). A mixed model does the third, and it does not ask
+you for the weight: it estimates how different participants are and how noisy each one's data are, and pools the
+most where a participant has little data and participants are alike. This is the idea every other page on the site
+builds on.
+</TLDR>
+
+## Intuition
+
+Suppose you want the mean reaction time of each of eight participants, and some of them contributed many trials
+while others contributed two or three. There are three answers.
+
+- **No pooling.** Each participant's estimate is their own mean. It uses no information from anyone else, so it is
+  unbiased for that participant, but with three trials it is very noisy. This is what you get from a model with
+  participant as a fixed factor, or from analysing each participant separately.
+- **Complete pooling.** Every participant gets the overall mean. It is precise, because it uses all the data, but
+  it is wrong for everyone who differs from the average, and it pretends that the differences between people do not
+  exist. This is what ordinary regression on all trials does when it ignores the participant column.
+- **Partial pooling.** Each estimate is a weighted average of the participant's own mean and the overall mean. The
+  weight on the participant's own mean grows with how much data they have, and with how different participants are
+  from one another. When people are very different, each is estimated mostly from their own data; when they are
+  alike, everyone is pulled close to the common mean.
+
+The weight is not a tuning knob. A mixed model estimates the between-participant variance from the data (see
+[variance components](../variance-components/)), and that estimate decides how much to pool. If the data show that
+participants barely differ, the model pools almost completely; if they differ a lot, it barely pools at all. No
+pooling and complete pooling are the two extremes of the same model, with the between-participant variance set to
+infinity or to zero.
+
+<Demo
+  title="Partial pooling of participant means"
+  todo="Move the Between-participant SD slider to 0, then to its maximum, and watch the participants with few trials. Then change Trials per participant."
+  insight="A mixed model estimates each participant from a weighted compromise between their own data and everyone's: the fewer their trials and the more alike participants are, the more they are pulled toward the overall mean."
+  caption="Eight simulated participants (trial-to-trial SD 120 ms, true between-participant SD 40 ms). The variances are treated as known, so each estimate is w × own mean + (1 − w) × overall mean, with w = τ² / (τ² + σ²/n). lme4 first estimates τ and σ from the data."
+>
+  <PoolingDemo client:visible />
+</Demo>
+
+Two things to notice. Participants with 2 or 3 trials move a long way, participants with 40 or 80 trials hardly move:
+pooling is strongest where the participant's own data say least. And the triangles, the true means, are on average
+closer to the filled dots than to the open circles: the compromise is usually a *better* estimate of each person,
+not only a more cautious one. Why that happens, and when it does not, is the subject of the
+[shrinkage](../shrinkage/) page.
+
+## Pooling lines, not only means
+
+The same three options exist for anything estimated per participant, such as the slope of a regression line. In
+the demo below, twelve participants in a sleep-restriction study were each tested on a different number of days,
+because some dropped out early. Participants with two days have a "no pooling" line that passes exactly through
+their two points, whatever their noise; the one line of complete pooling fits nobody in particular.
+
+<Demo
+  title="Three estimates of each participant's line"
+  todo="Compare the three kinds of line in the panels with 2 or 3 days and in those with 10, using the Lines buttons. Tick Show true lines. Then set the slope SD to 0, and then to 20."
+  insight="The mixed model's line for a participant with little data stays close to the average line, and for a participant with a lot of data it follows their own points; on average its slopes are closer to the truth than either extreme."
+  caption="Twelve simulated participants observed on days 0 to n − 1, with n = 2, 2, 3, 3, 4, 5, 6, 7, 8, 10, 10, 10. True model: RT = 250 + participant intercept (SD 25 ms) + (10 + participant slope) × day + noise, with the chosen slope SD and noise SD, uncorrelated intercepts and slopes. No pooling: least-squares line per participant. Complete pooling: one least-squares line for all observations. Partial pooling: rt ~ day + (1 + day | subj) fitted by REML in your browser; each line is the fixed effects plus the participant's conditional modes."
+>
+  <PoolingLinesDemo client:visible />
+</Demo>
+
+The readout under the panels compares each method's slopes with the true slopes. With the default settings, partial
+pooling usually has the smallest error, no pooling the largest (driven by the participants with two or three days),
+and complete pooling sits in between; press *New sample of participants* a few times to see that this is the usual
+order, though not a law. Set the slope SD to 0 and complete pooling becomes the truth: the mixed model's estimated
+slope SD drops close to zero (often with a [singular fit](../../estimation/singular-fits/)) and its lines become nearly
+parallel to the complete-pooling line. Set it to 20 and participants really are very different: the mixed model
+pools less, its lines move toward the no-pooling ones, and complete pooling can do worse than no pooling.
+
+<TheMath>
+**Means.** In the random-intercept model $y_{ij} = \mu + u_j + \varepsilon_{ij}$, with
+$u_j \sim \mathcal N(0, \tau^2)$ and $\varepsilon_{ij} \sim \mathcal N(0, \sigma^2)$, the three estimates of group
+$j$'s mean $\mu + u_j$ are
+
+$$
+\underbrace{\bar y_j}_{\text{no pooling}}, \qquad
+\underbrace{\hat\mu}_{\text{complete pooling}}, \qquad
+\underbrace{w_j\,\bar y_j + (1 - w_j)\,\hat\mu}_{\text{partial pooling}},
+\qquad w_j = \frac{\tau^2}{\tau^2 + \sigma^2 / n_j}.
+$$
+
+$\sigma^2/n_j$ is the sampling variance of group $j$'s own mean and $\tau^2$ is the variance of true group means, so
+$w_j$ is the share of the variation in $\bar y_j$ that is real rather than noise. With $\tau^2 = 0$ every $w_j = 0$
+(complete pooling); as $\tau^2 \to \infty$ every $w_j \to 1$ (no pooling). The partial-pooling value is the
+conditional mean of $\mu + u_j$ given the data and the parameters, which is what lme4 reports (as the
+[conditional mode](../../estimation/blups/), plus the fixed effect) after replacing $\mu$, $\tau$ and $\sigma$ by
+their estimates.
+
+The common mean is itself pooled: given the variances, $\hat\mu$ is the weighted mean of the group means with
+weights $1/(\tau^2 + \sigma^2/n_j)$. With $\tau^2 = 0$ that is the mean of all observations (big groups count
+more); as $\tau^2$ grows it tends to the unweighted mean of the group means (every group counts the same).
+
+**Lines.** With a random intercept and slope, $\boldsymbol\theta_j = (\beta_0 + u_{0j},\ \beta_1 + u_{1j})$ and
+$\mathbf b_j = (u_{0j}, u_{1j}) \sim \mathcal N(\mathbf 0, \boldsymbol\Sigma)$. If participant $j$'s own
+least-squares fit $\hat{\boldsymbol\theta}_j$ exists, the partial-pooling estimate is a precision-weighted average of
+it and the fixed effects $\boldsymbol\beta$:
+
+$$
+\tilde{\boldsymbol\theta}_j = \left(\boldsymbol\Sigma^{-1} + \tfrac{1}{\sigma^2}\mathbf X_j^\top\mathbf X_j\right)^{-1}
+\left(\boldsymbol\Sigma^{-1}\boldsymbol\beta + \tfrac{1}{\sigma^2}\mathbf X_j^\top\mathbf X_j\,\hat{\boldsymbol\theta}_j\right).
+$$
+
+$\frac{1}{\sigma^2}\mathbf X_j^\top\mathbf X_j$ is the precision of participant $j$'s own estimate: it grows with the
+number of observations and with the spread of their $x$ values. A participant observed on days 0 and 1 only has a
+very imprecise slope, so their slope is pulled hard toward $\beta_1$; because intercepts and slopes are pooled
+jointly, a correlation in $\boldsymbol\Sigma$ also lets a participant's intercept inform their slope.
+</TheMath>
+
+## When each is the right answer
+
+| Approach | In practice | Right when | Wrong when |
+|---|---|---|---|
+| No pooling | Participant as a fixed factor; separate fits per participant | You care only about these units, each has plenty of data, or there are too few units (two or three) to estimate a variance | Units have little data, or you want to generalize to new units |
+| Complete pooling | Ordinary regression ignoring the grouping | Units truly do not differ (the between-unit variance is zero) | Units differ: estimates are wrong for most units and standard errors are too small ([pseudoreplication](../pseudoreplication/)) |
+| Partial pooling | A mixed model | Units are a sample from a larger population and you want both the population and the units | Very few units (the variance, and so the weight, is poorly estimated; see [few groups](../../estimation/few-groups/)) or units that are not exchangeable (see the first pitfall below) |
+
+The practical side of the same choice, which factors to treat as fixed and which as random, is discussed on
+[fixed and random effects](../fixed-vs-random/). Averaging first and then analysing one mean per participant is
+yet another option, which estimates each participant without pooling; see [aggregating first](../aggregation/).
+
+<Pitfalls>
+- **Pooling toward the wrong centre.** Partial pooling pulls each unit toward what the *model* predicts for it. If
+  groups differ systematically (patients vs controls, older vs younger animals) and that predictor is not in the
+  model, everyone is pulled toward one grand mean and the group difference is shrunk. Put known group-level
+  predictors in the fixed effects; then each unit is pooled toward its own group's prediction.
+- **Reading the mixed model's participant estimates as raw data.** Partially pooled estimates are deliberately
+  pulled together, so their spread underestimates how different participants are, and using them as data in a
+  second analysis (correlating them with a questionnaire score, say) gives biased answers. See
+  [shrinkage](../shrinkage/) and [conditional modes](../../estimation/blups/).
+- **Expecting partial pooling to rescue a handful of groups.** With three or four participants the
+  between-participant variance is estimated so poorly that the amount of pooling is close to arbitrary, and fits are
+  often [singular](../../estimation/singular-fits/) (variance at zero: complete pooling).
+- **Thinking partial pooling changes the data.** It changes the *estimates* of the participants. The fixed effects
+  in a balanced design are often identical to those of the other approaches; what changes is their uncertainty.
+</Pitfalls>
+
+## Code
+
+Simulate the data of the second demo, then estimate each participant's slope in the three ways and compare them with
+the true slopes.
+
+<CodeTabs>
+
+```python
+import numpy as np
+import polars as pl
+from pymer4.models import lmer
+
+rng = np.random.default_rng(7)
+n_days = [2, 2, 3, 3, 4, 5, 6, 7, 8, 10, 10, 10]   # days observed per participant (dropout)
+b0, b1 = 250, 10           # average RT at day 0 (ms) and increase per day (ms/day)
+tau0, tau1 = 25, 6         # SDs of participant intercepts and slopes
+sigma = 30                 # day-to-day noise SD
+
+rows = []
+for j, n in enumerate(n_days):
+    a = b0 + rng.normal(0, tau0)          # participant's true intercept
+    b = b1 + rng.normal(0, tau1)          # participant's true slope
+    for day in range(n):
+        rows.append({"subj": f"P{j + 1:02d}", "day": float(day),
+                     "rt": a + b * day + rng.normal(0, sigma), "true_slope": b})
+df = pl.DataFrame(rows)
+
+# No pooling: a separate least-squares line per participant
+no_pool = df.group_by("subj", maintain_order=True).agg(
+    slope_none=pl.cov("day", "rt") / pl.col("day").var(),
+    true_slope=pl.col("true_slope").first(),
+)
+# Complete pooling: one line for everybody
+slope_complete = np.cov(df["day"], df["rt"])[0, 1] / df["day"].var()
+# Partial pooling: the mixed model
+model = lmer("rt ~ day + (1 + day | subj)", data=df)
+model.fit()
+partial = model.fixef.rename({"level": "subj", "day": "slope_partial"}).select("subj", "slope_partial")
+
+slopes = no_pool.join(partial, on="subj").with_columns(slope_complete=pl.lit(slope_complete))
+print(slopes)
+rmse = lambda c: np.sqrt(((slopes[c] - slopes["true_slope"]) ** 2).mean())
+print({c: round(rmse(c), 2) for c in ["slope_none", "slope_complete", "slope_partial"]})
+```
+
+```r
+library(lme4)
+
+set.seed(7)
+n_days <- c(2, 2, 3, 3, 4, 5, 6, 7, 8, 10, 10, 10)  # days observed per participant (dropout)
+b0 <- 250; b1 <- 10        # average RT at day 0 (ms) and increase per day (ms/day)
+tau0 <- 25; tau1 <- 6      # SDs of participant intercepts and slopes
+sigma <- 30                # day-to-day noise SD
+
+d <- do.call(rbind, lapply(seq_along(n_days), function(j) {
+  a <- b0 + rnorm(1, 0, tau0)   # participant's true intercept
+  b <- b1 + rnorm(1, 0, tau1)   # participant's true slope
+  day <- 0:(n_days[j] - 1)
+  data.frame(subj = sprintf("P%02d", j), day = day,
+             rt = a + b * day + rnorm(length(day), 0, sigma), true_slope = b)
+}))
+
+# No pooling: a separate least-squares line per participant
+slope_none <- sapply(split(d, d$subj), function(dj) coef(lm(rt ~ day, data = dj))[["day"]])
+# Complete pooling: one line for everybody
+slope_complete <- coef(lm(rt ~ day, data = d))[["day"]]
+# Partial pooling: the mixed model; coef() adds each participant's conditional mode to the fixed effects
+fit <- lmer(rt ~ day + (1 + day | subj), data = d)
+slope_partial <- coef(fit)$subj[, "day"]
+
+true_slope <- tapply(d$true_slope, d$subj, `[`, 1)
+rmse <- function(est) sqrt(mean((est - true_slope)^2))
+round(cbind(true_slope, slope_none, slope_complete, slope_partial), 1)
+round(c(none = rmse(slope_none), complete = rmse(slope_complete), partial = rmse(slope_partial)), 2)
+```
+
+</CodeTabs>
+
+In one run of each, the root-mean-square error of the twelve slopes was 14.4 (no pooling), 6.7 (complete pooling)
+and 4.5 ms/day (partial pooling) in Python, and 14.0, 7.5 and 5.6 ms/day in R (the random draws differ). One
+dataset proves little; the [shrinkage](../shrinkage/) page repeats the comparison over many simulated samples.
+
+<References
+  ids={['gelman2007', 'efron1975', 'bates2015']}
+  notes={{
+    gelman2007: 'The standard textbook treatment of no, complete and partial pooling, built around a worked example (radon measurements in houses within counties).',
+    efron1975: 'The classic demonstration that pulling individual estimates toward the common mean makes them better on average.',
+    bates2015: 'How lme4 computes the conditional modes that give the partially pooled estimates.',
+  }}
+/>

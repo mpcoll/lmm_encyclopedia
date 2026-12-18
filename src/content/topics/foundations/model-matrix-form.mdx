@@ -1,0 +1,263 @@
+---
+description: The linear mixed model written as y = Xβ + Zb + ε (Laird and Ware) - what the fixed-effects matrix X and the random-effects matrix Z contain for common designs, how a model formula builds them, and the covariance of the data they imply.
+status: draft
+updated: 2026-12-18
+---
+import ModelMatrixDemo from '../../../components/demos/foundations/ModelMatrixDemo.tsx';
+
+<TLDR>
+Every linear mixed model, however many grouping factors and slopes it has, can be written as
+**y = Xβ + Zb + ε**. X holds the predictors whose coefficients β are the same for everyone (the fixed effects); Z holds,
+for every observation, which participant's (or item's) random effects apply to it and with what value; b stacks all
+the random effects, normally distributed with a covariance matrix built from the variance components; ε is the
+residual noise. A model formula such as `y ~ cond + (1 + cond | subj)` is a recipe for X and Z. Seeing them once makes
+the formula syntax, contrast coding and the covariance structure of the data much easier to reason about.
+</TLDR>
+
+## Intuition
+
+Ordinary regression writes the data as **y = Xβ + ε**: each row of the design matrix X holds the values of the
+predictors for one observation (a 1 for the intercept, a 0 or 1 for a dummy-coded condition, a number for a
+continuous predictor), and the prediction for that observation is the row times the coefficients β. A mixed model adds
+a second design matrix and a second vector:
+
+- **Z**, with one column per random effect. For a random intercept by participant, Z has one column per participant,
+  with a 1 in the rows of that participant and 0 elsewhere. For a random slope of condition, each participant gets a
+  second column holding the condition code, but only in that participant's rows.
+- **b**, the random effects themselves: each participant's deviation of intercept and slope from the average. They
+  are not estimated as free coefficients: they are assumed to be drawn from a normal distribution with mean zero, and
+  only the variances and correlations of that distribution are parameters.
+
+So the prediction for one observation is the fixed part (row of X times β) plus the random part (row of Z times b):
+the average intercept and condition effect, plus *this* participant's deviations from them. Because most of a row of Z
+is zero, each observation only picks up the random effects of its own participant (and, with crossed factors, its own
+item).
+
+<Demo
+  title="X and Z for a small design"
+  todo="Pick each formula in turn and watch which columns appear in X and Z. Hover over a row to see it written out as an equation. Then switch the coding of cond."
+  insight="A formula is a recipe for two matrices: X gets one column per fixed coefficient, Z gets one column per random effect per level of the grouping factor, and each row of Z is zero except for the columns of that observation's own participant (and item)."
+  caption="Twelve observations: three participants (s1 to s3) each see four items (i1 to i4) once, two in condition A and two in B, counterbalanced so that every item appears in both conditions; x is the trial number (0 to 3). y values are simulated and play no role in X and Z. Matrices built with the site's implementation of lme4's model-matrix rules, including its ordering of random-effect terms by decreasing number of levels (which puts item before subj)."
+>
+  <ModelMatrixDemo client:visible />
+</Demo>
+
+A few things to notice in the demo:
+
+- **The intercept-only model** `y ~ 1 + (1 | subj)` has an X with a single column of ones and a Z that is just the
+  participant indicator matrix: three columns, one per participant.
+- **Adding a fixed effect** `cond` adds a column to X only. With treatment coding the column is 0 for A and 1 for B,
+  so the intercept is the mean of A and the coefficient is the B − A difference; with deviation coding (±0.5) the
+  intercept is the mean of the two conditions and the coefficient is still the difference.
+- **A random slope** `(1 + cond | subj)` doubles Z: each participant now has an intercept column and a slope column.
+  The coding chosen for `cond` is used in Z as well, so with treatment coding a participant's random intercept is their
+  deviation in condition A, and with deviation coding it is their deviation averaged over conditions (see
+  [contrast coding](../../specification/contrast-coding/)).
+- **Crossed random effects** `(1 | subj) + (1 | item)` put two indicator blocks side by side: every row has exactly one
+  1 in the item block and one 1 in the participant block. Each observation gets its item's deviation *and* its
+  participant's deviation.
+- **A continuous slope** `(1 + x | subj)` fills the slope columns of Z with each observation's x value.
+
+<TheMath>
+**The model.** For $n$ observations, $p$ fixed effects and $q$ random effects,
+
+$$
+\underset{n\times 1}{\mathbf y} = \underset{n\times p}{\mathbf X}\,\underset{p\times 1}{\boldsymbol\beta}
++ \underset{n\times q}{\mathbf Z}\,\underset{q\times 1}{\mathbf b} + \underset{n\times 1}{\boldsymbol\varepsilon},
+\qquad \mathbf b \sim \mathcal N(\mathbf 0, \mathbf G), \qquad \boldsymbol\varepsilon \sim \mathcal N(\mathbf 0, \sigma^2\mathbf I),
+$$
+
+with $\mathbf b$ and $\boldsymbol\varepsilon$ independent. Laird and Ware wrote it one participant at a time:
+$\mathbf y_i = \mathbf X_i\boldsymbol\beta + \mathbf Z_i\mathbf b_i + \boldsymbol\varepsilon_i$ with
+$\mathbf b_i \sim \mathcal N(\mathbf 0, \mathbf D)$, which is the stacked form above with $\mathbf Z$ block diagonal
+(one block $\mathbf Z_i$ per participant) and $\mathbf G = \mathbf I_m \otimes \mathbf D$ for $m$ participants.
+
+**The demo's example.** For `y ~ cond + (1 + cond | subj)` with treatment coding, participant $i$'s rows are
+
+$$
+\mathbf y_i = \begin{pmatrix} 1 & c_{i1} \\ 1 & c_{i2} \\ \vdots & \vdots \\ 1 & c_{in_i}\end{pmatrix}
+\begin{pmatrix}\beta_0\\ \beta_1\end{pmatrix}
++ \begin{pmatrix} 1 & c_{i1} \\ 1 & c_{i2} \\ \vdots & \vdots \\ 1 & c_{in_i}\end{pmatrix}
+\begin{pmatrix} u_{0i}\\ u_{1i}\end{pmatrix} + \boldsymbol\varepsilon_i,
+\qquad
+\mathbf D = \begin{pmatrix}\tau_0^2 & \rho\tau_0\tau_1\\ \rho\tau_0\tau_1 & \tau_1^2\end{pmatrix},
+$$
+
+with $c_{ij} = 0$ in condition A and 1 in B. Here $\mathbf Z_i = \mathbf X_i$; in general $\mathbf Z_i$ holds only the
+columns of $\mathbf X_i$ that have random effects (or other variables altogether).
+
+**The covariance of the data.** Integrating over $\mathbf b$,
+
+$$
+\operatorname{Var}(\mathbf y) = \mathbf V = \mathbf Z\mathbf G\mathbf Z^\top + \sigma^2\mathbf I .
+$$
+
+Observations that share no random effect have covariance zero; observations of the same participant have covariance
+$\mathbf z_{ij}^\top\mathbf D\,\mathbf z_{ij'}$. With a random slope this depends on the conditions of the two
+observations, and the variance of an observation, $\mathbf z_{ij}^\top\mathbf D\,\mathbf z_{ij} + \sigma^2$, differs
+between conditions (the code below computes it). With crossed factors, two observations covary if they share a
+participant or an item, which is why $\mathbf V$ is no longer block diagonal. The
+[likelihood](../likelihood/) of the model is the normal density of $\mathbf y$ with mean $\mathbf X\boldsymbol\beta$ and
+covariance $\mathbf V$.
+
+**lme4's parametrization.** lme4 writes $\mathbf b = \boldsymbol\Lambda_\theta\mathbf u$ with
+$\mathbf u \sim \mathcal N(\mathbf 0, \sigma^2\mathbf I)$, where the relative covariance factor
+$\boldsymbol\Lambda_\theta$ is built from a short parameter vector θ (the Cholesky factors of $\mathbf D/\sigma^2$,
+one block per grouping factor), so $\mathbf G = \sigma^2\boldsymbol\Lambda_\theta\boldsymbol\Lambda_\theta^\top$
+<Cite id="bates2015" />. A [singular fit](../../estimation/singular-fits/) is a θ on the boundary, which makes
+$\mathbf G$ rank-deficient. See [how lme4 fits a model](../../estimation/how-lme4-fits/).
+</TheMath>
+
+<ClassicResult cite="laird1982" title="One model for longitudinal data">
+#### The study
+Before this paper, repeated measurements over time were typically analysed either with multivariate growth-curve
+models, which needed every participant measured at the same times, or with variance-components models from the
+analysis of variance, which work best with balanced designs. Laird and Ware proposed a two-stage formulation: at the first stage, each individual's
+measurements follow their own regression, with individual coefficients; at the second stage, those coefficients vary
+across individuals around population values, with a covariance matrix to be estimated. Written as
+$\mathbf y_i = \mathbf X_i\boldsymbol\beta + \mathbf Z_i\mathbf b_i + \boldsymbol\varepsilon_i$, the model allows each
+individual their own number and timing of observations.
+
+#### What they found
+They showed that this one model covers the growth-curve and variance-components models as special cases, gave
+estimation by maximum likelihood and by restricted maximum likelihood (computed with the EM algorithm), and showed how
+to estimate each individual's coefficients by empirical Bayes, the precursors of today's
+[conditional modes](../../estimation/blups/).
+
+#### Why it matters
+The notation, with $\mathbf X$, $\mathbf Z$, $\boldsymbol\beta$ and $\mathbf b$, became the standard way to write mixed
+models, and it is the form that software builds from a formula. Unbalanced data, the main weakness of
+[repeated-measures ANOVA](../anova-to-lmm/), stopped being a problem: each participant contributes whatever
+observations they have.
+
+#### Later developments
+The EM algorithm converges slowly, and later software moved to Newton–Raphson methods and, in lme4, to penalized least
+squares with a profiled likelihood <Cite id="bates2015" />. The Laird–Ware form also had to be extended: its
+block-diagonal $\mathbf Z$ assumes one grouping factor (or nested ones), while crossed participants and items
+<Cite id="baayen2008" /> give a $\mathbf Z$ with no block structure, which lme4's sparse-matrix methods handle.
+</ClassicResult>
+
+<Decisions>
+| Decision | What it changes in X and Z | Default |
+|---|---|---|
+| Coding of categorical predictors | The columns of X, and of Z for random slopes; what the intercept and its variance mean | Treatment coding is R's default; deviation or sum coding (±0.5, ±1) makes the intercept the grand mean, which is usually easier to interpret with interactions and random slopes ([contrast coding](../../specification/contrast-coding/)) |
+| Centring continuous predictors | The values in X and in the slope columns of Z; what the random intercept and the intercept–slope correlation mean | Centre at a meaningful value ([centring and scaling](../../specification/centering-scaling/)) |
+| Random slopes | Adds k columns of Z per level of the grouping factor and parameters to G | One slope per within-unit predictor whose effect you test ([random slopes](../../specification/random-slopes/)) |
+| Correlations among random effects | Mainly G: `(1 + x \|\| subj)` keeps the same columns of Z (in a different order) but makes each participant's block of G diagonal | Estimate them if the model supports it ([random-effect correlations](../../specification/random-correlations/)) |
+| Identifiers of nested units | Z: two classes both called "1" in different schools become one column unless coded as school:class | Give nested units unique identifiers ([long-format data](../../design/long-format/)) |
+</Decisions>
+
+<Pitfalls>
+- **Reusing labels for nested units.** If pupils are numbered 1 to 20 in every class and the formula is `(1 | pupil)`,
+  Z has 20 columns, and pupil 1 of every class is treated as the same child. Use unique identifiers or `(1 | class/pupil)`.
+- **A factor with many levels in a random slope.** `(1 + stimulus_type | subj)` with a four-level factor adds four
+  columns per participant to Z and ten parameters to G. Check how many random effects a formula creates before fitting.
+- **Assuming the random intercept means the same thing under every coding.** With treatment coding it is a
+  participant's deviation in the reference condition; the variance, and the intercept–slope correlation, change when
+  the coding changes, while the model's fit does not.
+- **Thinking that Z adds free coefficients.** The q random effects are not estimated like q extra regression
+  coefficients; their distribution is. That is what distinguishes `(1 | subj)` from adding `subj` to X, which would
+  estimate one free coefficient per participant ([fixed and random effects](../fixed-vs-random/)).
+</Pitfalls>
+
+## Code
+
+Build X and Z for the demo's design and see the covariance structure they imply. pymer4 builds these matrices inside
+lme4; in Python, building them by hand with NumPy shows how they are made (the results are identical to lme4's). In R,
+`lFormula()` returns lme4's matrices without fitting the model.
+
+<CodeTabs>
+
+```python
+import numpy as np
+
+# Three participants see four items each, half in condition A and half in B
+subj = np.repeat(["s1", "s2", "s3"], 4)
+item = np.tile(["i1", "i2", "i3", "i4"], 3)
+cond = np.where((np.repeat([0, 1, 2], 4) + np.tile([0, 1, 2, 3], 3)) % 2 == 0, "A", "B")
+
+# X for y ~ cond (treatment coding): a column of ones and an indicator of condition B
+cond_b = (cond == "B").astype(float)
+X = np.column_stack([np.ones(12), cond_b])
+
+# Z for (1 + cond | subj): for each participant, their own copy of the intercept and condB columns,
+# zero on every other participant's rows
+levels = np.unique(subj)
+J = (subj[:, None] == levels).astype(float)          # 12 x 3 participant indicators
+Z = np.column_stack([J[:, k] * col for k in range(len(levels)) for col in (np.ones(12), cond_b)])
+names = [f"{s}:{c}" for s in levels for c in ("(Intercept)", "condB")]
+
+print(X.astype(int))     # columns: (Intercept), condB
+print(names)
+print(Z.astype(int))
+
+# Crossed participants and items, (1 | subj) + (1 | item): one indicator column per level of each.
+# (lme4 puts the factor with more levels, here item, first.)
+Z_crossed = np.column_stack([(item[:, None] == np.unique(item)).astype(float), J])
+print(Z_crossed.astype(int))
+
+# The covariance of y implied by (1 + cond | subj): V = Z G Z' + sigma^2 I, with G block diagonal
+Sigma = np.array([[40.0**2, 0.3 * 40 * 20],
+                  [0.3 * 40 * 20, 20.0**2]])  # SDs 40 (intercept) and 20 (condB), correlation 0.3
+G = np.kron(np.eye(3), Sigma)                 # one copy of Sigma per participant
+V = Z @ G @ Z.T + 60.0**2 * np.eye(12)        # residual SD 60
+print(np.round(V[:5, :5]))   # s1's four trials covary; trial 5 (participant s2) is independent of them
+```
+
+```r
+library(lme4)
+
+# Three participants see four items each, half in condition A and half in B
+d <- data.frame(subj = rep(c("s1", "s2", "s3"), each = 4),
+                item = rep(c("i1", "i2", "i3", "i4"), times = 3))
+d$cond <- factor(ifelse((rep(0:2, each = 4) + rep(0:3, times = 3)) %% 2 == 0, "A", "B"))
+set.seed(1)
+d$y <- 500 + 30 * (d$cond == "B") + rnorm(12, 0, 25)
+
+# lFormula() builds the matrices without fitting the model
+parts <- lFormula(y ~ cond + (1 + cond | subj), data = d)
+parts$X                              # fixed effects: intercept and condB (treatment coding)
+t(as.matrix(parts$reTrms$Zt))        # random effects: per participant, intercept and condB
+parts$reTrms$cnms                    # names of the random effects per grouping factor
+
+# Crossed participants and items: Z gets one indicator column per item and per participant
+t(as.matrix(lFormula(y ~ cond + (1 | subj) + (1 | item), data = d)$reTrms$Zt))
+
+# Deviation coding (A = -0.5, B = +0.5) changes the cond column of both X and Z
+contrasts(d$cond) <- c(-0.5, 0.5)
+lFormula(y ~ cond + (1 + cond | subj), data = d)$X
+
+# The covariance of y implied by (1 + cond | subj): V = Z G Z' + sigma^2 I, with G block diagonal
+contrasts(d$cond) <- contr.treatment(2)
+Z <- t(as.matrix(lFormula(y ~ cond + (1 + cond | subj), data = d)$reTrms$Zt))
+Sigma <- matrix(c(40^2, 0.3 * 40 * 20, 0.3 * 40 * 20, 20^2), 2)  # SDs 40 and 20, correlation 0.3
+G <- kronecker(diag(3), Sigma)               # one copy of Sigma per participant
+V <- Z %*% G %*% t(Z) + 60^2 * diag(12)      # residual SD 60
+round(V[1:5, 1:5])   # s1's four trials covary; trial 5 (participant s2) is independent of them
+```
+
+</CodeTabs>
+
+Both print the same corner of V: trials of participant s1 in condition A have variance 5200 (= 40² + 60²) and those
+in condition B 6080 (= 40² + 20² + 2 × 0.3 × 40 × 20 + 60²); two A trials of s1 covary by 1600 (= 40²), two B trials
+by 2480, an A and a B trial by 1840; and s1's trials have covariance 0 with s2's.
+
+<Reporting>
+In a methods section, the formula is usually enough if it is given in full; for unusual structures, or for readers
+outside the R world, write the model as an equation and define every term:
+
+> *"RT for participant i on trial j was modelled as RT<sub>ij</sub> = β<sub>0</sub> + β<sub>1</sub>c<sub>ij</sub> +
+> u<sub>0i</sub> + u<sub>1i</sub>c<sub>ij</sub> + ε<sub>ij</sub>, where c<sub>ij</sub> is the condition (−0.5 for A,
+> +0.5 for B), (u<sub>0i</sub>, u<sub>1i</sub>) are bivariate normal by-participant deviations with means 0, SDs
+> τ<sub>0</sub>, τ<sub>1</sub> and correlation ρ, and ε<sub>ij</sub> ~ N(0, σ²); in lme4 syntax,
+> `rt ~ c + (1 + c | subj)`."*
+</Reporting>
+
+<References
+  ids={['laird1982', 'bates2015', 'pinheiro2000']}
+  notes={{
+    laird1982: 'The paper that introduced the y = Xβ + Zb + ε form for longitudinal data, with ML, REML and empirical Bayes estimation.',
+    bates2015: 'How lme4 builds X and Z from a formula, its Λθ parametrization, and the sparse-matrix methods that make crossed factors feasible.',
+    pinheiro2000: 'A textbook treatment of the model in matrix form, with nested and grouped data.',
+  }}
+/>

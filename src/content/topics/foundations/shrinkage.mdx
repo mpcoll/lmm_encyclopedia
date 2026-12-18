@@ -1,0 +1,322 @@
+---
+description: Why a mixed model pulls each participant's estimate toward the average, how much it pulls (more for small, noisy groups), why that usually makes the estimates better, and what it costs.
+status: draft
+updated: 2026-12-18
+---
+import ShrinkageDemo from '../../../components/demos/foundations/ShrinkageDemo.tsx';
+
+<TLDR>
+A mixed model's estimate of each participant's intercept or slope lies between that participant's own estimate and
+the population average: it is **shrunk** toward the average. The pull is strong when the participant's own data are
+noisy (few observations, a narrow range of the predictor) and when participants are alike, and weak otherwise. On
+average the shrunken estimates are closer to the truth than the participants' own estimates, because noise makes own
+estimates too extreme. The price is a bias: participants who really are extreme are estimated as less extreme, and
+the spread of the shrunken estimates understates how much people differ.
+</TLDR>
+
+## Intuition
+
+Pick the participant with the steepest observed slope in an experiment. Their slope is steep partly because they
+really are sensitive to the manipulation, and partly because their noise happened to push it up: the most extreme
+observed values are extreme for both reasons. Test them again and they will, on average, look less extreme. This is
+regression to the mean, and <Term id="shrinkage">shrinkage</Term> is the estimate that anticipates it.
+
+How far to pull depends on how much of the observed spread between participants is real. If participants' true slopes
+vary a lot and each slope is measured precisely, an extreme observed slope is probably an extreme true slope: pull
+a little. If true slopes vary little and each is measured from three noisy points, an extreme observed slope is
+mostly noise: pull a lot. A mixed model works this out for each participant from two estimated quantities, the
+variance of the true values across participants and the sampling variance of that participant's own estimate (see
+[pooling](../pooling/) for the formula). It is the same calculation as the partial pooling of means, applied here to
+lines.
+
+<Demo
+  title="Own estimates and shrunken estimates, against the truth"
+  todo="Find the participants with 3 days (small dots) in both plots, then those with 10 days. Press New sample of participants a few times. Then press Repeat 200 times, and repeat it with the slope SD at 0 and at 20."
+  insight="Participants with little data are pulled the most, and their estimates gain the most: the mixed model's slopes are closer to the truth for most participants, though not for all."
+  caption="Twenty simulated participants observed on days 0 to n − 1: five with 3 days, three with 4, two each with 5, 6, 7 and 8, four with 10. True model: RT = 250 + participant intercept (SD 25 ms) + (10 + participant slope) × day + noise, with the chosen slope SD and noise SD; intercepts and slopes uncorrelated. Own estimates: a least-squares line per participant. Mixed model: rt ~ day + (1 + day | subj) fitted by REML in your browser; each estimate is the fixed effects plus the participant's conditional modes. The dashed ellipse is where 95% of participants' lines would fall under the estimated model. Repeat runs the same design on 200 new samples."
+>
+  <ShrinkageDemo client:visible />
+</Demo>
+
+In the top plot, every line joins a participant's own estimate (open circle) to the mixed model's estimate (filled
+dot). The lines from small dots are long: with three days, the slope comes from three noisy points and is pulled
+almost all the way to the average. They also tend to run diagonally. With days 0 to 2 only, noise that tilts the
+line up also lowers its start, so the own estimates of these participants scatter along a diagonal (too steep and too
+low, or too flat and too high), and the mixed model pulls them back along it. The large dots barely move. In the bottom plot, the gain shows up where the pull was largest: the participants with 3 or
+4 days have huge errors without pooling and much smaller ones with it.
+
+## What it buys, over many samples
+
+One sample can mislead, so we simulated the demo's design 2000 times (script `data/sims/shrinkage.sim.ts`). With the
+default settings (slope SD 6 ms/day, noise SD 30 ms):
+
+| Participants with | Slope error, own estimate | Slope error, mixed model | Mixed model closer to the truth |
+|---|---|---|---|
+| 3 days | 21.3 ms/day | 6.6 ms/day | 81% of participants |
+| 4–5 days | 11.9 | 6.0 | 72% |
+| 6–8 days | 6.0 | 4.4 | 63% |
+| 10 days | 3.3 | 2.9 | 58% |
+| all | 12.7 | 5.3 | 69% |
+
+Errors are root-mean-square differences from the true slopes. Three things follow:
+
+- **Small groups shrink more and gain more.** The improvement is a factor of three for participants with 3 days and
+  small for those with 10.
+- **The gain depends on how alike participants are.** With a true slope SD of 0 (everyone has the same slope), the
+  mixed model's slope error falls to 2.0 ms/day overall and it is closer to the truth for 86% of participants. With a
+  slope SD of 15 ms/day it pulls less, its overall error is 8.3 ms/day against 12.7, and it is closer for 62%.
+- **It is not better for everyone.** In every scenario, a sizeable minority of participants are estimated better by
+  their own data. Shrinkage improves the estimates *on average over participants*, which is a different promise from
+  improving each one.
+
+## Shrinkage of slopes and of the spread
+
+With intercepts and slopes, shrinkage happens in two dimensions at once. Each participant is pulled toward the
+population distribution of lines, the ellipse in the demo, and the pull is strongest in the direction in which their
+own data are least informative, which for the short series of the demo is the diagonal along which intercept and
+slope errors trade off. In this design, slopes shrink more than intercepts: over the 2000 simulated samples the
+mixed model cut the slope error by 59% and the intercept error by 32%, because a slope needs observations spread over
+a range of the predictor, while every observation informs the intercept. When intercepts and slopes are correlated,
+the pull is not straight toward the centre: a participant with a high intercept is pulled toward the slopes typical
+of high-intercept participants.
+
+Shrinkage also has a cost that matters in practice: **the shrunken estimates are less spread out than the true
+values.** In the simulation with true slope SD 6 ms/day, the model's estimate of that SD averaged 5.7, but the
+standard deviation of the twenty shrunken slopes averaged only 4.2. And participants whose true slope was more than one
+SD above the average were underestimated by 5.0 ms/day on average, while their own estimates were unbiased. The model
+knows this: the estimated SD (5.7) is the model's answer to "how much do participants differ?", the shrunken values
+are its best guesses for each participant. They answer different questions, which is why the shrunken values should
+not be treated as data in a second analysis (see Pitfalls below and [conditional modes](../../estimation/blups/)).
+
+<TheMath>
+For a random-intercept model with known parameters, participant $j$'s shrunken deviation is
+$\tilde u_j = w_j(\bar y_j - \mu)$ with the **shrinkage factor**
+
+$$
+w_j = \frac{\tau^2}{\tau^2 + \sigma^2/n_j}.
+$$
+
+$1 - w_j$ is the share by which the participant's own deviation is pulled toward zero: it grows as $n_j$ falls and
+as $\tau^2$ falls relative to $\sigma^2$. ($w_j$ is also the reliability of $\bar y_j$ as a measure of $\mu + u_j$.)
+
+**Why it wins on average.** Write $v_j = \sigma^2/n_j$ for the sampling variance of the own estimate, whose mean
+squared error is therefore $v_j$. The shrunken estimate's error is $\tilde u_j - u_j = -(1-w_j)\,u_j + w_j e_j$, with
+$e_j = \bar y_j - \mu - u_j$. Averaged over participants ($u_j \sim \mathcal N(0, \tau^2)$) and noise,
+
+$$
+\operatorname{E}\big[(\tilde u_j - u_j)^2\big] = (1-w_j)^2\tau^2 + w_j^2 v_j = w_j\,v_j \;\le\; v_j .
+$$
+
+Shrinkage multiplies the mean squared error by $w_j$: by a lot where the data are poor, by little where they are
+good.
+
+**Why it loses for extreme participants.** For one participant with a fixed true deviation $u_j$, averaging over noise
+only,
+
+$$
+\operatorname{E}[\tilde u_j \mid u_j] = w_j u_j, \qquad
+\operatorname{E}\big[(\tilde u_j - u_j)^2 \mid u_j\big] = (1-w_j)^2 u_j^2 + w_j^2 v_j .
+$$
+
+The estimate is biased toward zero by $(1-w_j)u_j$, and its error exceeds $v_j$ when
+$u_j^2 > \tau^2 (1 + w_j)/w_j$: only participants far enough in the tails are better off without shrinkage. For
+$w_j = 0.5$ that is $|u_j| > 1.7\,\tau$.
+
+**Lines.** With random intercepts and slopes, the shrunken coefficients of participant $j$ are the precision-weighted
+average of their own least-squares estimate and the fixed effects, given on the [pooling](../pooling/) page. In
+practice, lme4 computes them as the conditional modes of the random effects at the estimated variances; see
+[conditional modes](../../estimation/blups/) and [how lme4 fits a model](../../estimation/how-lme4-fits/).
+
+**The spread.** Given the parameters, $\operatorname{Var}(\tilde u_j) = w_j \tau^2 \le \tau^2$: the shrunken
+values vary less than the true ones, by exactly the amount of shrinkage.
+</TheMath>
+
+<ClassicResult cite="efron1975" title="Baseball batting averages and Stein's estimator">
+#### The study
+Statisticians had known since Stein's work in the 1950s that, when three or more means are estimated together,
+pulling every estimate toward a common point gives a smaller expected total squared error than using each estimate
+on its own, whatever the true means are. The result was so counter-intuitive that it became known as Stein's
+paradox. Efron and Morris made it concrete.
+They took 18 major-league baseball players' batting averages over their first 45 times at bat in the 1970 season,
+estimated each player's ability from those 45 at-bats in two ways, each player's own average or the James–Stein
+estimate that shrinks all of them toward the grand mean, and checked both against what each player went on to hit
+over the rest of the season.
+
+#### What they found
+The shrunken estimates were much closer to the rest-of-season averages than the players' own early averages. The
+shrinkage was heavy: each player kept only about a fifth of their distance from the grand mean. Recomputing the
+example with the simplest form of the estimator on the raw averages (code below; Efron and Morris's analyses differ in
+details such as the scale they worked on), the total squared error was 0.027 for the shrunken estimates against 0.086 for the players' own
+averages, and the shrunken estimate was closer for 16 of the 18 players.
+
+#### Why it matters for mixed models
+The James–Stein estimator is partial pooling of means with the amount of pooling estimated from the data, which is
+what a random-intercept model does. The baseball example showed, on real data and with a real criterion, that
+shrinkage is not caution for its own sake: it makes the individual estimates better on average. Efron and Morris
+presented the estimator as empirical Bayes estimation, the framework that mixed models' conditional modes belong to.
+
+#### Caveats
+The gain is in the total. In the recomputation, two of the eighteen players were estimated worse after shrinkage, and
+the estimator assumes that, before seeing the data, there is no reason to expect any player to differ from the others.
+A player known to be exceptional is pulled toward an average he does not belong to; the remedy in a mixed model is to
+put what is known (here, past performance) in the fixed effects, so that each unit is shrunk toward its own predicted
+value. Efron and Morris's popular account of the example is <Cite id="efron1977" narrative />.
+</ClassicResult>
+
+<Pitfalls>
+- **Using conditional modes as data.** Correlating each participant's shrunken slope with an age or questionnaire
+  score, or running a t test on them, inherits the shrinkage: the slopes are less spread out than the true values, and
+  they are shrunk more for participants with less data, so the second analysis is biased in ways that depend on the
+  design. Put the covariate in the mixed model instead (as a fixed effect and, for the slope, an interaction with
+  the predictor).
+- **Reading the spread of the conditional modes as the between-participant SD.** It is smaller. The estimated SD is in
+  the model's variance components (`VarCorr()` in R, `ranef_var` in pymer4).
+- **Calling the conditional modes "unbiased".** They are biased toward the mean for any given participant, by design.
+  "Best linear unbiased prediction" refers to unbiasedness on average over participants, not for a given one.
+- **Shrinking toward the wrong centre.** If a known group difference (patients vs controls) is left out of the fixed
+  effects, every participant is pulled toward one grand mean, and the group difference in the conditional modes is
+  shrunk away. Model the groups.
+- **Expecting shrinkage to fix too little data.** With very few participants or very noisy data, the variance that
+  sets the amount of shrinkage is itself poorly estimated: it is often estimated at zero
+  ([singular fit](../../estimation/singular-fits/)), and then every participant is shrunk all the way to the average.
+  In the simulation above, the slope variance was at the boundary in 18.5% of samples with a true slope SD of 6 ms/day.
+</Pitfalls>
+
+## Code
+
+Simulate the demo's design once, fit the mixed model, and compare each participant's own slope and the mixed model's
+slope with the truth, by number of days observed.
+
+<CodeTabs>
+
+```python
+import numpy as np
+import polars as pl
+from pymer4.models import lmer
+
+rng = np.random.default_rng(3)
+n_days = [3] * 5 + [4] * 3 + [5] * 2 + [6] * 2 + [7] * 2 + [8] * 2 + [10] * 4   # 20 participants
+b0, b1 = 250, 10           # average RT at day 0 (ms) and slope (ms/day)
+tau0, tau1 = 25, 6         # SDs of participant intercepts and slopes
+sigma = 30                 # day-to-day noise SD
+
+rows = []
+for j, n in enumerate(n_days):
+    a, b = b0 + rng.normal(0, tau0), b1 + rng.normal(0, tau1)   # participant's true line
+    for day in range(n):
+        rows.append({"subj": f"P{j + 1:02d}", "n_days": n, "day": float(day),
+                     "rt": a + b * day + rng.normal(0, sigma), "true_slope": b})
+df = pl.DataFrame(rows)
+
+# Own least-squares slope of each participant (no pooling)
+own = df.group_by("subj", maintain_order=True).agg(
+    pl.col("n_days").first(), pl.col("true_slope").first(),
+    slope_own=pl.cov("day", "rt") / pl.col("day").var(),
+)
+# Mixed model: fixed effects + conditional modes (model.fixef holds one row per participant)
+model = lmer("rt ~ day + (1 + day | subj)", data=df)
+model.fit()
+mixed = model.fixef.select(subj="level", slope_mixed="day")
+
+est = own.join(mixed, on="subj").with_columns(
+    err_own=(pl.col("slope_own") - pl.col("true_slope")) ** 2,
+    err_mixed=(pl.col("slope_mixed") - pl.col("true_slope")) ** 2,
+)
+# Root-mean-square error of the slopes, by number of days observed
+print(est.group_by("n_days").agg(pl.col("err_own", "err_mixed").mean().sqrt()).sort("n_days"))
+print(model.ranef_var)   # estimated SDs: compare the slope SD with the spread of the mixed-model slopes
+print("SD of mixed-model slopes:", est["slope_mixed"].std())
+```
+
+```r
+library(lme4)
+
+set.seed(1)
+n_days <- c(rep(3, 5), rep(4, 3), rep(5, 2), rep(6, 2), rep(7, 2), rep(8, 2), rep(10, 4))  # 20 participants
+b0 <- 250; b1 <- 10        # average RT at day 0 (ms) and slope (ms/day)
+tau0 <- 25; tau1 <- 6      # SDs of participant intercepts and slopes
+sigma <- 30                # day-to-day noise SD
+
+d <- do.call(rbind, lapply(seq_along(n_days), function(j) {
+  a <- b0 + rnorm(1, 0, tau0); b <- b1 + rnorm(1, 0, tau1)   # participant's true line
+  day <- 0:(n_days[j] - 1)
+  data.frame(subj = sprintf("P%02d", j), n_days = n_days[j], day = day,
+             rt = a + b * day + rnorm(length(day), 0, sigma), true_slope = b)
+}))
+
+# Own least-squares slope of each participant (no pooling)
+slope_own <- sapply(split(d, d$subj), function(dj) coef(lm(rt ~ day, data = dj))[["day"]])
+# Mixed model: fixed effects + conditional modes
+fit <- lmer(rt ~ day + (1 + day | subj), data = d)
+slope_mixed <- coef(fit)$subj[names(slope_own), "day"]
+
+per_subj <- unique(d[, c("subj", "n_days", "true_slope")])
+err <- data.frame(n_days = per_subj$n_days,
+                  own = (slope_own - per_subj$true_slope)^2,
+                  mixed = (slope_mixed - per_subj$true_slope)^2)
+# Root-mean-square error of the slopes, by number of days observed
+aggregate(cbind(own, mixed) ~ n_days, data = err, FUN = function(e) sqrt(mean(e)))
+VarCorr(fit)        # estimated SDs: compare the slope SD with the spread of the mixed-model slopes
+sd(slope_mixed)
+```
+
+</CodeTabs>
+
+In one run (Python), the estimated slope SD was 6.4 ms/day while the twenty shrunken slopes had an SD of 4.5; in the
+R run, 6.8 and 4.6.
+
+The baseball example of the classic result, recomputed with the simplest form of the James–Stein estimator:
+
+<CodeToggle>
+<CodeTabs>
+
+```python
+import numpy as np
+
+# Efron & Morris (1975): 18 players' hits in their first 45 at-bats of the 1970 season,
+# and their batting average over the rest of the season (the "truth" to predict).
+hits = np.array([18, 17, 16, 15, 14, 14, 13, 12, 11, 11, 10, 10, 10, 10, 10, 9, 8, 7])
+rest = np.array([.346, .298, .276, .222, .273, .270, .265, .210, .269, .230,
+                 .264, .226, .303, .264, .330, .285, .316, .200])
+
+y = hits / 45                         # no pooling: each player's own average
+k, grand = len(y), y.mean()
+s2 = grand * (1 - grand) / 45         # binomial sampling variance of one average
+c = 1 - (k - 3) * s2 / np.sum((y - grand) ** 2)   # James-Stein shrinkage factor
+js = grand + c * (y - grand)          # partial pooling toward the grand mean
+
+print(f"shrinkage factor c = {c:.2f}")
+print(f"total squared error: own averages {np.sum((y - rest) ** 2):.3f}, shrunken {np.sum((js - rest) ** 2):.3f}")
+print(f"shrunken estimate closer for {np.sum(abs(js - rest) < abs(y - rest))} of {k} players")
+```
+
+```r
+# Efron & Morris (1975): 18 players' hits in their first 45 at-bats of the 1970 season,
+# and their batting average over the rest of the season (the "truth" to predict).
+hits <- c(18, 17, 16, 15, 14, 14, 13, 12, 11, 11, 10, 10, 10, 10, 10, 9, 8, 7)
+rest <- c(.346, .298, .276, .222, .273, .270, .265, .210, .269, .230,
+          .264, .226, .303, .264, .330, .285, .316, .200)
+
+y <- hits / 45                          # no pooling: each player's own average
+k <- length(y); grand <- mean(y)
+s2 <- grand * (1 - grand) / 45          # binomial sampling variance of one average
+cc <- 1 - (k - 3) * s2 / sum((y - grand)^2)   # James-Stein shrinkage factor
+js <- grand + cc * (y - grand)          # partial pooling toward the grand mean
+
+cat(sprintf("shrinkage factor c = %.2f\n", cc))
+cat(sprintf("total squared error: own averages %.3f, shrunken %.3f\n", sum((y - rest)^2), sum((js - rest)^2)))
+cat(sprintf("shrunken estimate closer for %d of %d players\n", sum(abs(js - rest) < abs(y - rest)), k))
+```
+
+</CodeTabs>
+</CodeToggle>
+
+<References
+  ids={['efron1975', 'efron1977', 'robinson1991', 'gelman2007']}
+  notes={{
+    efron1975: 'The baseball example and its empirical Bayes interpretation: shrinkage made concrete on real data.',
+    efron1977: 'The same story for a general audience; the clearest short explanation of why shrinkage helps.',
+    robinson1991: 'A review of BLUPs (conditional modes) across fields, with their properties and the debates around them.',
+    gelman2007: 'Partial pooling and shrinkage in multilevel regression, with worked examples and plots.',
+  }}
+/>

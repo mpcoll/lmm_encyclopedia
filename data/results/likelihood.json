@@ -1,0 +1,35 @@
+{
+ "J4": {
+  "J": 4,
+  "nTrials": 6,
+  "tau": 40,
+  "sigma": 60,
+  "nsim": 2000,
+  "estimateAtZero": 0.1505,
+  "intervalStartsAtZero": 0.6585,
+  "intervalAbove2Tau": 0.7805,
+  "coverage": 0.9765
+ },
+ "J10": {
+  "J": 10,
+  "nTrials": 6,
+  "tau": 40,
+  "sigma": 60,
+  "nsim": 2000,
+  "estimateAtZero": 0.0185,
+  "intervalStartsAtZero": 0.293,
+  "intervalAbove2Tau": 0.369,
+  "coverage": 0.9555
+ },
+ "J40": {
+  "J": 40,
+  "nTrials": 6,
+  "tau": 40,
+  "sigma": 60,
+  "nsim": 2000,
+  "estimateAtZero": 0,
+  "intervalStartsAtZero": 0.0015,
+  "intervalAbove2Tau": 0.0005,
+  "coverage": 0.946
+ }
+}

@@ -1,0 +1,260 @@
+---
+description: Why the relationship between two variables within a participant can differ from, or even reverse, the relationship between participants, what a single slope in a mixed model estimates when the two differ, and the classic illustrations.
+status: draft
+updated: 2026-12-18
+---
+import WithinBetweenDemo from '../../../components/demos/foundations/WithinBetweenDemo.tsx';
+
+<TLDR>
+When a predictor varies both within participants (from trial to trial, day to day) and between participants (some
+people are higher on it on average), clustered data contain two relationships: what happens when a person is higher
+than *their own* usual level (the **within-person** effect), and how people who are higher *on average* differ from
+others (the **between-person** effect). They answer different questions, can have different sizes, and can even have
+opposite signs, a form of Simpson's paradox. A model with one slope for such a predictor, including
+`y ~ x + (1 | subj)`, estimates a blend of the two that answers neither question. Decide which effect your hypothesis
+is about, and separate them in the model ([how](../../specification/within-between-decomposition/)).
+</TLDR>
+
+## Intuition
+
+Take typing. On a day when you type faster than usual, you make more errors: speed costs
+accuracy. But people who type fast *on average* are mostly experienced typists, and they make fewer errors than slow
+typists. Within a person, speed and errors go up together; between persons, they go in opposite directions. Both
+statements are true at once, and neither contradicts the other: they are about different comparisons.
+
+The same split appears wherever a predictor varies at two levels:
+
+- **Physical exercise and cardiac risk.** During and shortly after vigorous exertion, the risk of a heart attack is
+  higher than at rest; people who exercise regularly have a lower risk overall.
+- **Stress and sleep, mood and craving** in diary and ecological momentary assessment studies: the day-to-day
+  association within people need not match the association between people's averages, and studies that separate
+  them regularly find differences.
+- **Trial-wise physiology.** On trials with a larger pre-stimulus pupil or a stronger alpha rhythm, one participant
+  may respond more slowly; participants with larger pupils or more alpha on average need not be slower participants.
+
+The within-person effect compares each person with themselves, so everything that is stable about the person
+(skill, age, personality, anatomy, the placement of their electrodes) is held constant automatically. The
+between-person effect compares different people, so it mixes the effect of the predictor with everything else in
+which those people differ. That is why the two so often disagree, and why the within-person effect is usually the one
+closer to a causal question of the form "what happens to this person when x changes?"
+
+<Demo
+  title="Typing speed and errors, within and between people"
+  todo="Look at the solid within-person lines and the dashed line through the person means. Then tick One line for all data and Random-intercept model. Move the two true effects, including to the same value. Then set Observations per person to 3."
+  insight="Within each person, faster typing brings more errors; across people, faster typists make fewer. One slope for speed, whether from ordinary regression or from a random-intercept model, is a blend of the two and describes neither."
+  caption="Eight simulated people with the chosen number of observations each. Each person's average speed is drawn from N(60, 12²) wpm; on each occasion their speed varies around it with SD 6 wpm. True model: errors = 5 + between effect × (person's average speed − 60) + within effect × (speed − person's average speed) + person deviation (SD 0.8) + noise (SD 1). The solid lines have the pooled within-person slope, drawn through each person's means. Mixed models are fitted by REML in your browser."
+>
+  <WithinBetweenDemo client:visible />
+</Demo>
+
+Set the two true effects to the same value and every line agrees: there is then one relationship, and every method
+estimates it. As soon as they differ, the single-slope estimates land somewhere in between. With the default
+settings, the regression that ignores people gives a slope close to zero, because the positive within-person
+relationship and the negative between-person relationship cancel out. The random-intercept model gives a slope much
+closer to the within-person one, because it already discounts much of the variation between people. Its exact
+mixture depends on the number of observations per person and on the estimated variances (the note under the table
+gives the weights), so it changes with the design, not with the question.
+
+## What a single slope estimates
+
+Any slope for a predictor that varies at both levels is built from two sources of information: how y changes with x
+inside each person, and how person means of y change with person means of x.
+
+- **Ordinary regression** on all observations weights the two by how much x varies at each level. If people differ a
+  lot in their average x, the between-person relationship dominates.
+- **A random-intercept model** `y ~ x + (1 | subj)` uses the same two sources, but down-weights the between-person
+  part by how noisy person means are relative to the between-person variance. With many observations per person and
+  large differences between people, the weight on the within-person estimate approaches one; with few observations
+  per person, the mixed model's slope can be much closer to the ordinary regression slope. In the demo's default
+  sample, the weight on the within-person estimate is 99% with 12 observations per person and 14% with 3, and the
+  random-intercept slope changes sign.
+- **Random slopes do not fix this.** Adding `(1 + x | subj)` lets the within-person effect vary between people, but the
+  fixed slope is still a blend whenever person means of x differ.
+
+The random-intercept model is only guaranteed to estimate the within-person effect if people's random intercepts are
+unrelated to their average x. A between-person effect that differs from the within-person one is exactly a violation
+of that assumption: people with high average x have systematically different intercepts. The remedy is to give the
+model the person means of x, so that the two relationships get separate coefficients. The
+[specification page](../../specification/within-between-decomposition/) covers how, including the choice between
+centring within persons and adding the person mean as a predictor <Cite id="enders2007" />.
+
+## When it matters
+
+The issue arises only for predictors that vary at both levels.
+
+- **Predictors that vary only between participants** (group, age, a trait questionnaire): there is no within-person
+  effect to confuse.
+- **Manipulated within-participant factors in a balanced design** (condition, counterbalanced and with the same number
+  of trials for everyone): every participant has the same average of the predictor, so there is no between-person
+  variation to blend in.
+- **Measured predictors that vary within and between** (trial-wise physiology, reaction time on the previous trial,
+  daily mood, time-varying covariates in longitudinal studies, and stimulus properties when participants saw different
+  stimuli or different numbers of them): this is where the two effects must be separated. See
+  [what varies within what](../../design/within-between-predictors/).
+
+<TheMath>
+Write unit $j$'s mean of $x$ as $\bar x_j$ and decompose each value into a within-unit and a between-unit part,
+$x_{ij} = (x_{ij} - \bar x_j) + \bar x_j$. The model that allows the two to have different effects is
+
+$$
+y_{ij} = \beta_0 + \beta_W (x_{ij} - \bar x_j) + \beta_B\, \bar x_j + u_j + \varepsilon_{ij}.
+$$
+
+The single-slope model $y_{ij} = \beta_0 + \beta\, x_{ij} + u_j + \varepsilon_{ij}$ is the special case $\beta_W = \beta_B$.
+
+With $n$ observations per unit, define the within- and between-unit sums of squares and cross-products
+$W_{xx} = \sum_{ij}(x_{ij} - \bar x_j)^2$, $W_{xy} = \sum_{ij}(x_{ij} - \bar x_j)(y_{ij} - \bar y_j)$,
+$B_{xx} = n\sum_j(\bar x_j - \bar x)^2$ and $B_{xy} = n\sum_j(\bar x_j - \bar x)(\bar y_j - \bar y)$. The within-unit
+and between-unit estimators are $\hat\beta_W = W_{xy}/W_{xx}$ and $\hat\beta_B = B_{xy}/B_{xx}$, and the two
+single-slope estimators are
+
+$$
+\hat\beta_{\text{OLS}} = \frac{W_{xy} + B_{xy}}{W_{xx} + B_{xx}}, \qquad
+\hat\beta_{\text{RI}} = \frac{W_{xy} + \lambda B_{xy}}{W_{xx} + \lambda B_{xx}}
+= \frac{W_{xx}\,\hat\beta_W + \lambda B_{xx}\,\hat\beta_B}{W_{xx} + \lambda B_{xx}}, \qquad
+\lambda = \frac{\sigma^2}{\sigma^2 + n\tau^2},
+$$
+
+where $\tau^2$ and $\sigma^2$ are the random-intercept and residual variances (in practice their estimates). Both are
+weighted averages of $\hat\beta_W$ and $\hat\beta_B$. Ordinary regression uses $\lambda = 1$; the random-intercept model
+uses $\lambda < 1$, which shrinks the weight of the between-unit information as $n\tau^2$ grows relative to
+$\sigma^2$. Only $\lambda = 0$, the model with unit fixed effects or with $x$ centred within units, gives
+$\hat\beta_W$ alone. (This is the classical result that the random-effects estimator is a matrix-weighted average of
+the within and between estimators; the demo's readout computes the weights.)
+</TheMath>
+
+<ClassicResult cite="robinson1950" title="Ecological correlations and the behavior of individuals">
+#### The study
+Robinson used the 1930 United States census, which recorded for each person whether they were literate, whether they
+were born abroad and their race. He computed correlations between these characteristics in two ways: across
+individuals, and across geographical areas (the 48 states and the nine census divisions), correlating the percentages
+of each area, as was common practice in sociology at the time.
+
+#### What he found
+The area-level ("ecological") correlations were very different from the individual ones. Most strikingly, being born
+abroad was slightly *positively* correlated with illiteracy across individuals, but the percentage of foreign-born
+residents was *negatively* correlated with the percentage of illiterates across states: immigrants tended to settle in
+states whose native-born population was comparatively literate. The correlation between race and illiteracy was also
+far stronger across areas than across individuals. Robinson showed that the area-level correlation depends on how the
+within-area and between-area relationships combine, so it cannot be used as an estimate of the individual-level one.
+
+#### Why it matters for within- and between-person effects
+Robinson's areas are the participants of a repeated-measures study, and his individuals are the trials: an
+association across cluster means says nothing definite about the association inside clusters, and the reverse is also
+true. Inferring individual-level relationships from group-level ones became known as the ecological fallacy, and the
+opposite inference, from individuals or within-person data to group-level differences, as the atomistic fallacy. See
+[aggregating first](../aggregation/) for the consequences of analysing means.
+
+#### Later developments
+Robinson's conclusion, that ecological correlations are useless for individual behaviour, was soon qualified:
+methods for ecological inference try to recover individual-level relationships from aggregate data under stated
+assumptions, and multilevel models made it routine to estimate both levels at once when individual data exist. The
+same structure is now usually presented as Simpson's paradox, with many examples from psychology
+<Cite id="kievit2013" />, and in longitudinal research as the disaggregation of within-person and between-person
+effects <Cite id="curran2011" />.
+</ClassicResult>
+
+<Pitfalls>
+- **Reading a between-person association as a within-person process.** "People who sleep less report more stress"
+  does not show that a short night raises the next day's stress, and "participants with larger average alpha power
+  respond more slowly" does not show that alpha slows responses within a person.
+- **Reading a single slope as the within-person effect.** In `y ~ x + (1 | subj)` with a measured, time-varying x, the
+  coefficient of x is a blend. It equals the within-person effect only if the between-person effect is the same.
+- **Grand-mean centring and expecting it to separate the effects.** Subtracting the overall mean of x changes the
+  intercept, not the slope. Separating the effects needs the person means (centring within persons, or adding the
+  person mean as a predictor).
+- **Trusting the between-person estimate as much as the within-person one.** The between-person effect is estimated
+  from as many points as there are people (8 in the demo), the within-person effect from all observations. And with
+  few observations per person, observed person means of x are noisy measures of people's true averages, which biases
+  the between-person estimate.
+- **Assuming a manipulated factor is immune.** It is, if every participant has the same distribution of the factor.
+  Exclusions, missing trials or participant-specific stimuli can give participants different averages of x and
+  reintroduce a between-person component.
+</Pitfalls>
+
+## Code
+
+Simulate the typing example, then compare the single slope with the within- and between-person slopes estimated
+separately. The [decomposition page](../../specification/within-between-decomposition/) discusses this model and its
+alternatives in detail.
+
+<CodeTabs>
+
+```python
+import numpy as np
+import polars as pl
+from pymer4.models import lmer
+
+rng = np.random.default_rng(4)
+n_people, n_obs = 8, 12
+beta_within, beta_between = 0.2, -0.1   # errors per 100 words, per word-per-minute
+
+rows = []
+for p in range(n_people):
+    usual_speed = rng.normal(60, 12)            # this person's average typing speed (wpm)
+    u = rng.normal(0, 0.8)                      # other stable differences in error rate
+    for _ in range(n_obs):
+        speed = usual_speed + rng.normal(0, 6)  # faster or slower than usual on this occasion
+        errors = (5 + beta_between * (usual_speed - 60) + beta_within * (speed - usual_speed)
+                  + u + rng.normal(0, 1))
+        rows.append({"person": f"p{p + 1}", "speed": speed, "errors": errors})
+df = pl.DataFrame(rows).with_columns(
+    speed_between=pl.col("speed").mean().over("person"),                 # person's mean speed
+    speed_within=pl.col("speed") - pl.col("speed").mean().over("person"),  # deviation from it
+)
+
+# One regression line through all the data, ignoring who is who
+print("pooled slope:", df.select(pl.cov("speed", "errors") / pl.col("speed").var()).item())
+# One slope for speed in a mixed model: a blend of the within- and between-person relationships
+blend = lmer("errors ~ speed + (1 | person)", data=df)
+blend.fit()
+# Within- and between-person slopes estimated separately
+split = lmer("errors ~ speed_within + speed_between + (1 | person)", data=df)
+split.fit()
+print(blend.result_fit.select("term", "estimate", "std_error"))
+print(split.result_fit.select("term", "estimate", "std_error"))
+```
+
+```r
+library(lme4)
+
+set.seed(4)
+n_people <- 8; n_obs <- 12
+beta_within <- 0.2; beta_between <- -0.1   # errors per 100 words, per word-per-minute
+
+d <- do.call(rbind, lapply(1:n_people, function(p) {
+  usual_speed <- rnorm(1, 60, 12)               # this person's average typing speed (wpm)
+  u <- rnorm(1, 0, 0.8)                         # other stable differences in error rate
+  speed <- usual_speed + rnorm(n_obs, 0, 6)     # faster or slower than usual on each occasion
+  errors <- 5 + beta_between * (usual_speed - 60) + beta_within * (speed - usual_speed) +
+    u + rnorm(n_obs, 0, 1)
+  data.frame(person = paste0("p", p), speed = speed, errors = errors)
+}))
+d$speed_between <- ave(d$speed, d$person)          # person's mean speed
+d$speed_within <- d$speed - d$speed_between        # deviation from it
+
+# One regression line through all the data, ignoring who is who
+coef(lm(errors ~ speed, data = d))[["speed"]]
+# One slope for speed in a mixed model: a blend of the within- and between-person relationships
+blend <- lmer(errors ~ speed + (1 | person), data = d)
+# Within- and between-person slopes estimated separately
+split <- lmer(errors ~ speed_within + speed_between + (1 | person), data = d)
+summary(blend)$coefficients
+summary(split)$coefficients
+```
+
+</CodeTabs>
+
+In one run (Python), the pooled slope was 0.03, the random-intercept slope 0.165, and the separated slopes 0.173
+within (SE 0.016) and −0.03 between (SE 0.03): the within-person effect is estimated precisely, the between-person
+effect, from eight people, is not. The R run gave 0.02, 0.188, and 0.198 and −0.04.
+
+<References
+  ids={['robinson1950', 'kievit2013', 'curran2011', 'enders2007']}
+  notes={{
+    robinson1950: 'The classic demonstration that correlations across groups can differ in size and sign from correlations across individuals.',
+    kievit2013: 'Simpson’s paradox in psychology: examples, how to detect it, and what to do about it.',
+    curran2011: 'Within-person and between-person effects in longitudinal data, and how to separate them in multilevel models.',
+    enders2007: 'Centring predictors in multilevel models: what grand-mean and within-cluster centring estimate.',
+  }}
+/>

@@ -22,6 +22,18 @@ export const glossary: Record<string, GlossaryEntry> = {
       'Grouping factors whose levels combine freely, as when every participant sees every item. Each observation belongs to one participant and one item.',
     see: 'design/nested-crossed',
   },
+  centering: {
+    term: 'Centering',
+    definition:
+      'Subtracting a constant from a predictor so that zero means something: the grand mean (grand-mean centering), or each cluster\'s own mean (group-mean or within-cluster centering). Grand-mean centering changes what the intercept (and lower-order terms in interactions) mean, not the fit; group-mean centering removes the between-cluster differences from the predictor and changes the model.',
+    see: 'specification/centering-scaling',
+  },
+  'contrast-coding': {
+    term: 'Contrast coding',
+    definition:
+      'The numbers that stand for the levels of a categorical predictor in the model matrix. They decide what the intercept and each coefficient estimate (for example a difference from a reference level, or from the grand mean), not how well the model fits.',
+    see: 'specification/contrast-coding',
+  },
   'design-effect': {
     term: 'Design effect',
     definition:

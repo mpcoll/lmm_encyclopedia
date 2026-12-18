@@ -1,0 +1,249 @@
+---
+description: Splitting the variance of an outcome into between-participant and within-participant parts, what each variance estimate means, the intraclass correlation (ICC), and what it tells you about your design.
+status: draft
+updated: 2026-12-18
+---
+import VarianceComponentsDemo from '../../../components/demos/foundations/VarianceComponentsDemo.tsx';
+
+<TLDR>
+A mixed model splits the variation in the outcome into parts, one per level of the data: how much participants differ
+from one another (the **between** variance, τ²) and how much one participant's trials differ from one another (the
+**within**, or residual, variance, σ²). Their ratio, the <Term id="icc">intraclass correlation</Term>
+ICC = τ² / (τ² + σ²), is the share of the variance that lies between participants, and also the correlation between
+two observations of the same participant. The ICC is not a nuisance statistic: together with the number of trials per
+participant it decides how much information clustered data carry and how badly an analysis that ignores the
+clustering goes wrong.
+</TLDR>
+
+## Intuition
+
+Response times vary for two kinds of reasons. Some participants are slower than others, whatever the trial: that is
+variation **between** participants. And the same participant is faster on some trials than on others: that is
+variation **within** participants, from attention, motor noise, the particular stimulus and everything else that changes
+from trial to trial. A random-intercept model, `rt ~ 1 + (1 | subj)`, describes exactly these two sources:
+
+- **τ (the SD of the random intercepts)** is how much participants' *true* average response times differ. "True" means
+  what each participant's mean would be with infinitely many trials. It describes the population of participants.
+- **σ (the residual SD)** is how much a single trial deviates from that participant's true mean. It describes the
+  trial-to-trial noise, assumed (in the basic model) to be the same for everyone.
+
+The two numbers answer different questions. τ tells you how different people are; σ tells you how precisely a single
+trial measures a person. Neither is a nuisance: in an individual-differences study τ is the quantity of interest, and
+in an experiment σ decides how many trials you need.
+
+A tempting shortcut is to compute each participant's mean and take the variance of those means as the between
+variance. That overestimates τ², because each observed mean still carries noise: its variance is τ² + σ²/n, not τ².
+The mixed model separates the two, as the demo shows.
+
+<Demo
+  title="Between, within, and the ICC"
+  todo="Move Between-participant SD and Within-participant SD and watch the dots and the bars. Then set Trials per participant to 2, and to 60. Press New sample of participants a few times with τ = 20."
+  insight="The ICC is the share of variance that lies between participants. The variance of the observed participant means overstates the true between variance by σ²/n, and with few participants the between variance itself is estimated imprecisely, sometimes as exactly zero."
+  caption="Twelve simulated participants with n trials each. True model: RT = 500 + participant deviation (SD τ) + trial noise (SD σ). The model rt ~ 1 + (1 | subj) is fitted by REML in your browser. The bars compare the true and estimated variances (solid: between, light: within) with the variance of the twelve observed participant means. Design effect and effective sample size refer to the estimate of the overall mean."
+>
+  <VarianceComponentsDemo client:visible />
+</Demo>
+
+Three things to try. First, with many trials per participant the observed means (red bars) are close to the true
+means, and the variance of the means approaches τ²; with 2 trials it is dominated by noise. Second, the estimated τ
+moves a lot from sample to sample even when σ is estimated precisely: σ is estimated from all 120 trials, τ from
+only 12 participants. Third, with τ small relative to σ/√n, some samples give τ̂ = 0, a
+[singular fit](../../estimation/singular-fits/): the observed means are no more spread out than noise alone would make
+them, and the model cannot tell a small τ from none.
+
+In a balanced design like this one, the variance of the observed means equals τ̂² + σ̂²/n exactly whenever τ̂ > 0:
+REML then reproduces the classical ANOVA estimator of the between variance, (mean square between − mean square
+within) / n. When that difference is negative, the ANOVA estimator gives a negative variance and REML gives zero.
+
+## The ICC: two readings
+
+The intraclass correlation has two equivalent definitions, and both are useful.
+
+**A proportion of variance.** ICC = τ² / (τ² + σ²) is the share of the total variance of single observations that is
+due to stable differences between participants. An ICC of 0.2 means that a fifth of the variance in single trials is
+between people and four fifths is within.
+
+**A correlation.** It is also the expected correlation between two observations of the same participant: if you know
+one trial of a participant, how well can you guess another? This is where the non-independence of clustered data
+comes from (see [clustered and repeated data](../clustered-data/)). An ICC of 0 means trials of the same participant
+are no more alike than trials of different participants.
+
+A related quantity is the **reliability of a participant's mean** of n trials: τ² / (τ² + σ²/n), which by the
+Spearman–Brown formula equals n·ICC / (1 + (n − 1)·ICC). A small ICC can still give reliable participant means if n is
+large. This is the same number as the weight a mixed model gives a participant's own mean when it pools it with
+everyone else's (see [pooling](../pooling/) and [shrinkage](../shrinkage/)).
+
+## What the ICC tells you about the design
+
+Each extra trial from the same participant adds less information than a new participant, because it is correlated
+with the trials you already have. For the estimate of an overall mean, the variance is inflated, compared with the
+same number of independent observations, by the <Term id="design-effect">design effect</Term>
+
+$$
+\text{DE} = 1 + (n - 1)\,\text{ICC},
+$$
+
+and the clustered data are worth N / DE independent observations. The demo's readout shows this. The design effect
+depends on n as much as on the ICC: an ICC of 0.05 looks negligible, but with 100 trials per participant DE ≈ 6, and
+an analysis that treats the trials as independent reports standard errors that are about √6 ≈ 2.4 times too small for
+between-participant comparisons (see [pseudoreplication](../pseudoreplication/) and the
+[design effect](../../design/design-effect/) page). "The ICC is small, so I can ignore the clustering" is therefore
+not a safe argument.
+
+How the design effect applies to a particular effect depends on how the predictor varies. For a predictor that varies
+only between participants (group, age), it applies as above. For a predictor that varies within participants
+(condition, trial type), the between-participant variance in intercepts largely cancels out of the comparison, and
+what matters instead is how much the *effect* varies between participants, the variance of the
+[random slope](../../specification/random-slopes/).
+
+## More than two components
+
+The same decomposition extends to any number of grouping factors:
+
+- **Crossed factors.** In an experiment with participants and stimuli, `rt ~ 1 + (1 | subj) + (1 | item)` splits the
+  variance into participants, items and residual. Each has its own share, and the residual now contains only what is
+  left after both (see [crossed random effects](../../specification/crossed-random-effects/)).
+- **Nested factors.** Pupils in classes in schools, or cells in slices in animals, give one component per level, and
+  an ICC can be computed for each level or for any pair of observations: two cells from the same animal share the
+  animal component; two cells from the same slice share the animal and the slice components (see
+  [nested random effects](../../specification/nested-random-effects/)).
+- **Random slopes.** With a random slope for x, the between-participant variance is not one number: it is
+  τ₀² + 2ρτ₀τ₁x + τ₁²x², so it changes with x, and so does the ICC. Report the components themselves, and if you
+  report an ICC, say at which value of x and from which model.
+
+<TheMath>
+The random-intercept model is
+
+$$
+y_{ij} = \mu + u_j + \varepsilon_{ij}, \qquad u_j \sim \mathcal N(0, \tau^2), \qquad \varepsilon_{ij} \sim \mathcal N(0, \sigma^2),
+$$
+
+with $u_j$ and $\varepsilon_{ij}$ independent. It implies
+
+$$
+\operatorname{Var}(y_{ij}) = \tau^2 + \sigma^2, \qquad
+\operatorname{Cov}(y_{ij}, y_{i'j}) = \tau^2 \ (i \ne i'), \qquad
+\operatorname{Corr}(y_{ij}, y_{i'j}) = \frac{\tau^2}{\tau^2 + \sigma^2} = \text{ICC}.
+$$
+
+So all observations of one participant have the same correlation, the ICC, a covariance structure called compound
+symmetry. In matrix form, participant $j$'s $n_j$ observations have covariance matrix
+$\sigma^2 \mathbf I + \tau^2 \mathbf J$, where $\mathbf J$ is a matrix of ones (see
+[the model in matrix form](../model-matrix-form/)).
+
+**The variance of observed means.** Participant $j$'s mean is $\bar y_j = \mu + u_j + \bar\varepsilon_j$, so
+$\operatorname{Var}(\bar y_j) = \tau^2 + \sigma^2/n_j$. With equal $n$, the classical estimators from the one-way
+ANOVA are $\hat\sigma^2 = \text{MS}_\text{within}$ and $\hat\tau^2 = (\text{MS}_\text{between} - \text{MS}_\text{within})/n$,
+and $\text{MS}_\text{between}/n$ is the sample variance of the participant means. REML gives the same estimates when
+$\hat\tau^2 > 0$ and truncates $\hat\tau^2$ at 0 otherwise; with unbalanced data there is no closed form and the
+estimates come from maximizing the [likelihood](../likelihood/).
+
+**Design effect.** With $J$ participants and $n$ observations each, the variance of the grand mean is
+$(\tau^2 + \sigma^2/n)/J$; treating the $Jn$ observations as independent gives $(\tau^2 + \sigma^2)/(Jn)$. Their ratio
+is $(n\tau^2 + \sigma^2)/(\tau^2 + \sigma^2) = 1 + (n-1)\,\text{ICC}$.
+
+**Reliability of a mean.** $\operatorname{Var}(u_j)/\operatorname{Var}(\bar y_j) = \tau^2/(\tau^2 + \sigma^2/n)
+= n\,\text{ICC}/(1 + (n-1)\,\text{ICC})$.
+</TheMath>
+
+<Pitfalls>
+- **Taking the variance of participant means as the between variance.** It is τ² + σ²/n. With few trials per
+  participant the difference is large.
+- **Reading τ̂ as precise.** τ is estimated from the number of participants, not the number of trials. With 12
+  participants, a 95% interval for τ can easily span a factor of three or four (in the R run below, 23 to 83 ms around
+  an estimate of 49). Report intervals for variance components when they matter to the conclusions.
+- **"The ICC is small, so a mixed model is unnecessary."** The cost of ignoring clustering grows with
+  1 + (n − 1)·ICC, so with many observations per participant a small ICC still matters.
+- **Comparing ICCs from different models.** An ICC from the empty model `y ~ 1 + (1 | subj)` is not the same quantity
+  as the ICC of the residuals after adding predictors (sometimes called the adjusted or conditional ICC). Predictors
+  that differ between participants reduce τ²; predictors that vary within participants reduce σ². Say which model the
+  ICC comes from.
+- **One ICC for a model with random slopes.** With random slopes, the between variance depends on the predictor and
+  on how it is coded or centred.
+- **ICCs for binary or count outcomes.** For GLMMs the residual variance is not a free parameter, and ICCs are usually
+  defined on the latent (link) scale, with conventions that differ between papers <Cite id="nakagawa2017" />. See
+  [GLMMs](../../beyond-gaussian/glmm-intro/).
+</Pitfalls>
+
+## Code
+
+Simulate twelve participants with ten trials each, fit the empty model, and compute the ICC and the design effect.
+
+<CodeTabs>
+
+```python
+import numpy as np
+import polars as pl
+from pymer4.models import lmer
+
+rng = np.random.default_rng(2)
+n_subj, n_trials = 12, 10
+mu, tau, sigma = 500, 50, 100   # overall mean, between- and within-participant SDs (ms)
+
+subj = np.repeat(np.arange(n_subj), n_trials)
+u = rng.normal(0, tau, n_subj)                       # each participant's true deviation
+rt = mu + u[subj] + rng.normal(0, sigma, subj.size)  # trial-to-trial noise
+df = pl.DataFrame({"rt": rt, "subj": [f"s{s:02d}" for s in subj]})
+
+model = lmer("rt ~ 1 + (1 | subj)", data=df)   # the "null" or "empty" model
+model.fit(conf_method="boot", nboot=500)  # parametric bootstrap: gives intervals for the SDs too
+print(model.ranef_var)
+
+vc = dict(zip(model.ranef_var["group"], model.ranef_var["estimate"]))
+tau_hat, sigma_hat = vc["subj"], vc["Residual"]
+icc = tau_hat**2 / (tau_hat**2 + sigma_hat**2)
+print(f"ICC = {icc:.2f}; design effect = {1 + (n_trials - 1) * icc:.1f}")
+
+# The variance of the observed participant means is about tau^2 + sigma^2 / n, not tau^2
+means = df.group_by("subj").agg(pl.col("rt").mean())["rt"]
+print(f"var of means {means.var():.0f}  tau^2 {tau_hat**2:.0f}  tau^2 + sigma^2/n {tau_hat**2 + sigma_hat**2 / n_trials:.0f}")
+```
+
+```r
+library(lme4)
+
+set.seed(6)
+n_subj <- 12; n_trials <- 10
+mu <- 500; tau <- 50; sigma <- 100   # overall mean, between- and within-participant SDs (ms)
+
+d <- data.frame(subj = factor(rep(1:n_subj, each = n_trials)))
+u <- rnorm(n_subj, 0, tau)                             # each participant's true deviation
+d$rt <- mu + u[d$subj] + rnorm(nrow(d), 0, sigma)      # trial-to-trial noise
+
+fit <- lmer(rt ~ 1 + (1 | subj), data = d)   # the "null" or "empty" model
+VarCorr(fit)
+confint(fit, parm = "theta_", oldNames = FALSE)   # profile-likelihood intervals for the SDs
+
+vc <- as.data.frame(VarCorr(fit))
+icc <- vc$vcov[1] / sum(vc$vcov)
+cat(sprintf("ICC = %.2f; design effect = %.1f\n", icc, 1 + (n_trials - 1) * icc))
+
+# The variance of the observed participant means is about tau^2 + sigma^2 / n, not tau^2
+means <- tapply(d$rt, d$subj, mean)
+c(var_means = var(means), tau2 = vc$vcov[1], tau2_plus = vc$vcov[1] + vc$vcov[2] / n_trials)
+```
+
+</CodeTabs>
+
+In one run of each, the Python fit gave τ̂ = 58.6 ms (bootstrap interval 26 to 88) and σ̂ = 95.7 ms, an ICC of 0.27 and
+a design effect of 3.5; the R fit gave τ̂ = 49.5 ms (profile interval 23 to 83), σ̂ = 99.2 ms, an ICC of 0.20 and a
+design effect of 2.8. In both, the variance of the twelve observed means equals τ̂² + σ̂²/10 and is well above τ̂².
+Some samples from this design give τ̂ = 0 and a singular-fit message (with `default_rng(1)`, for instance); that is a
+property of the data, not an error in the code.
+
+<Reporting>
+Report the variance components as standard deviations, in the units of the outcome, with intervals if they matter for
+the conclusions, and say from which model any ICC comes:
+
+> *"In an intercept-only model with by-participant random intercepts, the between-participant SD of response times was
+> … ms (95% profile-likelihood CI …) and the within-participant SD … ms, an intraclass correlation of …."*
+</Reporting>
+
+<References
+  ids={['gelman2007', 'nakagawa2017', 'aarts2014']}
+  notes={{
+    gelman2007: 'Variance components, the ICC and partial pooling in multilevel models, explained with worked examples.',
+    nakagawa2017: 'How to compute ICCs (and R²) for mixed models, including non-Gaussian ones, and the choices involved.',
+    aarts2014: 'Why the ICC matters in neuroscience: how ignoring clustering of cells within animals inflates false positives.',
+  }}
+/>

@@ -1,0 +1,352 @@
+{
+ "default": {
+  "spec": {
+   "nObs": [
+    3,
+    3,
+    3,
+    3,
+    3,
+    4,
+    4,
+    4,
+    5,
+    5,
+    6,
+    6,
+    7,
+    7,
+    8,
+    8,
+    10,
+    10,
+    10,
+    10
+   ],
+   "beta": [
+    250,
+    10
+   ],
+   "tau": [
+    25,
+    6
+   ],
+   "sigma": 30
+  },
+  "nsim": 2000,
+  "slope": [
+   {
+    "label": "3 days",
+    "count": 10000,
+    "rmseOls": 21.262454775971666,
+    "rmseCm": 6.625353501216261,
+    "closer": 0.8133
+   },
+   {
+    "label": "4-5 days",
+    "count": 10000,
+    "rmseOls": 11.891638605288858,
+    "rmseCm": 5.985437464905024,
+    "closer": 0.7204
+   },
+   {
+    "label": "6-8 days",
+    "count": 12000,
+    "rmseOls": 5.956395014314235,
+    "rmseCm": 4.438656879141652,
+    "closer": 0.6265
+   },
+   {
+    "label": "10 days",
+    "count": 8000,
+    "rmseOls": 3.303638448969203,
+    "rmseCm": 2.8936723298118894,
+    "closer": 0.582625
+   },
+   {
+    "label": "all",
+    "count": 40000,
+    "rmseOls": 12.696541293794374,
+    "rmseCm": 5.245508845029343,
+    "closer": 0.6879
+   }
+  ],
+  "intercept": [
+   {
+    "label": "3 days",
+    "count": 10000,
+    "rmseOls": 27.487562547901675,
+    "rmseCm": 15.823070210665788,
+    "closer": 0.7
+   },
+   {
+    "label": "4-5 days",
+    "count": 10000,
+    "rmseOls": 24.125314908771408,
+    "rmseCm": 15.599664491195878,
+    "closer": 0.6603
+   },
+   {
+    "label": "6-8 days",
+    "count": 12000,
+    "rmseOls": 20.606441857732907,
+    "rmseCm": 15.880169853245908,
+    "closer": 0.6195
+   },
+   {
+    "label": "10 days",
+    "count": 8000,
+    "rmseOls": 17.550471472514015,
+    "rmseCm": 15.034987607978806,
+    "closer": 0.592875
+   },
+   {
+    "label": "all",
+    "count": 40000,
+    "rmseOls": 22.877733107989386,
+    "rmseCm": 15.629903378689944,
+    "closer": 0.6445
+   }
+  ],
+  "singularRate": 0.185,
+  "meanSdOfConditionalModes": 4.156906514904868,
+  "meanEstimatedSlopeSd": 5.704641362045319,
+  "extremeSlopes": {
+   "count": 6216,
+   "biasOls": 0.014074936249882108,
+   "biasCm": -4.997257524514181
+  }
+ },
+ "slopeSD0": {
+  "spec": {
+   "nObs": [
+    3,
+    3,
+    3,
+    3,
+    3,
+    4,
+    4,
+    4,
+    5,
+    5,
+    6,
+    6,
+    7,
+    7,
+    8,
+    8,
+    10,
+    10,
+    10,
+    10
+   ],
+   "beta": [
+    250,
+    10
+   ],
+   "tau": [
+    25,
+    0
+   ],
+   "sigma": 30
+  },
+  "nsim": 2000,
+  "slope": [
+   {
+    "label": "3 days",
+    "count": 10000,
+    "rmseOls": 21.262454775971666,
+    "rmseCm": 1.8917890418980867,
+    "closer": 0.9475
+   },
+   {
+    "label": "4-5 days",
+    "count": 10000,
+    "rmseOls": 11.891638605288854,
+    "rmseCm": 2.0364351102356055,
+    "closer": 0.9034
+   },
+   {
+    "label": "6-8 days",
+    "count": 12000,
+    "rmseOls": 5.956395014314234,
+    "rmseCm": 2.101833458039742,
+    "closer": 0.8245
+   },
+   {
+    "label": "10 days",
+    "count": 8000,
+    "rmseOls": 3.3036384489692034,
+    "rmseCm": 1.9072695728548483,
+    "closer": 0.741125
+   },
+   {
+    "label": "all",
+    "count": 40000,
+    "rmseOls": 12.696541293794372,
+    "rmseCm": 1.9960786669416766,
+    "closer": 0.8583
+   }
+  ],
+  "intercept": [
+   {
+    "label": "3 days",
+    "count": 10000,
+    "rmseOls": 27.48756254790167,
+    "rmseCm": 15.055318166221475,
+    "closer": 0.7171
+   },
+   {
+    "label": "4-5 days",
+    "count": 10000,
+    "rmseOls": 24.125314908771408,
+    "rmseCm": 13.483655899568204,
+    "closer": 0.7025
+   },
+   {
+    "label": "6-8 days",
+    "count": 12000,
+    "rmseOls": 20.606441857732914,
+    "rmseCm": 12.332032294118132,
+    "closer": 0.7080833333333333
+   },
+   {
+    "label": "10 days",
+    "count": 8000,
+    "rmseOls": 17.550471472514015,
+    "rmseCm": 12.188404630106273,
+    "closer": 0.680375
+   },
+   {
+    "label": "all",
+    "count": 40000,
+    "rmseOls": 22.877733107989386,
+    "rmseCm": 13.321150213567197,
+    "closer": 0.7034
+   }
+  ],
+  "singularRate": 0.661,
+  "meanSdOfConditionalModes": 1.2297123879140515,
+  "meanEstimatedSlopeSd": 1.734095306198431,
+  "extremeSlopes": null
+ },
+ "slopeSD15": {
+  "spec": {
+   "nObs": [
+    3,
+    3,
+    3,
+    3,
+    3,
+    4,
+    4,
+    4,
+    5,
+    5,
+    6,
+    6,
+    7,
+    7,
+    8,
+    8,
+    10,
+    10,
+    10,
+    10
+   ],
+   "beta": [
+    250,
+    10
+   ],
+   "tau": [
+    25,
+    15
+   ],
+   "sigma": 30
+  },
+  "nsim": 2000,
+  "slope": [
+   {
+    "label": "3 days",
+    "count": 10000,
+    "rmseOls": 21.262454775971666,
+    "rmseCm": 12.479236129794831,
+    "closer": 0.6895
+   },
+   {
+    "label": "4-5 days",
+    "count": 10000,
+    "rmseOls": 11.891638605288858,
+    "rmseCm": 8.949895482025955,
+    "closer": 0.6224
+   },
+   {
+    "label": "6-8 days",
+    "count": 12000,
+    "rmseOls": 5.956395014314234,
+    "rmseCm": 5.153063513560966,
+    "closer": 0.5824166666666667
+   },
+   {
+    "label": "10 days",
+    "count": 8000,
+    "rmseOls": 3.303638448969204,
+    "rmseCm": 3.022583493267403,
+    "closer": 0.5685
+   },
+   {
+    "label": "all",
+    "count": 40000,
+    "rmseOls": 12.696541293794374,
+    "rmseCm": 8.291647131166672,
+    "closer": 0.6164
+   }
+  ],
+  "intercept": [
+   {
+    "label": "3 days",
+    "count": 10000,
+    "rmseOls": 27.48756254790167,
+    "rmseCm": 17.72208130770672,
+    "closer": 0.6709
+   },
+   {
+    "label": "4-5 days",
+    "count": 10000,
+    "rmseOls": 24.12531490877141,
+    "rmseCm": 17.99993453312889,
+    "closer": 0.6215
+   },
+   {
+    "label": "6-8 days",
+    "count": 12000,
+    "rmseOls": 20.60644185773291,
+    "rmseCm": 17.23557173249827,
+    "closer": 0.5978333333333333
+   },
+   {
+    "label": "10 days",
+    "count": 8000,
+    "rmseOls": 17.550471472514012,
+    "rmseCm": 15.485445099038241,
+    "closer": 0.582625
+   },
+   {
+    "label": "all",
+    "count": 40000,
+    "rmseOls": 22.877733107989386,
+    "rmseCm": 17.22198403597473,
+    "closer": 0.618975
+   }
+  ],
+  "singularRate": 0.0845,
+  "meanSdOfConditionalModes": 12.68825403020854,
+  "meanEstimatedSlopeSd": 14.529071218282974,
+  "extremeSlopes": {
+   "count": 6216,
+   "biasOls": 0.014074936249881593,
+   "biasCm": -5.822981724917683
+  }
+ }
+}
