@@ -241,9 +241,9 @@ public/data/         # generated data files (not committed)
 3. Foundations: pooling, shrinkage, pseudoreplication, within/between effects, variance components (*done*: 12 pages)
 4. Design & specification: nested vs crossed, stimuli as random, coding, centering, formula syntax (*done*: 9 design
    pages and 14 specification pages)
-5. Fitting and inference: ML/REML, convergence, singular fits (*fitting done*: 8 pages), then p-value methods (with
-   the showdown), emmeans, effect sizes
-6. Diagnostics and Simulate & plan (power surface), plus the first scenarios: RT with participants and items,
+5. Fitting and inference: ML/REML, convergence, singular fits (*done*: 8 pages), p-value methods (with the
+   showdown), emmeans, effect sizes (*done*: 12 inference pages, with Kenward–Roger in the browser)
+6. Diagnostics (*done*: 7 pages) and Simulate & plan (power surface), plus the first scenarios: RT with participants and items,
    accuracy, repeated ratings
 7. Beyond the Gaussian (GLMM engine by Laplace), then Bayesian mixed models
 8. Remaining scenarios, formula builder, decision guide, comparison matrix, warnings index, glossary, polish
