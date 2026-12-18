@@ -290,6 +290,17 @@ export const references: Record<string, Reference> = {
     pages: '104038',
     doi: '10.1016/j.jml.2019.104038',
   },
+  schielzeth2009: {
+    authors: 'Schielzeth, H., & Forstmeier, W.',
+    short: 'Schielzeth & Forstmeier',
+    year: 2009,
+    title: 'Conclusions beyond support: Overconfident estimates in mixed models',
+    source: 'Behavioral Ecology',
+    volume: '20',
+    issue: '2',
+    pages: '416–420',
+    doi: '10.1093/beheco/arn145',
+  },
   schielzeth2020: {
     authors: 'Schielzeth, H., Dingemanse, N. J., Nakagawa, S., Westneat, D. F., Allegue, H., Teplitsky, C., Réale, D., Dochtermann, N. A., Garamszegi, L. Z., & Araya-Ajoy, Y. G.',
     short: 'Schielzeth et al.',

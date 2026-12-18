@@ -234,8 +234,9 @@ public/data/         # generated data files (not committed)
 1. **Skeleton** — workflow map, structure, page template, navigation, deployment (adapted from the fMRI site). *Done.*
 2. **The core engine + one complete example** — the TypeScript LMM fitter (with lme4 fixtures and tests; *done*:
    `src/lib/lmm/`, 11 lme4 fixtures, Satterthwaite t and F tests and LRTs matching lmerTest), the
-   Monte Carlo worker and the simulation-arena component, then **"Random slopes"** and **"Compare: random-effects
-   structures"** as complete pages. This locks in the method-page and compare-page templates and the code that
+   Monte Carlo worker and the simulation-arena component (*done*: `montecarlo.ts`, `mcClient.ts`,
+   `SimulationArena.tsx`; long runs quoted in the text live in `data/sims/`, `npm run sims`), then **"Random slopes"**
+   and **"Compare: random-effects structures"** as complete pages (*done*). This locks in the method-page and compare-page templates and the code that
    most later demos reuse.
 3. Foundations: pooling, shrinkage, pseudoreplication, within/between effects, variance components
 4. Design & specification: nested vs crossed, stimuli as random, coding, centering, formula syntax

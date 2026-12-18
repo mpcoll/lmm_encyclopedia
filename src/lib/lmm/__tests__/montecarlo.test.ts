@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { MonteCarloRunner, simLayout, summarize, wilson, type Analysis, type SimSpec } from '../montecarlo';
 import { lmer } from '../fit';
-import { coefTable } from '../inference';
+import { coefTable, lrt } from '../inference';
 import { pT2 } from '../distributions';
 
 const base: SimSpec = {
@@ -107,6 +107,37 @@ describe('MonteCarloRunner', () => {
     expect(f1.rejectRate).toBeLessThan(0.09);
     expect(f1.coverage).toBeGreaterThan(0.91);
     expect(lm.meanSE).toBeLessThan(lm.sdEstimate / 2);
+  });
+});
+
+describe('selection of the random effects', () => {
+  const formulas = ['y ~ c + (1 + c | subj) + (1 + c | item)', 'y ~ c + (1 + c | subj) + (1 | item)', 'y ~ c + (1 | subj) + (1 | item)'];
+  const sel: Analysis = { id: 'sel', label: 'Selected', kind: 'select', formulas, alpha: 0.2 };
+
+  it('follows the likelihood-ratio tests and tests c in the model it reaches', () => {
+    const runner = new MonteCarloRunner(base, [sel]);
+    const data = runner.data(11);
+    const fits = formulas.map((f) => lmer(f, data));
+    let k = 0;
+    while (k + 1 < fits.length && !(lrt(fits[k + 1], fits[k], false).p < 0.2)) k++;
+    const res = runner.replicate(11)[0];
+    expect(res.choice).toBe(k);
+    expect(res.estimate).toBeCloseTo(coefTable(fits[k])[1].estimate, 4);
+    expect(res.se).toBeCloseTo(coefTable(fits[k])[1].se, 3);
+  });
+
+  it('keeps the slopes when they are large and drops them when they are absent', () => {
+    const big = new MonteCarloRunner({ ...base, nSubj: 30, nItem: 20, subj: { int: 60, slope: 80, cor: 0 }, item: { int: 40, slope: 70, cor: 0 } }, [sel]);
+    const none = new MonteCarloRunner({ ...base, nSubj: 30, nItem: 20, subj: { int: 60, slope: 0, cor: 0 }, item: { int: 40, slope: 0, cor: 0 } }, [sel]);
+    const choices = (r: MonteCarloRunner) => Array.from({ length: 12 }, (_, i) => r.replicate(200 + i)[0].choice);
+    expect(choices(big).filter((c) => c === 0).length).toBeGreaterThanOrEqual(10);
+    expect(choices(none).filter((c) => c === 2).length).toBeGreaterThanOrEqual(7);
+  });
+
+  it('shares fits between analyses without changing the results', () => {
+    const one = new MonteCarloRunner(base, [{ id: 'm', label: 'm', kind: 'lmer', formula: formulas[0] }]);
+    const both = new MonteCarloRunner(base, [sel, { id: 'm', label: 'm', kind: 'lmer', formula: formulas[0] }]);
+    expect(both.replicate(5)[1]).toEqual(one.replicate(5)[0]);
   });
 });
 

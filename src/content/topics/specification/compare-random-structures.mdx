@@ -1,0 +1,326 @@
+---
+description: Maximal, zero-correlation, participant-slopes-only and intercepts-only mixed models, backward selection by likelihood-ratio tests, and by-participant and by-item t tests, compared on the same simulated experiments - false positives, power, standard errors and singular fits - and how to choose.
+status: draft
+updated: 2026-12-18
+---
+import SimulationArena from '../../../components/demos/arena/SimulationArena.tsx';
+import DecisionGuide from '../../../components/demos/DecisionGuide.tsx';
+
+<TLDR>
+When participants and items differ in how strongly they show an effect, every model that leaves out those
+[random slopes](../random-slopes/) produces too many false positives: in our simulations, 23% for random intercepts
+only and 10% for participant slopes without item slopes, against 4% for the **maximal** model. When the slopes do not
+exist, the maximal model is conservative and loses power (53% against 69% for intercepts only). A
+**zero-correlation** model behaves like the maximal one with fewer parameters, and **backward selection** by
+likelihood-ratio tests at a lenient α (.2) sits in between: close to nominal false positives in both cases, and part
+of the power back <Cite id="matuschek2017" />. By-participant or by-item t tests (F1, F2) each ignore one source of
+variation and inherit the same problem. Decide the procedure before seeing the data, and report it.
+</TLDR>
+
+## What differs
+
+All the models below have the same fixed effects, `rt ~ c` with c = ±0.5, for a design in which every participant
+sees every item once and condition varies within both (the design of the arena).
+
+<div class="compare-table">
+
+| <span class="visually-hidden">Property</span> | Maximal | Zero-correlation | Participant slopes only | Intercepts only | Selected by LRT | F1 / F2 t tests |
+|---|---|---|---|---|---|---|
+| **Random effects** | `(1 + c \| subj) + (1 + c \| item)` | `(1 + c \|\| subj) + (1 + c \|\| item)` | `(1 + c \| subj) + (1 \| item)` | `(1 \| subj) + (1 \| item)` | the first of a sequence of simpler models that a likelihood-ratio test does not reject | one mean per participant (F1) or item (F2) and condition |
+| **Variance parameters** | 6 + residual | 4 + residual | 4 + residual | 2 + residual | 2 to 6 + residual | – |
+| **Generalizes to** | new participants and new items | new participants and new items | new participants, these items | these participants' and items' average effect only | depends on the model reached | new participants (F1) or new items (F2), not both |
+| **Assumes** | the design-justified structure; enough units to estimate it | intercepts and slopes uncorrelated, and a coding that makes that plausible | no item variation in the effect | no variation in the effect at all | that the test has enough power to detect slope variance that matters | the other random factor does not exist |
+| **Convergence** | often singular with few units; sometimes fails | singular less often | fine | almost always fine | the procedure ends on a model that converges | always fine |
+| **False positives when slopes exist** | nominal | nominal | inflated with item slopes | strongly inflated | close to nominal | inflated |
+| **Power when slopes are absent** | lowest | low | higher | highest | close to intercepts only | between |
+| **Main risk** | lost power and convergence trouble | depends on the coding of predictors | false positives from item variation | false positives | anticonservative if α is strict (.05) | treating one random factor as fixed |
+
+</div>
+
+## The arena
+
+<Demo
+  title="Seven analyses of the same simulated experiments"
+  todo="Run the simulation with the defaults (slopes present, no true effect). Then set both slope SDs to 0 and run again; then set True effect to 25 ms, first without slopes and then with them."
+  insight="No single structure wins everywhere: leaving out slopes that exist makes false positives common, while keeping slopes that do not exist costs power. Selection at a lenient α protects against the first at a fraction of the cost of the second."
+  caption="Each simulated experiment: 24 participants × 16 items, every participant sees every item once, condition counterbalanced (each participant and each item contributes to both conditions). True model: RT = 500 + participant intercept (SD 60) + item intercept (SD 40) + (effect + participant slope + item slope) × c + noise (SD 100), c = ±0.5, uncorrelated random effects. Mixed models are fitted by REML in your browser and tested with Satterthwaite t tests. Selection starts from the maximal model and moves to the next model in the order maximal → zero-correlation → zero-correlation participant slopes, item intercepts → intercepts only while a REML likelihood-ratio test gives p ≥ .2 (or the more complex model did not converge). F1 and F2 are paired t tests on participant or item condition means. The intervals around the rates are 95% Wilson intervals for the Monte Carlo uncertainty."
+>
+  <SimulationArena
+    client:visible
+    spec={{ nSubj: 24, nItem: 16, reps: 1, layout: 'within', beta: [500, 0], subj: { int: 60, slope: 50, cor: 0 }, item: { int: 40, slope: 40, cor: 0 }, sigma: 100 }}
+    analyses={[
+      { id: 'max', label: 'Maximal', kind: 'lmer', formula: 'y ~ c + (1 + c | subj) + (1 + c | item)' },
+      { id: 'zcp', label: 'Zero-correlation', kind: 'lmer', formula: 'y ~ c + (1 + c || subj) + (1 + c || item)' },
+      { id: 'subj', label: 'Participant slopes only', kind: 'lmer', formula: 'y ~ c + (1 + c | subj) + (1 | item)' },
+      { id: 'int', label: 'Intercepts only', kind: 'lmer', formula: 'y ~ c + (1 | subj) + (1 | item)' },
+      {
+        id: 'sel',
+        label: 'Selected by LRT (α = .2)',
+        kind: 'select',
+        formulas: ['y ~ c + (1 + c | subj) + (1 + c | item)', 'y ~ c + (1 + c || subj) + (1 + c || item)', 'y ~ c + (1 + c || subj) + (1 | item)', 'y ~ c + (1 | subj) + (1 | item)'],
+        names: ['maximal', 'zero-correlation', 'participant slopes', 'intercepts only'],
+        alpha: 0.2,
+      },
+      { id: 'f1', label: 'By-participant t test (F1)', kind: 'aggregate', by: 'subj' },
+      { id: 'f2', label: 'By-item t test (F2)', kind: 'aggregate', by: 'item' },
+    ]}
+    controls={['subj.slope', 'item.slope', 'effect', 'nSubj', 'nItem']}
+    nsimOptions={[100, 250, 500, 1000]}
+  />
+</Demo>
+
+**What to look for**
+
+We ran the four combinations of the arena's settings with 1,000 experiments each (the Monte Carlo uncertainty of a
+rate near 5% is about ±1.4 points, near 50% about ±3 points):
+
+| Analysis | Slopes present, no effect: false positives | No slopes, no effect: false positives | No slopes, effect 25 ms: power | Slopes present, effect 25 ms: power |
+|---|---|---|---|---|
+| Maximal | 4.0% | 2.0% | 53% | 26% |
+| Zero-correlation | 4.4% | 2.5% | 55% | 26% |
+| Participant slopes only | **10.1%** | 3.0% | 62% | 39%\* |
+| Intercepts only | **22.9%** | 4.7% | 69% | 59%\* |
+| Selected by LRT (α = .2) | 5.5% | 3.5% | 61% | 28% |
+| By-participant t test (F1) | **8.9%** | 3.5% | 60% | 37%\* |
+| By-item t test (F2) | **7.5%** | 3.1% | 53% | 33%\* |
+
+\* Power is not comparable for analyses whose false-positive rate is inflated: part of their "power" is the same
+excess of rejections.
+
+- **Leaving out slopes that exist is the expensive mistake.** With slopes present, the intercepts-only model rejects
+  a true null in almost a quarter of experiments, and its 95% intervals cover the truth only 77% of the time. Its
+  standard errors (10.7 ms on average) are far smaller than the real spread of the estimates (17.2 ms). Every
+  analysis gives the same estimates here; they differ only in how uncertain they say they are.
+- **Leaving out the item slopes alone** doubles the false-positive rate (10%). More participants do not cure it.
+- **Keeping slopes that do not exist costs power, not validity.** Without slope variance, the maximal model is
+  conservative (2% false positives) and finds a 25 ms effect in 53% of experiments, against 69% for intercepts only,
+  the true model in that case. It is also singular in 85% of these experiments: a singular fit is what a maximal model
+  looks like when the slope variances are small.
+- **Selection recovers much of the difference.** Backward selection at α = .2 kept false positives near the nominal
+  rate when slopes existed (5.5%) and gained most of the power back when they did not (61%). It stopped at the
+  intercepts-only model in 70% of the experiments without slopes, and in 6% of those with slopes.
+- **F1 and F2 are not a fix.** Each handles one random factor and ignores the other: with slopes for both,
+  both are anticonservative; without slopes, both are conservative because counterbalancing removes the other
+  factor's intercept variance from the estimate but not from their standard errors.
+
+### How the arena was computed
+
+Every experiment is simulated from the model in the caption with its own random participants, items and noise, and
+analysed by every method on this page. The mixed models are fitted in your browser by the site's own lme4-style
+fitter (penalized least squares and profiled REML, checked against lme4 on reference datasets), with
+Satterthwaite's degrees of freedom computed as lmerTest computes them. The numbers in the table above come from the
+same code (`data/sims/compare-random-structures.sim.ts`, `npm run sims`); replicate *r* uses seed *r*, so the arena
+with 1,000 experiments and the default seed reproduces the first column.
+
+### Why these numbers are not a ranking
+
+- **One design, one set of variances.** The size of the false-positive inflation grows with the slope variances
+  relative to the residual and with the number of trials per participant; the power cost of the maximal model shrinks
+  as the number of participants and items grows. Change the sliders to see how fast.
+- **The simulations follow the models' assumptions.** Random effects are normal and uncorrelated, and the design is
+  balanced and complete. Real data are messier; that tends to make the simpler models look worse, not better.
+- **Power is only comparable at equal false-positive rates.** An analysis that rejects too often under the null also
+  looks "powerful" under the alternative.
+- **The selection procedure is one of many.** Here it tests the most complex terms first and uses α = .2. A strict α
+  (.05) keeps simpler models more often and is more anticonservative when slopes exist; comparing models by AIC
+  amounts to a likelihood-ratio test at α ≈ .16 when they differ by one parameter.
+
+## Beyond the arena
+
+- **Correlations are the first thing to drop.** The zero-correlation model behaved like the maximal model here with
+  a third fewer parameters, but only because the predictor was coded ±0.5: with 0/1 (treatment) coding, setting the
+  correlation to zero means something different, and the zero-correlation model then depends on which level is the
+  reference. See [random-effect correlations](../random-correlations/).
+- **Singular is not the same as wrong.** A singular maximal fit still gives valid, slightly conservative tests of the
+  fixed effects (the first two columns above); simplifying it is about power and interpretability. See
+  [singular fits](../../estimation/singular-fits/).
+- **More units help everyone.** With more participants and items, the maximal model's power cost and its singular
+  fits shrink, and the inflation from omitted slopes does not. Plan the number of items as carefully as the number of
+  participants ([participants vs items](../../simulation/participants-vs-items/)).
+- **Bayesian models** with weakly informative priors on the variances keep every slope without singular fits, and let
+  the data decide how much each one shrinks; see [Bayesian mixed models](../../bayesian/).
+
+## What the literature says
+
+Barr and colleagues showed that random-intercept models and F1/F2 analyses are anticonservative when slope variances
+exist and argued for the maximal structure justified by the design in confirmatory analyses
+<Cite id="barr2013" />. Matuschek and colleagues showed that when slope variances are small the maximal model pays
+a real price in power, and that selection by likelihood-ratio tests or AIC balances false positives and power better
+<Cite id="matuschek2017" />. Brauer and Curtin set out which random slopes a design calls for and recommend starting
+maximal and simplifying in a principled way when the model does not converge <Cite id="brauer2018" />. Surveys of
+practice show that researchers use many different strategies and rarely report them in full, which is the strongest
+argument for deciding and reporting the procedure in advance <Cite id="meteyard2020" />.
+
+## Decision guide
+
+<Demo title="Which random-effects structure?" todo="Answer the questions for the effect you want to test." insight="The structure follows from the design first and from the data second: decide the procedure, including how you will simplify, before you see the results.">
+  <DecisionGuide
+    client:visible
+    start="q1"
+    nodes={{
+      q1: {
+        q: 'Does the predictor you test vary within participants, within items, or both?',
+        help: 'A predictor varies within participants if each participant contributes data at more than one of its values.',
+        options: [
+          { label: 'Within both (each participant and each item appears in several conditions)', to: 'q2' },
+          { label: 'Within participants only (items belong to one condition)', to: 'q2' },
+          { label: 'Within neither (between participants, between items)', to: 'r_noslope' },
+        ],
+      },
+      q2: {
+        q: 'Is the analysis confirmatory, with the structure fixed in advance?',
+        options: [
+          { label: 'Yes, preregistered or planned', to: 'q3' },
+          { label: 'No, exploratory', to: 'r_explore' },
+        ],
+      },
+      q3: {
+        q: 'Does the maximal model converge without a singular fit?',
+        help: 'Fit it first. Check isSingular() in R, or the singular-fit warning in pymer4.',
+        options: [
+          { label: 'Yes', to: 'r_max' },
+          { label: 'No: singular, or does not converge', to: 'q4' },
+        ],
+      },
+      q4: {
+        q: 'Did you plan a simplification procedure?',
+        options: [
+          { label: 'Yes', to: 'r_plan' },
+          { label: 'No', to: 'r_select' },
+        ],
+      },
+      r_noslope: {
+        result: 'No random slope for this predictor',
+        body: 'A slope cannot be estimated for a predictor that does not vary within the grouping factor. Keep random intercepts for participants and items, and random slopes for any other predictors that do vary within them.',
+        caveats: ['A between-participants effect is tested against the variation between participants: the number of participants, not trials, sets your power.'],
+      },
+      r_max: {
+        result: 'Use the maximal model',
+        href: '../random-slopes/',
+        body: 'Keep the random intercepts and slopes the design justifies, with their correlations, and test the fixed effect with Satterthwaite or Kenward–Roger degrees of freedom.',
+        caveats: ['With few participants or items, the maximal model can be conservative; that is a reason to plan the sample, not to drop slopes after seeing the result.'],
+      },
+      r_plan: {
+        result: 'Follow your plan',
+        body: 'Apply the simplification you planned, in the stated order, and report each step and the final model.',
+        alternatives: [{ label: 'Bayesian model with regularizing priors', href: '../../bayesian/', why: 'keeps every slope without singular fits' }],
+      },
+      r_select: {
+        result: 'Simplify step by step, leniently',
+        href: '#the-arena',
+        body: 'Drop correlations first (zero-correlation model), then the slopes with the smallest variance, one at a time, keeping a term whenever a likelihood-ratio test of it gives p < .2 (or AIC prefers it). Test the fixed effect in the model you reach, and report the procedure.',
+        caveats: ['Never drop the slope of the effect you test just because its variance is "not significant" at .05: that is the anticonservative route.', 'A singular maximal model still gives valid, slightly conservative tests; simplifying is about power.'],
+        alternatives: [
+          { label: 'Keep the singular maximal model', why: 'valid and conservative; acceptable if power is adequate' },
+          { label: 'Bayesian model', href: '../../bayesian/', why: 'regularizing priors replace the selection step' },
+        ],
+      },
+      r_explore: {
+        result: 'Explore, but report what you tried',
+        body: 'Fit the maximal model and simpler ones, look at the estimated variances (they are results in their own right), and report every model you fitted. Treat p-values from a structure chosen after looking at the fixed effects as exploratory.',
+      },
+    }}
+  />
+</Demo>
+
+## Reporting
+
+> *"We started from the maximal random-effects structure justified by the design (by-participant and by-item random
+> intercepts and slopes for condition, with correlations). Following our preregistered procedure, if this model was
+> singular or did not converge, we removed the correlations, then the random slope with the smallest variance, one
+> term at a time, keeping any term whose removal a likelihood-ratio test rejected at α = .2
+> <Cite id="matuschek2017" />. The final model included … . Fixed effects were tested with Satterthwaite's
+> degrees of freedom."*
+
+Whatever the procedure, report the model you started from, every simplification and why, and the final model, so
+readers can judge how the test of the effect was protected.
+
+## Code
+
+Estimate the false-positive rate of three structures on your own design: simulate many experiments under the null
+and count p &lt; .05. Python calls R through pymer4 for every fit, so allow a few seconds per experiment; R is faster.
+
+<CodeTabs>
+
+```python
+import numpy as np
+import polars as pl
+from pymer4.models import lmer
+
+def simulate(rng, n_subj=24, n_item=16, beta1=0, sd_subj=(60, 50), sd_item=(40, 40), sigma=100):
+    """One experiment: every participant sees every item once, conditions counterbalanced."""
+    subj, item = np.meshgrid(np.arange(n_subj), np.arange(n_item), indexing="ij")
+    subj, item = subj.ravel(), item.ravel()
+    c = np.where((subj + item) % 2 == 0, -0.5, 0.5)
+    S = rng.normal(0, sd_subj, size=(n_subj, 2))   # participant (intercept, slope)
+    I = rng.normal(0, sd_item, size=(n_item, 2))   # item (intercept, slope)
+    rt = 500 + S[subj, 0] + I[item, 0] + (beta1 + S[subj, 1] + I[item, 1]) * c + rng.normal(0, sigma, c.size)
+    return pl.DataFrame({"rt": rt, "c": c, "subj": [f"s{s}" for s in subj], "item": [f"i{i}" for i in item]})
+
+formulas = {
+    "maximal": "rt ~ c + (1 + c | subj) + (1 + c | item)",
+    "zero-correlation": "rt ~ c + (1 + c || subj) + (1 + c || item)",
+    "intercepts only": "rt ~ c + (1 | subj) + (1 | item)",
+}
+rng = np.random.default_rng(2024)
+n_sim = 200
+pvals = {name: [] for name in formulas}
+for sim in range(n_sim):
+    df = simulate(rng)
+    for name, f in formulas.items():
+        model = lmer(f, data=df)
+        model.fit()
+        pvals[name].append(model.result_fit.filter(pl.col("term") == "c")["p_value"][0])
+
+for name, p in pvals.items():
+    print(f"{name:>17}: false-positive rate {np.mean(np.array(p) < 0.05):.3f}")
+```
+
+```r
+library(lme4)
+library(lmerTest)
+
+simulate <- function(n_subj = 24, n_item = 16, beta1 = 0, sd_subj = c(60, 50), sd_item = c(40, 40), sigma = 100) {
+  d <- expand.grid(subj = 1:n_subj, item = 1:n_item)
+  d$c <- ifelse((d$subj + d$item) %% 2 == 0, -0.5, 0.5)
+  S <- cbind(rnorm(n_subj, 0, sd_subj[1]), rnorm(n_subj, 0, sd_subj[2]))  # participant (intercept, slope)
+  I <- cbind(rnorm(n_item, 0, sd_item[1]), rnorm(n_item, 0, sd_item[2]))  # item (intercept, slope)
+  d$rt <- 500 + S[d$subj, 1] + I[d$item, 1] +
+    (beta1 + S[d$subj, 2] + I[d$item, 2]) * d$c + rnorm(nrow(d), 0, sigma)
+  d$subj <- factor(d$subj)
+  d$item <- factor(d$item)
+  d
+}
+
+formulas <- c(
+  maximal = "rt ~ c + (1 + c | subj) + (1 + c | item)",
+  zero_correlation = "rt ~ c + (1 + c || subj) + (1 + c || item)",
+  intercepts_only = "rt ~ c + (1 | subj) + (1 | item)"
+)
+set.seed(2024)
+n_sim <- 200
+pvals <- replicate(n_sim, {
+  d <- simulate()
+  sapply(formulas, function(f) {
+    fit <- suppressMessages(lmer(as.formula(f), data = d))  # silence singular-fit messages
+    summary(fit)$coefficients["c", "Pr(>|t|)"]
+  })
+})
+rowMeans(pvals < 0.05)  # false-positive rate of each model
+```
+
+</CodeTabs>
+
+To estimate power instead, set `beta1` to the smallest effect you care about. For likelihood-ratio tests between
+random-effects structures, compare REML fits that share the fixed effects: `anova(simpler, maximal, refit = FALSE)`
+in R.
+
+<References
+  ids={['barr2013', 'matuschek2017', 'brauer2018', 'meteyard2020']}
+  notes={{
+    barr2013: 'The case for the maximal structure, with simulations of F1/F2, intercepts-only and maximal models.',
+    matuschek2017: 'The power cost of maximal models when slope variances are small, and selection procedures that balance the two errors.',
+    brauer2018: 'Which random slopes a design calls for, and a practical order for simplifying a model that does not converge.',
+    meteyard2020: 'A survey of how researchers specify and report mixed models, with best-practice recommendations.',
+  }}
+/>

@@ -209,7 +209,7 @@ export default function SimulationArena(props: {
 
       <div className={stale ? 'arena-results is-stale' : 'arena-results'}>
         <RatePlot analyses={analyses} summaries={summaries} alpha={alpha} powerMode={powerMode} />
-        {summaries && <ResultsTable summaries={summaries} truth={truth} powerMode={powerMode} alpha={alpha} />}
+        {summaries && <ResultsTable analyses={analyses} summaries={summaries} truth={truth} powerMode={powerMode} alpha={alpha} />}
       </div>
     </div>
   );
@@ -294,8 +294,8 @@ function RatePlot(props: { analyses: Analysis[]; summaries: AnalysisSummary[] | 
   );
 }
 
-function ResultsTable(props: { summaries: AnalysisSummary[]; truth: number; powerMode: boolean; alpha: number }) {
-  const { summaries, truth, powerMode } = props;
+function ResultsTable(props: { analyses: Analysis[]; summaries: AnalysisSummary[]; truth: number; powerMode: boolean; alpha: number }) {
+  const { analyses, summaries, truth, powerMode } = props;
   return (
     <div className="arena-table-wrap">
       <table className="demo-table arena-table">
@@ -326,6 +326,16 @@ function ResultsTable(props: { summaries: AnalysisSummary[]; truth: number; powe
           ))}
         </tbody>
       </table>
+      {summaries.map((s) => {
+        const a = analyses.find((x) => x.id === s.id);
+        if (!a || a.kind !== 'select' || !s.choiceRates) return null;
+        return (
+          <p className="demo-note" key={s.id}>
+            <b>{s.label}</b> ended at:{' '}
+            {s.choiceRates.map((r, f) => `${a.names?.[f] ?? `model ${f + 1}`} ${pct(r, 0)}`).join(' · ')}
+          </p>
+        );
+      })}
       {summaries.some((s) => s.failed > 0) && (
         <p className="demo-note">
           Fits that failed to converge are left out:{' '}

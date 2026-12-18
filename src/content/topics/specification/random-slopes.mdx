@@ -1,0 +1,307 @@
+---
+description: Letting the effect itself vary between participants and items, why leaving out a slope that exists inflates false positives, and how to specify, fit and report random slopes.
+status: draft
+updated: 2026-12-18
+---
+import RandomSlopesDemo from '../../../components/demos/specification/RandomSlopesDemo.tsx';
+import SimulationArena from '../../../components/demos/arena/SimulationArena.tsx';
+
+<TLDR>
+A <Term id="random-slope">random slope</Term> lets the effect of a predictor differ from one participant (or item) to
+the next. If the effect really varies and the model leaves the slope out, the model mistakes that variation for
+trial-level noise: the standard error of the effect is too small and false positives become common. Include a
+by-participant slope for every predictor that varies *within* participants, and a by-item slope for every predictor
+that varies within items.
+</TLDR>
+
+## Intuition
+
+Take a reaction-time experiment with two conditions. Every participant does both, so each participant has their own
+effect of condition: their mean in B minus their mean in A. These individual effects are never all equal. Some
+people show a large effect, some none, a few the reverse, partly because of trial-to-trial noise and partly because
+people genuinely differ.
+
+A model with only <Term id="random-intercept">random intercepts</Term>, `rt ~ c + (1 | subj)`, lets participants differ
+in their overall speed but forces them to share one effect of condition. Their lines are parallel. Whatever
+variation in the effect exists has to go somewhere, and it goes into the residual, where it is treated as if every
+trial were an independent draw. The model then believes it has measured the average effect with hundreds of
+independent observations, when the real replication unit for that effect is the participant.
+
+A model with random slopes, `rt ~ c + (1 + c | subj)`, gives each participant their own effect, drawn from a normal
+distribution whose mean is the average effect and whose SD is estimated from the data. The uncertainty about the
+average effect then includes how much people differ, which is what decides whether the next sample of participants
+would show the same effect.
+
+<Demo
+  title="One dataset, two models"
+  todo="Start with no true effect. Compare the SE and p of the two models, then press New sample of participants a few times. Then raise Trials per condition and watch which SE keeps shrinking."
+  insight="Leaving out the random slope does not change the estimate, only its standard error: the intercepts-only model counts trials as independent evidence about an effect that varies between people, so its SE shrinks with more trials while the true uncertainty does not."
+  caption="Sixteen simulated participants, each with the chosen number of trials in each condition. True model: RT = 500 + participant intercept (SD 60 ms) + (effect + participant slope) × c + trial noise (SD 100 ms), with c = −0.5 for A and +0.5 for B. Both models are fitted in your browser by REML; df and p use Satterthwaite's method, as lmerTest. Fitted lines are the conditional modes (BLUPs) of each model."
+>
+  <RandomSlopesDemo client:visible />
+</Demo>
+
+Two things stand out when you play with the demo. First, the two models give the **same estimate** of the average
+effect (in a balanced design, exactly the same), so the slope is not about the estimate, it is about how sure you
+are of it. Second, as you add trials, the intercepts-only SE keeps shrinking towards zero, while the random-slopes SE
+levels off: more trials pin down each participant's own effect, but no number of trials tells you about participants
+you did not test.
+
+## How often the shortcut fails
+
+One dataset can be lucky. The arena below simulates whole experiments, with participants *and* items as in a
+typical psycholinguistic or stimulus-based study, and analyses each one three ways. With the true effect at 0, every
+significant result is a false positive, and an honest test should produce about 5% of them.
+
+<Demo
+  title="False positives when slopes are left out"
+  todo="Run the simulation with the default settings. Then set Item slope SD to 0 and run again, then set Participant slope SD to 0 as well."
+  insight="Each slope you leave out matters only if that slope variance really exists, and then it matters a lot: the false-positive rate of the intercepts-only model can be several times the nominal 5%. The maximal model stays near 5% whatever the truth."
+  caption="Each simulated experiment: participants × items, every participant sees every item once, in one condition, counterbalanced so that each participant and each item contributes to both conditions. True model: RT = 500 + participant intercept (SD 60) + item intercept (SD 40) + (effect + participant slope + item slope) × c + noise (SD 100), c = ±0.5, uncorrelated random effects. Models fitted by REML; p-values from t tests with Satterthwaite's df. Intervals around the rates are 95% Wilson intervals for the Monte Carlo uncertainty."
+>
+  <SimulationArena
+    client:visible
+    spec={{ nSubj: 24, nItem: 16, reps: 1, layout: 'within', beta: [500, 0], subj: { int: 60, slope: 50, cor: 0 }, item: { int: 40, slope: 40, cor: 0 }, sigma: 100 }}
+    analyses={[
+      { id: 'max', label: 'Maximal: (1 + c | subj) + (1 + c | item)', kind: 'lmer', formula: 'y ~ c + (1 + c | subj) + (1 + c | item)' },
+      { id: 'subjslope', label: 'Participant slopes only', kind: 'lmer', formula: 'y ~ c + (1 + c | subj) + (1 | item)' },
+      { id: 'int', label: 'Intercepts only: (1 | subj) + (1 | item)', kind: 'lmer', formula: 'y ~ c + (1 | subj) + (1 | item)' },
+    ]}
+    controls={['subj.slope', 'item.slope', 'nSubj', 'nItem', 'effect']}
+    nsimOptions={[100, 250, 500]}
+  />
+</Demo>
+
+The model with participant slopes but no item slopes shows that this is not only about participants: when items
+differ in how strongly they show the effect, a model without item slopes generalizes to *these* items only, and its
+false-positive rate climbs with the item slope SD. Raising the number of participants does not fix it; only more items
+do. The [crossed random effects](../crossed-random-effects/) page develops this.
+
+<TheMath>
+With one two-level predictor coded $c = \pm 0.5$, the random-slopes model is
+
+$$
+y_{si} = \beta_0 + u_{0s} + (\beta_1 + u_{1s})\,c_{si} + \varepsilon_{si},
+\qquad
+\begin{pmatrix} u_{0s} \\ u_{1s} \end{pmatrix} \sim \mathcal{N}\!\left(\mathbf 0,
+\begin{pmatrix} \tau_0^2 & \rho\tau_0\tau_1 \\ \rho\tau_0\tau_1 & \tau_1^2 \end{pmatrix}\right),
+\qquad \varepsilon_{si} \sim \mathcal{N}(0, \sigma^2).
+$$
+
+With $c = \pm 0.5$, $u_{1s}$ is participant $s$'s deviation from the average effect $\beta_1$, in the units of the
+effect, and $\tau_1$ is the SD of the effect across participants.
+
+**Where the uncertainty comes from.** With $S$ participants and $n$ trials per condition each, participant $s$'s
+observed effect is $\hat d_s = \beta_1 + u_{1s} + e_s$ with $\operatorname{Var}(e_s) = 2\sigma^2/n$. In a balanced
+design the mixed-model estimate is the mean of the $\hat d_s$, so
+
+$$
+\operatorname{Var}(\hat\beta_1) = \frac{\tau_1^2 + 2\sigma^2/n}{S}.
+$$
+
+More trials shrink only the second term. However many trials you collect, $\operatorname{SE}(\hat\beta_1) \geq
+\tau_1/\sqrt{S}$.
+
+**What the intercepts-only model computes instead.** Without $u_{1s}$, the slope variation goes into the residual,
+whose variance becomes about $\sigma^2 + \tau_1^2/4$ (because $c^2 = 1/4$), and the estimate is treated as a mean over
+all $2nS$ trials:
+
+$$
+\widehat{\operatorname{Var}}_{\text{int}}(\hat\beta_1) \approx \frac{2\sigma^2/n + \tau_1^2/(2n)}{S}.
+$$
+
+The slope variance is divided by $2n$, as if it averaged out over trials. Since the estimate's real SD is the
+square root of the first formula, the test's actual false-positive rate is about
+$2\,\Phi\!\left(-1.96 \cdot \widehat{\operatorname{SE}}_{\text{int}} / \operatorname{SE}\right)$, where $\Phi$ is the
+normal distribution function. For the demo's defaults ($S = 16$, $n = 20$, $\sigma = 100$, $\tau_1 = 50$) the true SE is
+14.8 ms, the intercepts-only SE is 8.2 ms, and the false-positive rate is about 28% instead of 5%.
+
+**Which slopes can be estimated.** A by-participant slope for $x$ needs $x$ to vary within participants: in a
+between-participants design, each participant's slope is unidentifiable, and its variance is confounded with the
+residual. The same holds for items. The [maximal model](../random-structure-strategies/) of a design is the one with
+every slope its design allows.
+</TheMath>
+
+<ClassicResult cite="barr2013" title="Keep it maximal">
+#### The study
+Barr, Levy, Scheepers and Tily ran Monte Carlo simulations of the most common design in psycholinguistics: one
+two-level factor manipulated within participants and within items, with participants and items as crossed random
+factors. They generated data from models with random intercepts and slopes for both, over a wide range of variances,
+and analysed each simulated dataset with the usual alternatives: by-participant and by-item ANOVAs (F1, F2, min-F′),
+mixed models with random intercepts only, maximal mixed models, and mixed models whose random slopes were chosen by
+model comparison.
+
+#### What they found
+Random-intercepts-only models were badly anticonservative: their false-positive rate was far above the nominal level,
+and it grew as the slope variances grew, as in the arena above. Maximal models kept the false-positive rate close to
+the nominal level, at a modest cost in power, and performed at least as well as the traditional F1/F2 analyses.
+Selecting the slopes by model comparison came close to the maximal model when the selection was lenient about
+keeping slopes.
+
+#### Why it matters for this method
+The paper turned "include random slopes" from a technicality into the default for confirmatory tests: for any effect
+you want to generalize across participants and items, the model must include the variance of that effect across
+participants and items. Its recommendation, to use "the maximal random effects structure justified by the design",
+became the standard advice in psychology and linguistics, and the reason reviewers ask "what was your random-effects
+structure?".
+
+#### Later critique
+Maximal models often fail to converge or come out [singular](../../estimation/singular-fits/), especially with
+small samples and several factors. <Cite id="matuschek2017" narrative /> showed by simulation that when slope variances
+are small, the maximal model loses noticeably more power than a model selected by likelihood-ratio tests or AIC,
+while the selected model keeps the false-positive rate acceptable. The debate is about *how* to arrive at the
+random-effects structure, not about whether slopes that exist can be ignored; see
+[choosing the random-effects structure](../random-structure-strategies/) and the side-by-side
+[comparison](../compare-random-structures/). The same lesson had been made in ecology by
+<Cite id="schielzeth2009" narrative />, who showed that random-intercept models give "conclusions beyond support"
+when the effect of a within-individual predictor varies between individuals.
+</ClassicResult>
+
+<Choosing>
+- **Assumes:** the effect varies between units (participants, items, sites) along a normal distribution; the
+  predictor varies *within* the unit, otherwise the slope cannot be estimated; enough units to estimate a variance
+  (with fewer than about 6 to 8 levels a variance is very poorly estimated).
+- **Use it when:** you test a predictor that varies within participants or within items and want your conclusion to
+  hold for other participants or items. That is almost every repeated-measures experiment.
+- **It fails when:** there are too few units or too few observations per unit to estimate the slope variance; the
+  fit is then often singular (slope SD at 0 or correlation at ±1) or does not converge. This is a sign that the data
+  cannot tell how much the effect varies, not a licence to assume it does not.
+- **Alternatives:** a zero-correlation slope `(1 + c || subj)` when the correlation cannot be estimated; selecting
+  slopes by likelihood-ratio tests <Cite id="matuschek2017" />; Bayesian models with regularizing priors on the
+  variances; an aggregated analysis (one difference score per participant), which is exactly right for one
+  within-participant factor without items. See the [comparison of random-effects structures](../compare-random-structures/).
+</Choosing>
+
+<Decisions>
+| Decision | Recommended default | Trade-off |
+|---|---|---|
+| Which slopes | One by-participant slope per within-participant predictor (and interaction), one by-item slope per within-item predictor <Cite id="barr2013" /> | Every slope that is left out but exists inflates false positives for that predictor; every slope added costs parameters and can cause convergence problems |
+| Coding of the predictor | ±0.5 (or sum coding) for categorical predictors; centred continuous predictors | With treatment (0/1) coding the random intercept is the reference condition, and the slope–intercept correlation changes meaning; the fixed-effect test is the same |
+| Correlation between intercepts and slopes | Estimate it if the model converges; otherwise drop it with `||` | The correlation is the hardest parameter to estimate; dropping it rarely changes the fixed-effect test, but it makes the model depend on the coding of the predictor |
+| Slopes for control variables | Not needed for covariates you do not test, unless they interact with the tested effect | Fewer parameters; the test of the effect of interest is protected by its own slope |
+| p-values | t tests with Satterthwaite or Kenward–Roger df | Wald z tests (t treated as normal) are too liberal with few participants or items; see [p-values](../../inference/) |
+</Decisions>
+
+<Pitfalls>
+- **A slope for a between-participants predictor.** `(1 + group | subj)` when each participant is in one group cannot
+  be estimated; lme4 fits it with a degenerate variance or errors out. Slopes go with predictors that vary within the
+  grouping factor.
+- **Forgetting the item slopes.** In designs with stimuli, by-item slope variance inflates false positives just like
+  by-participant slope variance, and adding participants does not fix it.
+- **Dropping a slope because it is "not significant".** A likelihood-ratio test of a variance has little power; a
+  non-significant slope variance can still inflate the false-positive rate of the fixed effect. If you simplify,
+  use a lenient criterion <Cite id="matuschek2017" />.
+- **Reading the slope SD from an intercepts-only model as zero.** A model without the slope does not show that the
+  slope variance is small; it assumes it.
+- **Slopes for a factor with treatment coding, read as "the variance of the effect" alone.** With 0/1 coding the
+  intercept variance is the variance in the reference condition, so intercept variance, slope variance and their
+  correlation all depend on which level is the reference.
+</Pitfalls>
+
+<Pitfalls title="What the warning means">
+- **`boundary (singular) fit: see help('isSingular')`** — a slope SD was estimated at 0 or a correlation at ±1.
+  The fixed-effect test is usually still fine; see [singular fits](../../estimation/singular-fits/) before simplifying.
+- **`Model failed to converge with max|grad| = … (tol = 0.002, component 1)`** — the optimizer stopped where the
+  gradient was not quite zero. Common with many slopes; it is often a false alarm with large datasets. Check with
+  `allFit()` (R) before changing the model; see [convergence warnings](../../estimation/convergence/).
+</Pitfalls>
+
+## Code
+
+Simulate the experiment of the arena above once, fit the maximal and the intercepts-only model, and compare the
+test of `c`. Python uses pymer4, which runs lme4 and lmerTest in R, so the two tabs give the same numbers for the
+same data (the random draws differ between NumPy and R).
+
+<CodeTabs>
+
+```python
+import numpy as np
+import polars as pl
+from pymer4.models import lmer
+
+rng = np.random.default_rng(1)
+n_subj, n_item = 30, 20
+beta0, beta1 = 500, 0          # intercept and condition effect (ms): no true effect
+sd_subj = [60, 50]             # participant intercept and slope SDs
+sd_item = [40, 40]             # item intercept and slope SDs
+sigma = 100                    # trial-to-trial SD
+
+# Every participant sees every item once; each sees half the items in each condition (counterbalanced).
+subj, item = np.meshgrid(np.arange(n_subj), np.arange(n_item), indexing="ij")
+subj, item = subj.ravel(), item.ravel()
+c = np.where((subj + item) % 2 == 0, -0.5, 0.5)
+
+S = rng.normal(0, sd_subj, size=(n_subj, 2))   # (intercept, slope) for each participant
+I = rng.normal(0, sd_item, size=(n_item, 2))   # (intercept, slope) for each item
+rt = (beta0 + S[subj, 0] + I[item, 0]
+      + (beta1 + S[subj, 1] + I[item, 1]) * c
+      + rng.normal(0, sigma, size=c.size))
+
+df = pl.DataFrame({"rt": rt, "c": c, "subj": [f"s{s}" for s in subj], "item": [f"i{i}" for i in item]})
+
+maximal = lmer("rt ~ c + (1 + c | subj) + (1 + c | item)", data=df)
+maximal.fit()
+intercepts = lmer("rt ~ c + (1 | subj) + (1 | item)", data=df)
+intercepts.fit()
+print(maximal.result_fit)      # the SE of c includes the variance of the slopes
+print(intercepts.result_fit)   # same estimate, smaller SE: the p-value is too small
+print(maximal.ranef_var)       # estimated SDs of the intercepts and slopes, and their correlations
+```
+
+```r
+library(lme4)
+library(lmerTest)  # Satterthwaite df and p-values in summary()
+
+set.seed(1)
+n_subj <- 30; n_item <- 20
+beta0 <- 500; beta1 <- 0          # intercept and condition effect (ms): no true effect
+sd_subj <- c(60, 50)              # participant intercept and slope SDs
+sd_item <- c(40, 40)              # item intercept and slope SDs
+sigma <- 100                      # trial-to-trial SD
+
+# Every participant sees every item once; each sees half the items in each condition (counterbalanced).
+d <- expand.grid(subj = 1:n_subj, item = 1:n_item)
+d$c <- ifelse((d$subj + d$item) %% 2 == 0, -0.5, 0.5)
+
+S <- cbind(rnorm(n_subj, 0, sd_subj[1]), rnorm(n_subj, 0, sd_subj[2]))  # (intercept, slope) per participant
+I <- cbind(rnorm(n_item, 0, sd_item[1]), rnorm(n_item, 0, sd_item[2]))  # (intercept, slope) per item
+d$rt <- beta0 + S[d$subj, 1] + I[d$item, 1] +
+  (beta1 + S[d$subj, 2] + I[d$item, 2]) * d$c + rnorm(nrow(d), 0, sigma)
+d$subj <- factor(d$subj)
+d$item <- factor(d$item)
+
+maximal <- lmer(rt ~ c + (1 + c | subj) + (1 + c | item), data = d)
+intercepts <- lmer(rt ~ c + (1 | subj) + (1 | item), data = d)
+summary(maximal)$coefficients     # the SE of c includes the variance of the slopes
+summary(intercepts)$coefficients  # same estimate, smaller SE: the p-value is too small
+VarCorr(maximal)                  # estimated SDs of the intercepts and slopes, and their correlations
+```
+
+</CodeTabs>
+
+In one run of this code (Python), the maximal model gave an SE of 12.1 ms for `c` with 21 Satterthwaite df, and the
+intercepts-only model an SE of 8.3 ms with 550 df: the intercepts-only model treats the 600 trials as the replication
+units for an effect that varies between people.
+
+<Reporting>
+State the random-effects structure in full, how it was chosen, and what was done if the model had to be simplified:
+
+> *"Reaction times were analysed with a linear mixed model with condition (deviation coded, −0.5/+0.5) as a fixed
+> effect and by-participant and by-item random intercepts and random slopes for condition, with their correlations
+> (the maximal structure justified by the design; <Cite id="barr2013" />). The model was fitted by REML with lme4
+> (version …) through pymer4 (version …); the fixed effect was tested with a t test with Satterthwaite's degrees of
+> freedom (lmerTest, version …). The by-participant SD of the condition effect was … ms and the by-item SD … ms."*
+
+If the maximal model was singular or did not converge, report the model you started from, each simplification and
+the reason for it, and the final model.
+</Reporting>
+
+<References
+  ids={['barr2013', 'matuschek2017', 'schielzeth2009', 'brauer2018']}
+  notes={{
+    barr2013: 'The simulation study behind "keep it maximal"; the clearest argument for why random slopes protect the false-positive rate.',
+    matuschek2017: 'The counterpoint: when slope variances are small, maximal models lose power, and selection by model comparison can do better.',
+    schielzeth2009: 'The same problem in ecology and evolution, with worked examples of overconfident estimates from random-intercept models.',
+    brauer2018: 'A practical guide to deciding which random slopes a design calls for, with continuous and categorical predictors.',
+  }}
+/>

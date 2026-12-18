@@ -14,7 +14,7 @@
  */
 import { buildDesign, type Data } from './design';
 import { LmerModel, type LmerFit } from './fit';
-import { coefTable } from './inference';
+import { coefTable, lrt } from './inference';
 import { pNormUpper, pT2, qT2 } from './distributions';
 import { mulberry32, normal } from './random';
 
@@ -63,7 +63,24 @@ export type Analysis =
   /** Ordinary regression of y on c, treating every trial as independent. */
   | { id: string; label: string; kind: 'lm' }
   /** Average to one value per participant (F1) or per item (F2) and condition, then a t test. */
-  | { id: string; label: string; kind: 'aggregate'; by: 'subj' | 'item' };
+  | { id: string; label: string; kind: 'aggregate'; by: 'subj' | 'item' }
+  /**
+   * Backward selection of the random effects (Matuschek et al., 2017): start from the first formula, move to the
+   * next (simpler, nested) one while a REML likelihood-ratio test of the difference has p ≥ alpha, then test c in
+   * the model reached. A model that does not converge also counts as a reason to move on.
+   */
+  | {
+      id: string;
+      label: string;
+      kind: 'select';
+      /** Formulas from the most to the least complex, each nested in the previous one, with the same fixed effects. */
+      formulas: string[];
+      /** Short names of the formulas, for reporting which one was chosen. */
+      names?: string[];
+      /** Keep the more complex model when the LRT has p < alpha. Default 0.2. */
+      alpha?: number;
+      df?: 'satterthwaite' | 'wald';
+    };
 
 export interface RepResult {
   estimate: number;
@@ -74,6 +91,8 @@ export interface RepResult {
   hi: number;
   singular: boolean;
   failed: boolean;
+  /** For 'select' analyses: the index of the formula chosen. */
+  choice?: number;
 }
 
 export interface AnalysisSummary {
@@ -95,6 +114,8 @@ export interface AnalysisSummary {
   /** Proportion of 95% confidence intervals that contain the true effect. */
   coverage: number;
   singularRate: number;
+  /** For 'select' analyses: proportion of replicates ending at each formula. */
+  choiceRates?: number[];
 }
 
 /** Variable names used by the simulated data and the analyses' formulas. */
@@ -145,6 +166,13 @@ export function layoutData(spec: SimSpec, lay: SimLayout, y?: ArrayLike<number>)
   return data;
 }
 
+/** Hash a replicate number into a generator seed, so consecutive replicates start far apart in the generator. */
+function scrambleSeed(seed: number): number {
+  let h = Math.imul((seed >>> 0) ^ 0x9e3779b9, 0x85ebca6b);
+  h = Math.imul(h ^ (h >>> 13), 0xc2b2ae35);
+  return (h ^ (h >>> 16)) >>> 0;
+}
+
 /** Draw a pair (intercept, slope) with the given SDs and correlation. */
 function drawPair(z: () => number, r: RandomSpec): [number, number] {
   const a = z();
@@ -155,7 +183,7 @@ function drawPair(z: () => number, r: RandomSpec): [number, number] {
 
 /** Simulate one outcome vector for the layout. */
 export function simulateY(spec: SimSpec, lay: SimLayout, seed: number): Float64Array {
-  const z = normal(mulberry32(seed));
+  const z = normal(mulberry32(scrambleSeed(seed)));
   const S = Array.from({ length: spec.nSubj }, () => drawPair(z, spec.subj));
   const I = Array.from({ length: Math.max(spec.nItem, 0) }, () => drawPair(z, spec.item));
   const y = new Float64Array(lay.n);
@@ -248,20 +276,47 @@ function aggregateTest(unit: Int32Array, nUnits: number, c: Float64Array, y: Flo
 export class MonteCarloRunner {
   readonly layout: SimLayout;
   private models = new Map<string, { model: LmerModel; cIndex: number }>();
+  private data0: Data;
+  /** Fits of the current replicate, by formula, shared between analyses. */
+  private fits = new Map<string, LmerFit>();
 
   constructor(
     readonly spec: SimSpec,
     readonly analyses: Analysis[],
   ) {
     this.layout = simLayout(spec);
-    const data = layoutData(spec, this.layout);
+    this.data0 = layoutData(spec, this.layout);
+    // Build every model once up front, so formula errors surface immediately.
     for (const a of analyses) {
-      if (a.kind !== 'lmer') continue;
-      const design = buildDesign(a.formula, data);
-      const cIndex = design.xNames.indexOf('c');
-      if (cIndex < 0) throw new Error(`Analysis "${a.label}": the formula must contain the predictor c`);
-      this.models.set(a.id, { model: LmerModel.fromDesign(design, a.REML ?? true), cIndex });
+      if (a.kind === 'lmer') this.modelFor(a.formula, a.REML ?? true, a.label);
+      if (a.kind === 'select') a.formulas.forEach((f) => this.modelFor(f, true, a.label));
     }
+  }
+
+  private modelFor(formula: string, REML: boolean, label = formula) {
+    const key = `${REML ? 'REML' : 'ML'} ${formula}`;
+    let entry = this.models.get(key);
+    if (!entry) {
+      const design = buildDesign(formula, this.data0);
+      const cIndex = design.xNames.indexOf('c');
+      if (cIndex < 0) throw new Error(`Analysis "${label}": the formula must contain the predictor c`);
+      entry = { model: LmerModel.fromDesign(design, REML), cIndex };
+      this.models.set(key, entry);
+    }
+    return { key, ...entry };
+  }
+
+  /** Fit a formula to the current replicate's outcome, once per replicate. */
+  private fitOf(formula: string, REML: boolean, y: Float64Array): { fit: LmerFit; cIndex: number } {
+    const { key, model, cIndex } = this.modelFor(formula, REML);
+    let fit = this.fits.get(key);
+    if (!fit) {
+      // Always the same start (not the previous replicate's estimates), so a replicate depends only on its seed and
+      // splitting seeds across workers cannot change the results.
+      fit = model.withResponse(y).fit(formula, undefined, { method: 'bfgs' });
+      this.fits.set(key, fit);
+    }
+    return { fit, cIndex };
   }
 
   /** The simulated dataset for a seed, as a data table (for showing one example dataset). */
@@ -271,6 +326,7 @@ export class MonteCarloRunner {
 
   replicate(seed: number): RepResult[] {
     const y = simulateY(this.spec, this.layout, seed);
+    this.fits.clear();
     return this.analyses.map((a) => {
       try {
         return this.analyse(a, y);
@@ -287,13 +343,26 @@ export class MonteCarloRunner {
       if (a.by === 'item' && this.spec.nItem === 0) return fail;
       return aggregateTest(a.by === 'subj' ? lay.subj : lay.item, a.by === 'subj' ? this.spec.nSubj : this.spec.nItem, lay.c, y);
     }
-    const entry = this.models.get(a.id)!;
-    const model = entry.model.withResponse(y);
-    // Always the same start (not the previous replicate's estimates), so a replicate depends only on its seed and
-    // splitting seeds across workers cannot change the results.
-    const fit: LmerFit = model.fit(a.formula, undefined, { method: 'bfgs' });
-    const row = coefTable(fit, a.df ?? 'satterthwaite', 2)[entry.cIndex];
-    const res = tResult(row.estimate, row.se, a.df === 'wald' ? Infinity : row.df);
+    if (a.kind === 'select') {
+      const alpha = a.alpha ?? 0.2;
+      let k = 0;
+      let cur = this.fitOf(a.formulas[0], true, y);
+      while (k + 1 < a.formulas.length) {
+        const next = this.fitOf(a.formulas[k + 1], true, y);
+        const keep = cur.fit.converged && lrt(next.fit, cur.fit, false).p < alpha;
+        if (keep) break;
+        cur = next;
+        k++;
+      }
+      return { ...this.test(cur.fit, cur.cIndex, a.df), choice: k };
+    }
+    const { fit, cIndex } = this.fitOf(a.formula, a.REML ?? true, y);
+    return this.test(fit, cIndex, a.df);
+  }
+
+  private test(fit: LmerFit, cIndex: number, df?: 'satterthwaite' | 'wald'): RepResult {
+    const row = coefTable(fit, df ?? 'satterthwaite', 2)[cIndex];
+    const res = tResult(row.estimate, row.se, df === 'wald' ? Infinity : row.df);
     return { ...res, singular: fit.singular, failed: res.failed || !fit.converged };
   }
 }
@@ -321,6 +390,8 @@ export function summarize(analyses: Analysis[], results: RepResult[][], truth: n
       meanSE: mean((r) => r.se),
       coverage: mean((r) => (r.lo <= truth && truth <= r.hi ? 1 : 0)),
       singularRate: mean((r) => (r.singular ? 1 : 0)),
+      choiceRates:
+        a.kind === 'select' && n ? a.formulas.map((_, f) => ok.filter((r) => r.choice === f).length / n) : undefined,
     };
   });
 }
