@@ -1,0 +1,146 @@
+{
+ "random_phi0": {
+  "spec": {
+   "subjects": 20,
+   "trials": 40,
+   "phi": 0,
+   "order": "random"
+  },
+  "nsim": 1000,
+  "typeI": {
+   "c_int": 0.054,
+   "c_slope": 0.041,
+   "trial_int": 0.054,
+   "trial_slope": 0.036
+  },
+  "meanLag1ResidualACF": -0.023963966741051817
+ },
+ "random_phi0.3": {
+  "spec": {
+   "subjects": 20,
+   "trials": 40,
+   "phi": 0.3,
+   "order": "random"
+  },
+  "nsim": 1000,
+  "typeI": {
+   "c_int": 0.055,
+   "c_slope": 0.04,
+   "trial_int": 0.151,
+   "trial_slope": 0.05
+  },
+  "meanLag1ResidualACF": 0.26632460546177417
+ },
+ "random_phi0.6": {
+  "spec": {
+   "subjects": 20,
+   "trials": 40,
+   "phi": 0.6,
+   "order": "random"
+  },
+  "nsim": 1000,
+  "typeI": {
+   "c_int": 0.043,
+   "c_slope": 0.031,
+   "trial_int": 0.314,
+   "trial_slope": 0.05
+  },
+  "meanLag1ResidualACF": 0.554574948908792
+ },
+ "blocks_phi0": {
+  "spec": {
+   "subjects": 20,
+   "trials": 40,
+   "phi": 0,
+   "order": "blocks"
+  },
+  "nsim": 1000,
+  "typeI": {
+   "c_int": 0.048,
+   "c_slope": 0.033,
+   "trial_int": 0.05,
+   "trial_slope": 0.034
+  },
+  "meanLag1ResidualACF": -0.02504900086247042
+ },
+ "blocks_phi0.3": {
+  "spec": {
+   "subjects": 20,
+   "trials": 40,
+   "phi": 0.3,
+   "order": "blocks"
+  },
+  "nsim": 1000,
+  "typeI": {
+   "c_int": 0.13,
+   "c_slope": 0.048,
+   "trial_int": 0.149,
+   "trial_slope": 0.048
+  },
+  "meanLag1ResidualACF": 0.2651896838528374
+ },
+ "blocks_phi0.6": {
+  "spec": {
+   "subjects": 20,
+   "trials": 40,
+   "phi": 0.6,
+   "order": "blocks"
+  },
+  "nsim": 1000,
+  "typeI": {
+   "c_int": 0.247,
+   "c_slope": 0.04,
+   "trial_int": 0.319,
+   "trial_slope": 0.05
+  },
+  "meanLag1ResidualACF": 0.5534351496640373
+ },
+ "halves_phi0": {
+  "spec": {
+   "subjects": 20,
+   "trials": 40,
+   "phi": 0,
+   "order": "halves"
+  },
+  "nsim": 1000,
+  "typeI": {
+   "c_int": 0.059,
+   "c_slope": 0.039,
+   "trial_int": 0.05,
+   "trial_slope": 0.036
+  },
+  "meanLag1ResidualACF": -0.02519651275611883
+ },
+ "halves_phi0.3": {
+  "spec": {
+   "subjects": 20,
+   "trials": 40,
+   "phi": 0.3,
+   "order": "halves"
+  },
+  "nsim": 1000,
+  "typeI": {
+   "c_int": 0.16,
+   "c_slope": 0.047,
+   "trial_int": 0.149,
+   "trial_slope": 0.05
+  },
+  "meanLag1ResidualACF": 0.2649812470028951
+ },
+ "halves_phi0.6": {
+  "spec": {
+   "subjects": 20,
+   "trials": 40,
+   "phi": 0.6,
+   "order": "halves"
+  },
+  "nsim": 1000,
+  "typeI": {
+   "c_int": 0.313,
+   "c_slope": 0.043,
+   "trial_int": 0.319,
+   "trial_slope": 0.046
+  },
+  "meanLag1ResidualACF": 0.5529924880355933
+ }
+}

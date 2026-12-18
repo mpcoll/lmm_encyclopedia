@@ -1,0 +1,257 @@
+---
+description: Residual autocorrelation in mixed models of trial-by-trial data - the within-participant ACF of the residuals, when serial dependence biases the tests (blocked conditions, time trends) and when it does not (randomized trials), and the remedies - random slopes, time trends, AR(1) residuals in nlme and glmmTMB.
+status: draft
+updated: 2026-12-18
+---
+import AutocorrDemo from '../../../components/demos/diagnostics/AutocorrDemo.tsx';
+
+<TLDR>
+Trials close in time are often more alike than trials far apart: attention drifts, fatigue builds up, strategies
+change. A mixed model with only random intercepts assumes that, once each participant's mean is accounted for, the
+trials are independent. Check this with the **<Term id="autocorrelation">autocorrelation</Term> function (ACF) of the conditional residuals within
+participants**: the correlation of each residual with the one 1, 2, 3… trials later, pooled over participants. Whether
+autocorrelation matters depends on **how the predictor of interest is laid out in time**. With conditions randomized
+over trials it hardly matters. With conditions in **blocks or halves**, slow drifts masquerade as condition effects
+and the false-positive rate climbs (to 25% with blocks of 10 trials and 31% with two halves, in our simulations with a
+lag-1 correlation of 0.6), unless the model has a **random slope for condition**, which brought it back to 4–5%. **Effects of time itself** (trial number,
+session) are always confounded with drifts: add a random slope for time or model the correlation directly, with an
+AR(1) residual structure (nlme, glmmTMB; R only).
+</TLDR>
+
+## Intuition
+
+Picture one participant's residuals in time order. If the noise were independent, they would jump around zero without
+memory. With autocorrelation, they wander: a run of slow trials, then a run of fast ones. The ACF puts a number on
+this: at lag 1 it is the correlation between each residual and the next, at lag 2 between residuals two trials apart,
+and so on. For independent noise, all lags are near 0 (within a band of about ±2/√N for N residuals); for the common
+first-order autoregressive (AR(1)) process, the correlation is φ at lag 1, φ² at lag 2, and decays.
+
+Why it matters is easiest to see with blocked conditions. If a participant does 10 trials of A, then 10 of B, a slow
+drift that happens to be up during the B block looks exactly like an effect of B. The model with independent trials
+thinks the 10 trials of a block are 10 independent pieces of evidence, when they share the drift; it underestimates the
+uncertainty of the block difference. With randomized trials, the drift goes up and down under both conditions alike and
+cancels out of the comparison.
+
+<Demo
+  title="Serial dependence, and when it produces false positives"
+  todo="Start with φ = 0.5 and Blocks of 10 trials: compare the ACF bars with the grey band and the dashed line, and look at the runs in the three participants' residuals. Press Run 100 experiments. Then switch to Randomized trials and run again, then to Two halves. Finally set φ to 0 and run once more."
+  insight="Autocorrelated noise produces slow drifts. When conditions also change slowly (blocks, halves), the model with only random intercepts mistakes drifts for condition effects; a random slope for condition absorbs much of this. A trend over trials is confounded with drift whatever the order of conditions. With randomized trials the test of condition is unaffected."
+  caption="16 simulated participants × 40 trials in time order. True model: RT = 500 + participant intercept (SD 60 ms) + noise, where the noise follows an AR(1) process within each participant with lag-1 correlation φ and SD 100 ms; there is no true effect of condition or of time. Condition c = ±0.5, 20 trials each, in a random order (fixed for each participant), alternating in blocks of 10 trials, or in two halves; the starting condition alternates between participants. trial is the trial number, centred and divided by 40. The model y ~ c + trial + (1 | subj) is fitted by REML in your browser. ACF: of its conditional residuals, pooled within participants as in nlme's ACF(), with the approximate 95% band ±1.96/√640 for no autocorrelation (grey) and the true autocorrelation of the noise, φ^lag (dashed). The experiments simulate 100 new datasets and also fit y ~ c + trial + (1 + c | subj); Satterthwaite t tests; rates with 95% Wilson intervals."
+>
+  <AutocorrDemo client:visible />
+</Demo>
+
+**What to look for.**
+
+- **The ACF.** With φ = 0.5, the bar at lag 1 is near 0.5 and the next ones decay, roughly following the dashed line,
+  then fall slightly below it. With φ = 0, the bars scatter within the band, a little below zero on average (see the
+  math below).
+- **The experiments.** In blocks, the test of condition in the random-intercept model rejects far more often than 5%;
+  with a random slope for condition, much less so. The test of the time trend is liberal in every order. With
+  randomized trials, both tests of condition stay near 5%.
+
+## How much it matters, by simulation
+
+1,000 simulated experiments per setting (data/sims/autocorrelation.sim.ts), 20 participants × 40 trials, the same data
+model as the demo and no true effects. Rates of p < 0.05; with 1,000 experiments a true 5% is estimated within about
+±1.4 percentage points.
+
+| Order of conditions | φ | Condition, `(1 \| subj)` | Condition, `(1 + c \| subj)` | Time trend, `(1 \| subj)` | Time trend, `(1 + trial \| subj)` | Mean lag-1 ACF of residuals |
+|---|---|---|---|---|---|---|
+| Randomized | 0 | 5.4% | 4.1% | 5.4% | 3.6% | −0.02 |
+| Randomized | 0.3 | 5.5% | 4.0% | 15.1% | 5.0% | 0.27 |
+| Randomized | 0.6 | 4.3% | 3.1% | 31.4% | 5.0% | 0.55 |
+| Blocks of 10 | 0 | 4.8% | 3.3% | 5.0% | 3.4% | −0.03 |
+| Blocks of 10 | 0.3 | 13.0% | 4.8% | 14.9% | 4.8% | 0.27 |
+| Blocks of 10 | 0.6 | 24.7% | 4.0% | 31.9% | 5.0% | 0.55 |
+| Two halves | 0 | 5.9% | 3.9% | 5.0% | 3.6% | −0.03 |
+| Two halves | 0.3 | 16.0% | 4.7% | 14.9% | 5.0% | 0.26 |
+| Two halves | 0.6 | 31.3% | 4.3% | 31.9% | 4.6% | 0.55 |
+
+The pattern is clear-cut. **Randomized trials:** the test of condition is unaffected by autocorrelation, with or
+without a random slope (4.3% and 3.1% at φ = 0.6). **Blocks and halves:** in the model with only a random intercept,
+the false-positive rate for condition rises with φ, to 13.0% and 16.0% at φ = 0.3 and to 24.7% and 31.3% at φ = 0.6;
+the slower the conditions alternate, the worse. With a random slope for condition it stays between 3.3% and 4.8% in
+every setting. **Time trend:** whatever the order of conditions, the test of the trial effect is liberal in the
+random-intercept model (about 15% at φ = 0.3 and 31–32% at φ = 0.6), and a random slope for trial brings it back to
+5%. The mean lag-1 autocorrelation of the conditional residuals is a little below φ: slightly negative (−0.02 to −0.03)
+for independent noise, 0.26 to 0.27 for φ = 0.3, and 0.55 for φ = 0.6.
+
+So in these designs the random slope of the predictor being tested, the term that a
+[maximal random-effects structure](../../specification/random-slopes/) includes anyway, was enough. The AR(1) structure
+is the more direct model, and becomes necessary when the predictor has no random slope to absorb the drift (a
+between-participant effect measured repeatedly over time) or when the serial correlation itself is of interest.
+
+<TheMath>
+**The AR(1) process.** Within participant $j$, the noise of trial $t$ is
+$\varepsilon_{jt} = \phi\,\varepsilon_{j,t-1} + \eta_{jt}$ with independent $\eta_{jt} \sim \mathcal N(0, \sigma^2(1-\phi^2))$,
+so that $\mathrm{Var}(\varepsilon_{jt}) = \sigma^2$ and $\mathrm{Corr}(\varepsilon_{jt}, \varepsilon_{j,t+k}) = \phi^{k}$.
+The model's residual covariance becomes $\sigma^2\mathbf R_j$ with $(\mathbf R_j)_{ts} = \phi^{|t-s|}$ instead of
+$\sigma^2\mathbf I$ <Cite id="pinheiro2000" />.
+
+**The empirical ACF.** With conditional residuals $r_{jt}$ in time order, the pooled within-participant
+autocorrelation at lag $k$ (as computed by nlme's `ACF()`) is
+
+$$
+\hat\rho(k) = \frac{\sum_j \sum_{t} r_{jt}\, r_{j,t+k} \,/\, N(k)}{\sum_j \sum_t r_{jt}^2 \,/\, N},
+$$
+
+where $N(k)$ is the number of pairs at lag $k$ and $N$ the number of residuals. Under independence, $\hat\rho(k)$ is
+approximately normal with SD $1/\sqrt N$, which gives the band $\pm 1.96/\sqrt N$. Two caveats. Conditional residuals
+are centred within each participant by the random intercept, which makes them slightly negatively correlated even for
+independent noise, by about $-1/(T-1)$ for $T$ trials per participant ($-0.026$ for 40 trials: compare the rows with φ = 0
+in the table). And when the noise drifts, the random intercept and any random slopes absorb part of the drift, so the
+residual ACF underestimates the true one at higher lags.
+
+**Why the layout in time matters.** The difference between two conditions within a participant is a contrast
+$\mathbf a^\top \boldsymbol\varepsilon_j$ of the noise. Its variance is $\sigma^2\mathbf a^\top\mathbf R_j\mathbf a$,
+which the model replaces by $\sigma^2\mathbf a^\top\mathbf a$. For a randomized order, $\mathbf a$ alternates sign
+irregularly and positive correlations between neighbours largely cancel; for blocks or halves, neighbours share a sign,
+the cross-products add up, and the true variance is several times the assumed one. A random slope for condition adds a
+participant-specific condition effect with its own variance, which (estimated from the data) soaks up the extra
+variance of the block differences; that is why it protects the test of condition, but it also means the slope variance
+estimate partly reflects drift rather than true differences in the effect. A linear time trend is the extreme case of a
+slowly varying contrast, so its test is the most affected.
+</TheMath>
+
+<Choosing>
+- **Assumes:** trials (or sessions) in a known time order with roughly equal spacing for the ACF and AR(1); for unequal
+  spacing, a continuous-time structure (nlme's `corCAR1`, glmmTMB's `ou()`).
+- **Use it when:** conditions were blocked or alternated slowly; you test effects of time (learning, fatigue, session);
+  the data are long series per participant (many sessions, experience sampling, physiology); or the residual plots
+  per participant show runs.
+- **It fails when:** the series are short (with 10 trials per participant, φ is hard to estimate and the ACF is
+  dominated by the centring bias); or the dependence is a trend rather than a stationary process, which an AR(1)
+  absorbs badly. Model the trend first.
+- **Alternatives:** a random slope for condition (protects the test of condition in blocked designs); a fixed and
+  random effect of time ([time, order and learning](../../design/time-and-order/)); AR(1) or other
+  [residual correlation structures](../../beyond-gaussian/residual-structures/); smooths of time in a GAMM; designing
+  the problem away by randomizing the order of conditions.
+</Choosing>
+
+<Decisions>
+| Decision | Recommended default | Trade-off |
+|---|---|---|
+| When to check | Whenever the data have a time order: plot the ACF of the conditional residuals of the final model | The ACF is noisy with few trials per participant |
+| Randomized trial-level conditions | No action for the test of condition, if the ACF shows only modest autocorrelation | Standard errors of time-related effects are still affected |
+| Blocked or slowly alternating conditions | Include the random slope for condition; add a time trend if one is plausible | The slope variance then mixes true differences between participants with drift |
+| Effects of time | Fixed and random slope for time; an AR(1) residual structure if the ACF stays high | AR(1) models need R (nlme, glmmTMB, brms); pymer4 and lme4 cannot fit them |
+| AR(1) or random slopes | Compare by AIC or a likelihood-ratio test with the same fixed effects (REML); report both if the conclusions differ | The two describe different dependence: slow drifts that persist (AR(1)) vs participant-specific trends (slopes) |
+| Unequal spacing, gaps | Continuous-time AR(1) (`corCAR1` in nlme, `ou()` in glmmTMB) with the time stamps | Trial numbers ignore breaks between blocks |
+</Decisions>
+
+<Pitfalls>
+- **Computing the ACF over the whole dataset in row order.** Residuals of one participant followed by the next produce
+  a spurious correlation at the boundaries and mix two different things; compute it within participants, in time order.
+- **Ignoring autocorrelation because the condition was randomized, then testing a time effect.** Randomization
+  protects the condition contrast, not the trend over trials.
+- **Expecting the ACF of conditional residuals to be zero under independence.** It is slightly negative (about
+  −1/(T − 1)); a lag-1 value of −0.03 with 40 trials per participant is no sign of a problem.
+- **Fitting an AR(1) to a trend.** A learning curve produces a high, slowly decaying ACF; an AR(1) treats it as noise.
+  Model the trend (a fixed effect of time, with a random slope) and check the ACF again.
+- **Forgetting the order within sessions.** If trials were collected in several sessions or blocks with breaks, use
+  `form = ~ trial | subj/session` or the time stamps so that the correlation does not run across the break.
+</Pitfalls>
+
+## Code
+
+Simulate the demo's design with conditions in blocks of 10 and AR(1) noise (φ = 0.5), fit the model with independent
+trials, and compute the within-participant ACF of its residuals. Python's pymer4 (like lme4) cannot fit residual
+correlation structures, so the Python code stops at the diagnosis; the remedies in Python are the random slopes and
+time trends above, or the R models through rpy2. In R, nlme's `ACF()` computes the same pooled ACF, `corAR1()` adds an
+AR(1) structure, and glmmTMB's `ar1()` fits the same model.
+
+<CodeTabs>
+
+```python
+import numpy as np
+import polars as pl
+from pymer4.models import lmer
+
+# 16 participants x 40 trials in blocks of 10 (AAAAAAAAAABBBBBBBBBB...), no true effect of condition or time;
+# the noise is AR(1) within each participant: lag-1 correlation 0.5, SD 100 ms
+rng = np.random.default_rng(5)
+n_subj, n_trial, phi = 16, 40, 0.5
+rows = []
+for s in range(n_subj):
+    e = np.empty(n_trial)
+    e[0] = rng.normal(0, 100)
+    for t in range(1, n_trial):
+        e[t] = phi * e[t - 1] + rng.normal(0, 100 * np.sqrt(1 - phi**2))
+    c = np.where((np.arange(n_trial) // 10) % 2 == s % 2, -0.5, 0.5)   # half the participants start with B
+    u0 = rng.normal(0, 60)
+    rows += [{"subj": f"p{s + 1:02d}", "trial": t + 1, "c": c[t], "y": 500 + u0 + e[t]} for t in range(n_trial)]
+df = pl.DataFrame(rows).with_columns(trial_c=(pl.col("trial") - 20.5) / 40)
+
+model = lmer("y ~ c + trial_c + (1 | subj)", data=df)
+model.fit()
+print(model.result_fit.select("term", "estimate", "std_error", "p_value"))
+
+# Autocorrelation of the conditional residuals within participants, pooled over participants (as nlme's ACF)
+r = df.with_columns(resid=model.data["resid"]).sort("subj", "trial")
+groups = [g["resid"].to_numpy() for _, g in r.group_by("subj", maintain_order=True)]
+var = sum((g**2).sum() for g in groups) / sum(len(g) for g in groups)
+for lag in range(1, 6):
+    pairs = sum(len(g) - lag for g in groups)
+    acf = sum((g[lag:] * g[:-lag]).sum() for g in groups) / pairs / var
+    print(f"lag {lag}: {acf:.2f}")
+print(f"band for no autocorrelation: +/- {1.96 / np.sqrt(len(r)):.2f}")
+```
+
+```r
+library(nlme)
+library(glmmTMB)
+
+# 16 participants x 40 trials in blocks of 10 (AAAAAAAAAABBBBBBBBBB...), no true effect of condition or time;
+# the noise is AR(1) within each participant: lag-1 correlation 0.5, SD 100 ms
+set.seed(5)
+d <- expand.grid(trial = 1:40, subj = 1:16)
+d$c <- ifelse((d$trial - 1) %/% 10 %% 2 == d$subj %% 2, -0.5, 0.5)     # half the participants start with B
+e <- unlist(lapply(1:16, function(s) as.numeric(arima.sim(list(ar = 0.5), 40, sd = 100 * sqrt(1 - 0.5^2)))))
+d$y <- 500 + rep(rnorm(16, 0, 60), each = 40) + e
+d$subj <- factor(sprintf("p%02d", d$subj))
+d$trial_c <- (d$trial - 20.5) / 40
+
+# The model without serial correlation, and the autocorrelation of its residuals within participants
+m0 <- lme(y ~ c + trial_c, random = ~ 1 | subj, data = d, method = "REML")
+summary(m0)$tTable
+ACF(m0, maxLag = 5)
+plot(ACF(m0, maxLag = 10), alpha = 0.05)             # dashed lines: approximate 95% band for no autocorrelation
+
+# AR(1) residuals within participant, in trial order
+m1 <- update(m0, correlation = corAR1(form = ~ trial | subj))
+summary(m1)$tTable
+intervals(m1, which = "var-cov")$corStruct           # estimated lag-1 correlation
+anova(m0, m1)                                        # same fixed effects, REML: a likelihood-ratio test of phi
+
+# The same with glmmTMB: ar1() needs a factor of equally spaced time points
+d$time <- factor(d$trial)
+m2 <- glmmTMB(y ~ c + trial_c + (1 | subj) + ar1(time + 0 | subj), data = d, REML = TRUE)
+summary(m2)$coefficients$cond
+```
+
+</CodeTabs>
+
+In our Python run, the residual ACF was 0.47 at lag 1, then 0.18, 0.14, 0.07 and −0.04 at lags 2 to 5, against a band
+of ±0.08. In R, `ACF()` gave 0.48, 0.22, 0.09, 0.00 and −0.08. Adding the AR(1) structure estimated φ at 0.52 (95% CI
+0.45 to 0.59) and improved the fit decisively (likelihood ratio 181.8, 1 df). It also widened the standard errors: for
+the condition from 8.1 to 11.3 ms, for the time trend from 14.0 to 23.8 ms. glmmTMB's `ar1()` gave practically the same
+estimates as nlme (SE of the condition effect 11.35 ms).
+
+<Reporting>
+Say whether and how you checked for serial dependence, and what you did:
+
+> *"Conditions alternated in blocks of 10 trials. The autocorrelation function of the within-participant residuals
+> showed positive serial dependence (lag 1: 0.48), so we added a first-order autoregressive residual structure within
+> participants (nlme, corAR1; estimated φ = 0.52, 95% CI [0.45, 0.59]), which improved the fit (likelihood ratio = 181.8,
+> df = 1, p < .001)."*
+
+If the ACF showed nothing of note, a sentence saying so is enough.
+</Reporting>
+
+<References
+  ids={['pinheiro2000']}
+  notes={{
+    pinheiro2000: 'The nlme book: within-group correlation structures (corAR1, corCAR1, corARMA and others), the ACF of the residuals and how to choose between structures.',
+  }}
+/>

@@ -154,4 +154,46 @@ export const glossary: Record<string, GlossaryEntry> = {
       'A fit in which the estimated random-effects covariance matrix is on the boundary of its space: a variance estimated at zero or a correlation at ±1.',
     see: 'estimation/singular-fits',
   },
+  emm: {
+    term: 'Estimated marginal means (EMMs)',
+    definition:
+      'Model-based predicted means for each level (or combination of levels) of some factors, averaged with equal weights over the levels of the other factors and computed at fixed values of covariates; also called least-squares means. Contrasts between them answer questions such as "do conditions A and B differ?".',
+    see: 'inference/emmeans-contrasts',
+  },
+  tost: {
+    term: 'Two one-sided tests (TOST)',
+    definition:
+      'An equivalence test: the effect is declared smaller than a pre-specified bound Δ if it is significantly above −Δ and significantly below +Δ, which at α = .05 is the same as the 90% confidence interval lying inside (−Δ, +Δ).',
+    see: 'inference/equivalence',
+  },
+  heteroscedasticity: {
+    term: 'Heteroscedasticity',
+    definition:
+      'Unequal variances: the residual spread differs between conditions, groups or levels of the fitted values, while the model assumes one residual variance for all observations.',
+    see: 'diagnostics/residuals',
+  },
+  'scaled-residuals': {
+    term: 'Scaled (simulation-based) residuals',
+    definition:
+      'For each observation, the share of responses simulated from the fitted model that fall below the observed value (with ties broken at random). Uniform between 0 and 1 when the model is right, for any outcome distribution; the residuals of the DHARMa package.',
+    see: 'diagnostics/simulated-residuals',
+  },
+  'cooks-distance': {
+    term: "Cook's distance",
+    definition:
+      'How far the fixed-effect estimates move when one observation, or one whole participant or item, is left out, measured in the metric of their covariance matrix. Large values flag influential units.',
+    see: 'diagnostics/influence',
+  },
+  autocorrelation: {
+    term: 'Autocorrelation',
+    definition:
+      'Correlation between the residuals of observations close in time within the same unit, such as consecutive trials of a participant; the first-order autoregressive (AR(1)) model has correlation φ at lag 1, φ² at lag 2, and so on.',
+    see: 'diagnostics/autocorrelation',
+  },
+  'predictive-check': {
+    term: 'Predictive check',
+    definition:
+      'Comparing the observed data with datasets simulated from the fitted model (the posterior predictive distribution in a Bayesian analysis), through plots and test statistics that target features the model might get wrong.',
+    see: 'diagnostics/posterior-predictive',
+  },
 };

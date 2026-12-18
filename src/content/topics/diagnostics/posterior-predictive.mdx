@@ -1,0 +1,257 @@
+---
+description: Predictive checks for mixed models - simulate new datasets from the fitted model (lme4 or pymer4 simulate, or the posterior predictive distribution in brms and bambi), compare them with the data in density overlays and with test statistics chosen to target what the model might get wrong.
+status: draft
+updated: 2026-12-18
+---
+import PredictiveCheckDemo from '../../../components/demos/diagnostics/PredictiveCheckDemo.tsx';
+
+<TLDR>
+A fitted model is a machine for generating data. A **<Term id="predictive-check">predictive check</Term>** runs the machine: simulate many datasets from
+the fitted model and ask whether the real data look like one of them. Compare whole distributions (an overlay of the
+observed density on simulated ones) and, more sharply, **test statistics** chosen to target the assumptions you doubt:
+the skewness of response times, the share of very slow responses, how much participants differ in variability, the
+number of zeros in a count. Statistics the model fits directly, such as the mean of each condition, are reproduced
+by construction and tell you nothing. In a frequentist model, simulate with `simulate()` (lme4, pymer4) from the
+estimated parameters; in a Bayesian model, the **posterior predictive** distribution also carries the parameter
+uncertainty (`pp_check()` in brms, `model.predict(kind="response")` in bambi). A statistic far in the tail of its
+simulated distribution is a misfit; whether it matters depends on the question.
+</TLDR>
+
+## Intuition
+
+Residual plots check one assumption at a time, at the level of single observations. A predictive check asks a broader
+question: **could this model have produced these data?** If the model is right, the observed dataset is one draw from
+the same process as the simulated ones, and any feature of the data (its shape, its extremes, how participants differ)
+should fall within the range of the simulated datasets. If the observed value of some feature sits beyond almost all
+simulations, the model does not capture that feature.
+
+The power of the method is that you choose the feature. A density overlay is a good first look, but it compresses
+everything into one distribution and hides what happens within participants or conditions. A statistic aimed at a
+specific doubt can reveal a misfit that the overlay hides, as the demo shows.
+
+<Demo
+  title="Simulate from the fitted model, compare with the data"
+  todo="Start with Gaussian LMM on RT and Skewness: compare the observed RT distribution (dark) with the simulated ones, and the observed skewness with its 200 simulated values. Try Share > 1000 ms and Fastest RT. Then switch to Gaussian LMM on log RT and go through the statistics again, ending with Spread of participant SDs. Press New dataset a few times."
+  insight="The normal model on RT reproduces the mean and the overall spread, but not the shape: its simulations are symmetric, and their fastest responses are negative. The model on log RT captures the shape, and the overlay looks fine. But it gives every participant the same variability on the log scale, and the spread of the participants' SDs in the data is larger than in most simulations: a statistic aimed at one assumption finds what the overlay hides."
+  caption="20 simulated participants × 40 trials, alternating between conditions A (c = −0.5) and B (c = +0.5). True model: RT = exp(6.3 + participant intercept (SD 0.15) + 0.08 × c + sⱼ × z), z standard normal, where participant j's noise SD on the log scale is sⱼ = 0.28 × exp(0.3 × wⱼ), wⱼ standard normal: log-normal RTs, with participants that differ in variability. The model y ~ c + (1 | subj) with normal noise is fitted by REML in your browser to RT or to log RT. 200 datasets are simulated from the fitted model with new participants each time (as lme4's simulate()); simulations of log RT are transformed back with exp. Densities: Gaussian kernel with the bandwidth from Silverman's rule of thumb on the observed RTs, 30 simulated datasets shown. Share ≥ observed: the share of the 200 simulated statistics at or above the observed one."
+>
+  <PredictiveCheckDemo client:visible />
+</Demo>
+
+**What to look for.**
+
+- **Shape.** With the normal model on RT, the simulated densities are bell-shaped while the observed one has a long
+  right tail; the observed skewness lies far beyond all simulated values (which scatter around 0), and the fastest RT
+  of most simulated datasets is below zero. For the first dataset, the share of RTs above 1000 ms falls within the simulated
+  range: a wrong model can pass a check that is not aimed at its weakness.
+- **What the overlay misses.** With the model on log RT, the overlay looks right and the skewness is within the
+  simulated range. The spread of the participants' SDs is not: the model has one residual SD for everyone, the data
+  do not. That is a [location-scale](../../beyond-gaussian/location-scale/) question, invisible in the pooled
+  distribution.
+- **Not every statistic matters.** A misfit in the spread of participant SDs barely affects the fixed effect of
+  condition; it matters if the question is about variability, or for predictions for single participants.
+
+<TheMath>
+Let $T(\mathbf y)$ be a test statistic, any function of the data. The frequentist (plug-in) predictive distribution
+simulates $\tilde{\mathbf y} \sim p(\tilde{\mathbf y} \mid \hat{\boldsymbol\theta})$ from the estimated parameters; the
+Bayesian posterior predictive distribution averages over the posterior,
+
+$$
+p(\tilde{\mathbf y} \mid \mathbf y) = \int p(\tilde{\mathbf y} \mid \boldsymbol\theta)\, p(\boldsymbol\theta \mid \mathbf y)\, d\boldsymbol\theta ,
+$$
+
+simulated by drawing one dataset per posterior draw. The check compares $T(\mathbf y)$ with the distribution of
+$T(\tilde{\mathbf y})$, and can be summarized by the predictive p-value
+
+$$
+p_T = \Pr\big(T(\tilde{\mathbf y}) \ge T(\mathbf y)\big),
+$$
+
+the share of simulations at least as large as the observed value. <Cite id="rubin1984" narrative /> set out this
+Bayesian check of model fit; <Cite id="gabry2019" narrative /> show how to use it graphically, with density overlays and
+histograms of test statistics as in the demo, as part of a Bayesian workflow.
+
+**What is simulated.** For a mixed model there are three levels of novelty:
+
+| Simulation | lme4 / pymer4 | brms / bambi | Checks |
+|---|---|---|---|
+| New noise, same participants | `simulate(fit, re.form = NULL)`, `simulate(use_rfx=True)` | the default posterior predictive | The observation-level model, given each participant's effects |
+| New noise and new participants | `simulate(fit)` (default, `re.form = NA`), `simulate(use_rfx=False)` | predictions for new participant labels (`allow_new_levels = TRUE` in brms; new groups in `data=` in bambi) | Also the random-effect distribution, and statistics about the participants |
+| Also new parameters | a parametric bootstrap, or draws from the estimates' sampling distribution | built in: one draw of the parameters per dataset | Also the uncertainty in the estimates |
+
+Choose the level to suit the statistic. The spread of participants' mean RTs is close to the data by construction
+when the participants' fitted effects are kept; to check whether the model's participant variance is right, simulate
+new participants.
+
+**Choosing statistics.** Good test statistics are (1) relevant to the conclusions, (2) not fitted directly by the
+model, and (3) sensitive to a specific alternative: the minimum and maximum for tails and bounds, the skewness for
+shape, the proportion of zeros or of extreme values, the SD of per-participant SDs for unequal variability, the lag-1
+autocorrelation of residuals for serial dependence, the per-condition variance for heteroscedasticity.
+
+**Why the p-values are conservative.** The data were used to fit the model, so the simulations are drawn towards them:
+under a correct model, predictive p-values cluster around 0.5 rather than being uniform, and a p of 0.04 is stronger
+evidence of misfit than the number suggests. Use them as a descriptive measure of how surprising a feature is, not as
+a test with a known error rate. ([Simulated residuals](../simulated-residuals/) are the same idea applied to each
+observation separately.)
+</TheMath>
+
+<Choosing>
+- **Assumes:** a model you can simulate from (all frequentist and Bayesian mixed models here), and enough simulations
+  for the tail you care about (200 for a rough look; more for statistics near the edge of the simulated range).
+- **Use it when:** you want to know whether the model reproduces the features of the data that matter for your
+  question, especially beyond normal models: RT distributions, bounded or count outcomes, variability between
+  participants, ceiling effects. In a Bayesian analysis it is part of the standard workflow, after the
+  [prior predictive check](../../bayesian/prior-predictive/).
+- **It fails when:** the statistic is one the model fits by construction (the mean per condition in an LMM; the
+  overall mean of a Poisson GLMM), or when the check is read as a significance test. A model can pass every check you
+  thought of and still be wrong about something you did not check.
+- **Alternatives:** [residual plots](../residuals/) and [simulated residuals](../simulated-residuals/) for
+  observation-level checks; comparing the model with an expanded one (adding the feature that the check suggests is
+  missing) and seeing whether the conclusions change.
+</Choosing>
+
+<Decisions>
+| Decision | Recommended default | Trade-off |
+|---|---|---|
+| Frequentist or Bayesian simulation | Whichever matches the model you report | Plug-in simulations ignore the uncertainty in the estimates, which makes them slightly too narrow with few participants |
+| Same or new participants | New participants for statistics about participants; the same for observation-level statistics | With the same participants, participant-level statistics match the data by construction |
+| Statistics | The density overlay first, then 2–4 statistics aimed at your doubts and at what matters for the conclusions | Checking many statistics finds misfits by chance; choose them before looking, or report all |
+| Grouped checks | Repeat the key statistic by condition (bayesplot's `ppc_stat_grouped()`) | Small groups make each check noisy |
+| Number of simulated datasets | 200–1000 for statistics; 30–50 curves in an overlay | More curves only blur the overlay |
+| A misfit is found | Expand the model in the direction it points (a log or shifted log-normal model for skew; a [location-scale model](../../beyond-gaussian/location-scale/) for unequal variability) and see whether the conclusions change | A more complex model can be harder to fit and to explain; a misfit irrelevant to the question can be reported and left |
+</Decisions>
+
+<Pitfalls>
+- **Checking the mean.** The fitted model reproduces the condition means almost exactly, so a predictive check on them
+  always passes. Choose statistics the model does not fit directly.
+- **Stopping at the density overlay.** A pooled overlay can look perfect while participants, conditions or tails are
+  wrong, as in the demo.
+- **Reading the predictive p-value as a test.** It is conservative and has no fixed error rate. A statistic far beyond
+  the simulations is informative; one at p = 0.2 is not evidence that the model is right.
+- **Simulating the same participants and checking participant-level statistics.** The fitted effects of each
+  participant are kept, so between-participant statistics match by construction. Simulate new participants.
+- **Forgetting the transformation.** If the model is fitted to log RT, back-transform the simulations before comparing
+  them with RTs, or compare on the log scale; mixing the two scales produces a misfit that is not there.
+</Pitfalls>
+
+## Code
+
+Simulate log-normal RTs whose variability differs between participants, fit a normal LMM to RT and to log RT, and
+compare the observed skewness and the spread of participant SDs with 200 datasets simulated with new participants. In
+Python, pymer4's `simulate()` calls lme4's; the Bayesian version uses bambi's posterior predictive distribution (with
+the same participants, its default). In R, bayesplot draws the overlay and the statistic histograms from any matrix of
+simulated datasets; with a brms model, `pp_check(fit, type = "dens_overlay")` and `pp_check(fit, type = "stat", stat =
+"sd")` give the same plots from the posterior predictive distribution (not run here: brms was not installed).
+
+<CodeTabs>
+
+```python
+import numpy as np
+import polars as pl
+from scipy import stats
+from pymer4.models import lmer
+
+# 20 participants x 40 trials of log-normal RTs; participants differ in how variable they are
+rng = np.random.default_rng(7)
+n_subj, n_trial = 20, 40
+subj = np.repeat(np.arange(n_subj), n_trial)
+c = np.tile([-0.5, 0.5], n_subj * n_trial // 2)
+scale = 0.28 * np.exp(0.3 * rng.normal(size=n_subj))
+rt = np.exp(6.3 + rng.normal(0, 0.15, n_subj)[subj] + 0.08 * c + scale[subj] * rng.normal(size=subj.size))
+df = pl.DataFrame({"rt": rt, "log_rt": np.log(rt), "c": c, "subj": [f"p{s:02d}" for s in subj]})
+
+
+def sd_of_sds(y):                                   # how much participants differ in their variability
+    return pl.DataFrame({"y": y, "subj": df["subj"]}).group_by("subj").agg(pl.col("y").std())["y"].std()
+
+
+def check(sims, observed, statistic, name):
+    s = np.array([statistic(sims[:, k]) for k in range(sims.shape[1])])
+    obs = statistic(observed)
+    print(f"{name}: observed {obs:.2f}, simulated 95% range {np.quantile(s, 0.025):.2f} to "
+          f"{np.quantile(s, 0.975):.2f}, share of simulations >= observed {np.mean(s >= obs):.3f}")
+
+
+for response, back in (("rt", lambda v: v), ("log_rt", np.exp)):
+    model = lmer(f"{response} ~ c + (1 | subj)", data=df)
+    model.fit()
+    # 200 new datasets with new participants (re.form = NA), back on the RT scale
+    sims = back(model.simulate(nsim=200, use_rfx=False, seed=1).to_numpy())
+    print(f"Model for {response}")
+    check(sims, rt, stats.skew, "  skewness of RT")
+    check(sims, rt, sd_of_sds, "  SD of the participants' RT SDs")
+
+# Bayesian version (bambi): the posterior predictive distribution, then the same statistics
+import arviz as az
+import bambi as bmb
+
+bmodel = bmb.Model("log_rt ~ c + (1 | subj)", df.to_pandas())
+idata = bmodel.fit(draws=1000, chains=4, random_seed=1)
+bmodel.predict(idata, kind="response", random_seed=1)            # adds posterior_predictive["log_rt"]
+pp = np.exp(idata.posterior_predictive["log_rt"].stack(sample=("chain", "draw")).to_numpy())  # n_obs x 4000
+check(pp, rt, stats.skew, "  skewness of RT (bambi)")
+check(pp, rt, sd_of_sds, "  SD of the participants' RT SDs (bambi)")
+az.plot_ppc_dist(idata, num_samples=50)                           # density overlay, on the log scale
+```
+
+```r
+library(lme4)
+library(bayesplot)
+
+# 20 participants x 40 trials of log-normal RTs; participants differ in how variable they are
+set.seed(7)
+d <- data.frame(subj = factor(rep(sprintf("p%02d", 1:20), each = 40)), c = rep(c(-0.5, 0.5), 400))
+scale <- 0.28 * exp(0.3 * rnorm(20))
+d$rt <- exp(6.3 + rep(rnorm(20, 0, 0.15), each = 40) + 0.08 * d$c + scale[d$subj] * rnorm(800))
+
+skew <- function(y) mean((y - mean(y))^3) / mean((y - mean(y))^2)^1.5
+sd_of_sds <- function(y) sd(tapply(y, d$subj, sd))   # how much participants differ in their variability
+
+for (model in c("rt", "log(rt)")) {
+  fit <- lmer(as.formula(paste(model, "~ c + (1 | subj)")), data = d)
+  # 200 new datasets with new participants (re.form = NA), back on the RT scale; one row per dataset
+  sims <- t(as.matrix(simulate(fit, nsim = 200, re.form = NA, seed = 1)))
+  if (model == "log(rt)") sims <- exp(sims)
+  for (stat in c("skew", "sd_of_sds")) {
+    s <- apply(sims, 1, get(stat)); obs <- get(stat)(d$rt)
+    cat(sprintf("%s, %s: observed %.2f, simulated 95%% range %.2f to %.2f, share >= observed %.3f\n",
+                model, stat, obs, quantile(s, 0.025), quantile(s, 0.975), mean(s >= obs)))
+  }
+}
+# The plots for the last model, from bayesplot, which takes any matrix of simulated datasets
+ppc_dens_overlay(d$rt, sims[1:50, ])
+ppc_stat(d$rt, sims, stat = "sd_of_sds")
+ppc_stat_grouped(d$rt, sims, group = d$c, stat = "skew")
+```
+
+</CodeTabs>
+
+In our Python run, the observed skewness of RT was 1.04. Under the normal model on RT, the middle 95% of the simulated
+skewness values ran from −0.20 to 0.20; under the model on log RT, from 0.64 to 1.21 (15% of the simulations at or
+above the observed value): the log model gets the shape right. The SD of the participants' RT SDs was 40 ms, against
+a simulated range of 16 to 35 ms under the log model (1% of simulations at or above): participants differ in
+variability more than the model allows. bambi's posterior predictive check gave the same picture (skewness: 9.4% of
+simulations at or above; SD of SDs: 0.2%). The R sample, drawn with a different random-number generator, was more
+extreme (observed skewness 2.52 and SD of SDs 120 ms), and both models failed both checks.
+
+<Reporting>
+Say which checks you made and what they showed, in a sentence or two, with the plots in the supplement:
+
+> *"Predictive checks (200 datasets simulated from the fitted model with new participants) showed that the model of
+> log RT reproduced the shape of the RT distribution, but underestimated how much participants differed in
+> variability (observed SD of the participants' SDs 40 ms; 95% of the simulated values between 16 and 35 ms). Because our question concerned mean RTs, we kept the model;
+> a model with a participant-specific residual SD gave an effect of condition of … ms (95% CI …; Supplement S…)."*
+
+Name the simulation level (same or new participants; plug-in or posterior) and the number of simulated datasets.
+</Reporting>
+
+<References
+  ids={['rubin1984', 'gabry2019', 'gelman2007', 'burkner2017', 'capretto2022']}
+  notes={{
+    rubin1984: 'Posterior predictive checks: comparing the observed data with replications from the posterior predictive distribution.',
+    gabry2019: 'Graphical predictive checks (density overlays, test-statistic histograms, grouped checks) in a Bayesian workflow; the basis of bayesplot.',
+    gelman2007: 'Simulation-based checks of fitted regression and multilevel models, with test statistics chosen for the problem.',
+    burkner2017: 'brms, whose pp_check() method draws the predictive checks of this page for Bayesian mixed models.',
+    capretto2022: 'Bambi, the Python interface used for the Bayesian version of the check.',
+  }}
+/>

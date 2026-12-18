@@ -1,0 +1,220 @@
+---
+description: Checking the random effects of a mixed model - caterpillar plots of the conditional modes with their conditional SDs, QQ plots, why conditional modes look more normal and less spread out than the true effects, and what a non-normal distribution can and cannot reveal.
+status: draft
+updated: 2026-12-18
+---
+import RanefDiagnosticsDemo from '../../../components/demos/diagnostics/RanefDiagnosticsDemo.tsx';
+
+<TLDR>
+The model assumes that the participants' (and items') deviations come from a normal distribution. You cannot see the
+deviations themselves, only their <Term id="blup">conditional modes</Term>, which are shrunk toward zero and blurred
+by trial noise. Plot them anyway: a **caterpillar plot** (sorted conditional modes with ±1.96 conditional SDs) shows
+outlying participants and how precisely each one is known, and a **QQ plot** shows gross departures from normality.
+But read them with the shrinkage in mind: with few trials per participant, the conditional modes look normal whatever
+the true distribution, so a reassuring QQ plot proves little. For the tests of fixed effects, the shape of the
+random-effects distribution matters little; it matters more for statements about individual participants and for
+subgroups the model does not know about.
+</TLDR>
+
+## Intuition
+
+Each conditional mode is a compromise between a participant's own data and the average (the
+[conditional modes](../../estimation/blups/) page explains the arithmetic). Two things follow for diagnostics:
+
+- **Shrinkage compresses.** Conditional modes are less spread out than the true effects, most for participants with
+  little data. Extreme participants are pulled in, so an outlier looks less extreme than it is.
+- **Noise smooths.** Before shrinking, each participant's own mean contains trial noise, which is normal-ish by the
+  central limit theorem. When the noise is large compared with the differences between participants, the conditional
+  modes inherit its shape. A bimodal or skewed population of participants then looks like a normal one.
+
+So a non-normal shape shows up in the conditional modes only when each participant is measured precisely: many
+trials, or small trial noise. The demo lets you vary exactly that.
+
+<Demo
+  title="What the conditional modes can and cannot show"
+  todo="Start with Two subgroups and 10 trials per participant: compare the two QQ plots. Raise Trials per participant to 100, then lower it to 2. Then try One extreme participant at 10 and 100 trials, and press New sample of participants a few times. Untick Show the true effects to see only what you would see in real data."
+  insight="With few trials per participant, the conditional modes look normal and shrunk whatever the true distribution; the subgroups and the outlier appear only when each participant is measured precisely. A normal-looking QQ plot of conditional modes is weak evidence that the random effects are normal."
+  caption="30 simulated participants with the chosen number of trials each. True model: RT = 500 + participant effect + noise (SD 100 ms). Participant effects (SD about 50 ms in every case): normal; two subgroups of 15, 50 × (±0.9 + 0.44 z), i.e. means −45 and +45 ms with SD 22 ms; skewed, 50 × (Exp(1) − 1); or normal with participant p01 set to +200 ms. The model y ~ 1 + (1 | subj) is fitted by REML in your browser; bars are ±1.96 conditional SDs (lme4's condVar). True effects (crosses) are shown as deviations from the estimated intercept."
+>
+  <RanefDiagnosticsDemo client:visible />
+</Demo>
+
+**What to look for.**
+
+- **Two subgroups.** With 100 trials per participant, the QQ plot of the conditional modes shows a step in the middle:
+  a gap between two clusters, as in the QQ plot of the true effects. With 10 trials the step is softened, and with 2
+  it is gone: the conditional modes are a compressed, normal-looking cloud.
+- **One extreme participant.** With many trials, p01 stands out at the top of the caterpillar plot, far from the rest
+  and with an interval that excludes them. With few trials it is pulled most of the way back, and its interval is
+  wide. Whether such a participant changes your conclusions is a question for [influence diagnostics](../influence/).
+- **The spreads.** The SD of the conditional modes is smaller than the estimated between-participant SD, which is
+  itself an estimate of the SD of the true effects. Never use the spread of the conditional modes as the variance
+  component; see [conditional modes](../../estimation/blups/).
+
+<TheMath>
+For a random intercept with $n_j$ observations, residual variance σ² and between-participant variance τ², and
+ignoring the uncertainty in $\hat\beta_0$,
+
+$$
+\hat b_j = w_j\,(b_j + \bar e_j),
+\qquad \bar e_j \sim \mathcal N\!\left(0, \sigma^2/n_j\right),
+\qquad w_j = \frac{\tau^2}{\tau^2 + \sigma^2/n_j}.
+$$
+
+The distribution of the conditional modes is the distribution of the true effects **convolved with a normal noise**
+of variance $\sigma^2/n_j$ and then **scaled down** by $w_j$. The first operation blurs any shape toward the normal;
+the second compresses the spread: $\operatorname{Var}(\hat b_j) = w_j\,\tau^2 < \tau^2$. In the demo, with 10 trials
+per participant, $\sigma^2/n = 1000$ against $\tau^2 = 2500$: the noise SD (32 ms) is a large fraction of the
+spacing between the two subgroups (90 ms), so the gap fills in. With 100 trials the noise SD is 10 ms and the gap
+survives.
+
+**A QQ plot under the model.** If the model is right, the conditional modes are normal with variance
+$\operatorname{Var}(\hat b_j) = \tau^2 - \operatorname{Var}(b_j \mid \mathbf y)$ (the law of total variance; for
+LMMs the conditional variance does not depend on the data). When participants have very different amounts of data,
+these variances differ, and a QQ plot of the raw conditional modes mixes normals of different widths. Dividing each
+by $\sqrt{\hat\tau^2 - \operatorname{Var}(b_j \mid \mathbf y)}$ gives values that should be standard normal if the
+model is right.
+
+**Several random effects per participant.** For intercepts and slopes, the conditional modes of the two are
+correlated (through the estimated correlation and through shrinkage), and each is shrunk by its own amount; plot each
+term separately, and a scatter plot of the two shows the joint distribution, again compressed toward the estimated
+correlation.
+</TheMath>
+
+<Choosing>
+- **Assumes:** a fitted model whose random-effects variances are not at zero (with a [singular fit](../../estimation/singular-fits/),
+  the conditional modes of that term are all zero or perfectly correlated, and say nothing).
+- **Use it when:** you want to see which participants or items are unusual, whether there are clusters of them,
+  and how precisely each is known; and before reporting anything about individual participants.
+- **It fails when:** participants have few observations (the conditional modes reflect the normal assumption more
+  than the data); there are few participants (a QQ plot of 10 points shows almost nothing).
+- **Alternatives:** look at the **raw data per participant** (means, or slopes from a separate regression per
+  participant), which are noisy but not shrunk; [influence diagnostics](../influence/) for single participants;
+  a model with a participant-level covariate that might explain the clusters; models with non-normal random effects
+  (heavy-tailed random effects in brms with `(1 | gr(subj, dist = "student"))`; mixtures of normals, the
+  "heterogeneity model" of <Cite id="verbeke1996" narrative />).
+</Choosing>
+
+<Decisions>
+| Decision | Recommended default | Trade-off |
+|---|---|---|
+| Plot | Caterpillar plot of each random-effect term with ±1.96 conditional SDs, and a QQ plot | The conditional SDs treat the estimated variances and fixed effects as known, so the intervals are slightly too narrow |
+| Many participants or items | Plot all; label only those whose intervals sit far from the rest | Among many units, some look extreme by chance: the most extreme of 100 draws from a normal distribution is typically about 2.5 SDs from the mean |
+| Unbalanced data | Standardize each conditional mode by $\sqrt{\hat\tau^2 - \text{condVar}_j}$ before the QQ plot | Small extra step; raw modes mix different degrees of shrinkage |
+| A cluster or an outlier appears | Ask what distinguishes those participants (a group, a strategy, a data problem); add it to the model if it is a known variable, report with and without an outlier | A covariate found by looking at the plot is exploratory, and should be reported as such |
+| Formal normality tests on conditional modes | Do not use them | Shrinkage makes them insensitive with few trials; with many participants they flag harmless departures |
+</Decisions>
+
+<Pitfalls>
+- **Concluding that the random effects are normal because the conditional modes look normal.** With few trials per
+  participant, they would look normal anyway: the trial noise is averaged in, and the model's normal assumption pulls
+  them toward its shape.
+- **Reading the SD of the conditional modes as the between-participant SD.** It is smaller, by the shrinkage factor.
+  Report the variance component instead.
+- **Ranking participants without their intervals.** The participants at the ends of a caterpillar plot are often the
+  ones with the least data or the most noise, and their intervals overlap with many others.
+- **Using conditional modes as data in a second analysis** (correlating them with a questionnaire, comparing them
+  between groups): see the [conditional modes](../../estimation/blups/) page for why and what to do instead.
+- **Over-reacting to a non-normal shape.** For the tests of fixed effects, a skewed or bimodal random-effects
+  distribution matters little in our simulations and in the literature
+  (<Cite id="schielzeth2020" />; <Cite id="mcculloch2011" />; [assumptions, ranked](../assumptions/)). It matters more
+  for predictions of individual participants, which are shrunk toward a centre where nobody is.
+</Pitfalls>
+
+## Code
+
+Simulate participants from two subgroups, fit a model with random intercepts and slopes, and draw a caterpillar plot
+and a QQ plot of the conditional modes. pymer4 gives the conditional modes in `model.ranef`; their conditional SDs
+come from broom.mixed's `tidy(..., effects="ran_vals")`, which pymer4 exposes in `pymer4.tidystats`. In R,
+`ranef(fit, condVar = TRUE)` has both, and lattice's `dotplot()` and `qqmath()` draw the plots.
+
+<CodeTabs>
+
+```python
+import numpy as np
+import polars as pl
+import matplotlib.pyplot as plt
+from scipy import stats
+from pymer4.models import lmer
+from pymer4.tidystats import tidy
+
+# 30 participants x 20 trials; the participant intercepts come from two subgroups (-45 and +45 ms, SD 22)
+rng = np.random.default_rng(2)
+n_subj, n_trial = 30, 20
+group = np.arange(n_subj) % 2
+u0 = np.where(group == 0, -45, 45) + rng.normal(0, 22, n_subj)
+u1 = rng.normal(0, 20, n_subj)
+subj = np.repeat(np.arange(n_subj), n_trial)
+c = np.tile([-0.5, 0.5], n_subj * n_trial // 2)
+y = 500 + u0[subj] + (30 + u1[subj]) * c + rng.normal(0, 100, subj.size)
+df = pl.DataFrame({"y": y, "c": c, "subj": [f"p{s:02d}" for s in subj]})
+
+model = lmer("y ~ c + (1 + c | subj)", data=df)
+model.fit()
+rv = tidy(model.r_model, effects="ran_vals")          # conditional modes and conditional SDs (broom.mixed)
+icpt = rv.filter(pl.col("term") == "(Intercept)").sort("estimate")
+
+fig, ax = plt.subplots(1, 2, figsize=(10, 4))
+ax[0].errorbar(np.arange(len(icpt)), icpt["estimate"], yerr=1.96 * icpt["std_error"], fmt="o", ms=4)
+ax[0].axhline(0, color="grey"); ax[0].set(xlabel="Participant (sorted)", ylabel="Intercept: conditional mode")
+stats.probplot(icpt["estimate"].to_numpy(), dist="norm", plot=ax[1])   # QQ plot of the conditional modes
+fig.tight_layout()
+fig.savefig("caterpillar.png")
+
+print(model.ranef_var)                                # the variance components
+print("SD of the conditional modes:", icpt["estimate"].std())
+print("SD of the true intercepts:  ", u0.std(ddof=1))
+```
+
+```r
+library(lme4)
+library(lattice)
+
+# 30 participants x 20 trials; the participant intercepts come from two subgroups (-45 and +45 ms, SD 22)
+set.seed(2)
+n_subj <- 30; n_trial <- 20
+u0 <- ifelse(1:n_subj %% 2 == 0, 45, -45) + rnorm(n_subj, 0, 22)
+u1 <- rnorm(n_subj, 0, 20)
+d <- data.frame(subj = rep(1:n_subj, each = n_trial), c = rep(c(-0.5, 0.5), n_subj * n_trial / 2))
+d$y <- 500 + u0[d$subj] + (30 + u1[d$subj]) * d$c + rnorm(nrow(d), 0, 100)
+d$subj <- factor(sprintf("p%02d", d$subj))
+
+fit <- lmer(y ~ c + (1 + c | subj), data = d)
+re <- ranef(fit, condVar = TRUE)
+dotplot(re)                                          # caterpillar plots: conditional modes +- 1.96 conditional SD
+qqmath(re)                                           # normal QQ plots of the conditional modes, one per term
+cm <- as.data.frame(re)                              # columns condval (mode) and condsd (conditional SD)
+head(cm[order(cm$term, cm$condval), ])
+
+VarCorr(fit)                                         # the variance components
+c(sd_conditional_modes = sd(re$subj[, "(Intercept)"]), sd_true_intercepts = sd(u0))
+```
+
+</CodeTabs>
+
+Look at the QQ plots and ask whether you would have spotted two subgroups without knowing they were there: with 20
+trials per participant, a trial SD of 100 ms and 30 participants, the gap between them is at best a small kink. In the
+Python run, the estimated intercept SD was 31.8 ms, the SD of the conditional modes 26.1 ms and the SD of the 30 true
+intercepts 43.9 ms; in the R run, 42.0, 37.3 and 40.0 ms.
+
+<Reporting>
+Random-effect diagnostics are rarely reported in detail, but say that you looked, and report anything that changed the
+model or the interpretation:
+
+> *"Caterpillar and normal QQ plots of the conditional modes showed no outlying participants or items. One participant
+> had a conditional mode for the condition effect far above the others; results without this participant are reported
+> in Supplementary Table S2 and lead to the same conclusions."*
+
+If you interpret individual participants, show their conditional modes with intervals, and say that they are shrunk
+predictions, not raw measurements.
+</Reporting>
+
+<References
+  ids={['verbeke1996', 'mcculloch2011', 'schielzeth2020', 'robinson1991']}
+  notes={{
+    verbeke1996: 'Random effects from a mixture of normal distributions (the heterogeneity model), for populations of participants with subgroups.',
+    mcculloch2011: 'How much a misspecified random-effects distribution matters for each kind of inference; a key conclusion is the robustness of maximum likelihood in many common situations.',
+    schielzeth2020: 'Simulations of skewed, bimodal and heteroscedastic random effects: estimates usually robust, with some upward bias in random-effect variances when the true distribution is bimodal.',
+    robinson1991: 'What conditional modes (BLUPs) are and why they are shrunk.',
+  }}
+/>

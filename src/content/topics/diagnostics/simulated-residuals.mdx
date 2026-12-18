@@ -1,0 +1,278 @@
+---
+description: Simulation-based (DHARMa-style) scaled residuals for mixed models - rank each observation among data simulated from the fitted model, check that the ranks are uniform, overall, against each predictor and by group, with dispersion and outlier tests. In R with DHARMa, in Python with pymer4's simulate.
+status: draft
+updated: 2026-12-18
+---
+import ScaledResidualsDemo from '../../../components/demos/diagnostics/ScaledResidualsDemo.tsx';
+
+<TLDR>
+Simulate many datasets from the fitted model, and for each observation compute the share of its simulated values that
+fall below the observed one. These **<Term id="scaled-residuals">scaled residuals</Term>** are uniformly distributed between 0 and 1 if the model is
+right, **whatever the outcome's distribution**: normal, binary, counts or bounded. That makes them the one residual
+check that works the same way for LMMs and <Term id="glmm">GLMMs</Term>, where raw residuals have patterns even when the
+model is correct. Look at them overall (a uniform QQ plot), against the predictions and **against each predictor and
+group**: a hump in the middle means less spread than the model expects, a U means more (<Term
+id="overdispersion">overdispersion</Term>), a tilt means a biased mean. In R, the DHARMa package does all of this
+<Cite id="hartig2016" />; in Python there is no DHARMa, but a few lines with pymer4's `model.simulate()` give the same
+residuals and tests.
+</TLDR>
+
+## Intuition
+
+A residual compares an observation with what the model expected. For a normal outcome "expected" can be summarized by
+a mean and an SD, so y − ŷ does the job. For a count or a 0/1 response, the model expects a whole distribution whose
+spread depends on the mean, and y − ŷ mixes the misfit with this built-in pattern: residuals of a correct logistic
+model form two bands, and residuals of a correct Poisson model fan out as the mean grows.
+
+The simulation approach asks a question that has the same answer for every distribution: **where does the observed
+value fall among the values the model would have produced?** Simulate the response 250 times from the fitted model and
+count how many simulated values for that observation are below the observed one. If 40 of 250 are, the scaled residual
+is 0.16. If the model is right, the observed value is just one more draw from the same distribution, so its rank is
+equally likely to be anywhere: the scaled residuals are uniform. Their departures have a direct reading:
+
+- **Too many near 0.5** (a hump): the data vary less than the model expects.
+- **Too many near 0 and 1** (a U): the data vary more than the model expects, the overdispersion that plagues Poisson
+  and binomial models.
+- **More on one side** (a tilt): the model's predictions are too high or too low for those observations.
+
+The same patterns can be confined to a part of the data. The demo fits the model in your browser and computes the
+residuals the way DHARMa does.
+
+<Demo
+  title="Scaled residuals from simulations of the fitted model"
+  todo="Start with Noise larger in condition B and compare the two histograms with the dashed line at 1: a hump in A, a U in B. Look at the tests below the plots. Then try Skewed noise and Heavy-tailed noise, and As the model assumes, pressing New dataset a few times. Finally switch to New participants (unconditional)."
+  insight="For a correct model the scaled residuals are flat, up to sampling noise. A variance that is too small for some observations and too large for others shows up as a hump in one group and a U in the other, while the residuals pooled over all observations can look almost uniform and pass the tests: plot them by each predictor. With new participants simulated, each participant's residuals move together, which blurs the noise-level patterns."
+  caption="20 simulated participants × 20 trials, alternating between conditions A (c = −0.5) and B (c = +0.5). True model: RT = 500 + participant intercept (SD 50 ms) + 40 × c + noise. The noise is normal with SD 100 ms (as the model assumes); normal with SD 50 ms in A and 130 ms in B; skewed, 100 × (Exp(1) − 1); or heavy-tailed, a Student t with 3 df scaled to SD 100 ms. The model y ~ c + (1 | subj) with normal noise is fitted by REML in your browser. Each observation is ranked among 100, 250 or 1000 responses simulated from the fitted model, keeping the fitted participant effects (conditional) or drawing new ones (unconditional); ties are broken at random. Tests: Kolmogorov–Smirnov against the uniform distribution; dispersion as in DHARMa, the variance of the data around the fixed-effects prediction divided by the mean of the same variance in the simulations, two-sided p from the simulations."
+>
+  <ScaledResidualsDemo client:visible />
+</Demo>
+
+**What to look for.**
+
+- **The by-condition histograms.** With more noise in B, the model's single σ is a compromise: too large for A
+  (observations cluster in the middle of their simulations, a hump) and too small for B (they fall in the tails, a
+  U). Pooled, the hump and the U partly cancel, so the uniform QQ plot and the overall Kolmogorov–Smirnov test may show
+  little, and the dispersion ratio stays near 1. The residual plot against the predictor is where the problem shows.
+- **Skewed and heavy-tailed noise.** Skew bends the uniform QQ plot into an S; heavy tails put too many scaled
+  residuals at the very edges and too many in the middle. With 400 observations these are often, but not always,
+  detected. For the fixed effects of an LMM they matter little ([assumptions, ranked](../assumptions/)).
+- **Conditional vs unconditional.** Unconditional simulations draw new participants as well as new noise, so an
+  observation is compared with what *any* participant might produce. A participant with a high intercept then has
+  scaled residuals that are all high: the residuals of a participant are no longer independent, and the noise-level
+  patterns are mixed with the participant-level ones.
+
+<TheMath>
+For observation $i$, simulate $y_i^{(1)}, \dots, y_i^{(m)}$ from the fitted model. The scaled residual is the
+empirical cumulative distribution function of the simulations evaluated at the observation,
+
+$$
+u_i = \frac{1}{m}\sum_{s=1}^{m} \mathbb 1\{y_i^{(s)} < y_i\} \;+\; v_i \cdot \frac{1}{m}\sum_{s=1}^{m} \mathbb 1\{y_i^{(s)} = y_i\},
+\qquad v_i \sim \mathcal U(0, 1).
+$$
+
+For a continuous outcome ties do not occur and $u_i$ is the share of simulations below $y_i$. For a discrete outcome
+the random $v_i$ spreads observations evenly over the probability of the tie, so that $u_i$ is uniform rather than
+lumped. This is the probability integral transform: if $Y$ has continuous cumulative distribution $F$, then $F(Y)$ is
+uniform on (0, 1). With $m \to \infty$, $u_i \to F_i(y_i)$, the model's predictive distribution evaluated at the data.
+<Cite id="dunn1996" narrative /> introduced the same idea, with the exact $F_i$ instead of simulations, as
+*randomized quantile residuals* for generalized linear models, and transformed them to the normal scale with
+$\Phi^{-1}(u_i)$; DHARMa keeps the uniform scale and replaces $F_i$ by simulations, which works for any model that can be
+simulated from.
+
+**Which distribution is simulated.** For a mixed model, $F_i$ can be the distribution of $y_i$ given the fitted random
+effects (simulate new noise around $\mathbf X\hat{\boldsymbol\beta} + \mathbf Z\hat{\mathbf b}$: *conditional*, lme4's
+`simulate(re.form = NULL)`, pymer4's `simulate(use_rfx=True)`, and DHARMa's default since version 0.5.0) or the
+distribution with new random effects drawn from $\mathcal N(\mathbf 0, \hat{\mathbf G})$ (*unconditional*,
+`re.form = NA`, `use_rfx=False`). Conditional residuals check the observation-level part of the model (the noise
+distribution, the variance, the link) and are close to independent; unconditional residuals check the whole model but
+are correlated within participants.
+
+**Tests.** Uniformity is tested with a Kolmogorov–Smirnov test against $\mathcal U(0,1)$ (DHARMa's
+`testUniformity()`). The dispersion test (`testDispersion()`) compares the variance of the observations around the
+fixed-effects prediction with the same variance in each simulated dataset; the ratio is above 1 for overdispersion,
+and the p-value is the two-sided position of the observed variance among the simulated ones. The outlier test
+(`testOutliers()`) counts observations outside the range of all their simulations, which should happen with
+probability $2/(m+1)$ each. Against predictors, DHARMa fits quantile regressions to the scaled residuals
+(`testQuantiles()`) and, for groups, runs a uniformity test per group and a Levene test of equal variances
+(`testCategorical()`).
+
+**Why "approximately" uniform.** The simulations use the estimated parameters, not the true ones, so even for a correct
+model the scaled residuals are only approximately uniform: the fitted model is slightly closer to the data than the
+truth, which tends to put slightly too many residuals near 0.5. With many observations per parameter this is negligible.
+DHARMa's `refit = TRUE` (refit the model to every simulated dataset, a parametric bootstrap) removes it at a large cost
+in time.
+</TheMath>
+
+<Choosing>
+- **Assumes:** that the model can be simulated from (lme4, glmmTMB, pymer4, brms and bambi models all can) and enough
+  simulations per observation (250 is DHARMa's default; 1000 for small p-values). With few observations per group, or
+  few groups, conditional simulations depend on shrunken conditional modes.
+- **Use it when:** the outcome is not normal: <Term id="glmm">GLMMs</Term> for [binary](../../beyond-gaussian/logistic-glmm/),
+  [binomial](../../beyond-gaussian/binomial-glmm/) and [count](../../beyond-gaussian/count-glmm/) data, where it is the
+  general-purpose check. For an LMM it adds little to [ordinary residual plots](../residuals/), but it puts every model
+  on the same scale.
+- **It fails when:** the problem is in the random effects and you use conditional simulations (they take the fitted
+  random effects as given; check them [directly](../random-effect-diagnostics/)); when the tests are read as verdicts
+  (with thousands of observations, a harmless departure is significant); or when the model has no simulate method.
+- **Alternatives:** [conventional residual plots](../residuals/) for LMMs; [predictive checks](../posterior-predictive/)
+  with statistics chosen for the question (the dispersion test is one of them); for counts, a comparison of the observed
+  and expected number of zeros (DHARMa's `testZeroInflation()`).
+</Choosing>
+
+<Decisions>
+| Decision | Recommended default | Trade-off |
+|---|---|---|
+| Conditional or unconditional simulation | Conditional (DHARMa ≥ 0.5.0, pymer4 `use_rfx=True`) | Unconditional residuals also check the random-effect distribution, but are correlated within groups, which can inflate the false-positive rate of tests that assume independence |
+| Number of simulations | 250; 1000 if a p-value near 0.05 matters | More simulations cost time, but reduce the noise in each residual and in the dispersion test |
+| What to plot against | The predictions, then each predictor and each grouping variable | Every extra plot can show a pattern by chance; judge against what [simulated data](../posterior-predictive/) give |
+| Tests | Look at the plots; use the tests to quantify, not to decide | With n in the thousands, small departures are significant; with n below 100, large ones are not |
+| Dispersion of a count or binomial model | Always test it (`testDispersion()`) | A ratio clearly above 1 means the standard errors are too small; see [count outcomes](../../beyond-gaussian/count-glmm/) |
+| Problems at the participant level | Residuals aggregated per participant, `recalculateResiduals(res, group = d$subj)` | Aggregated residuals have one value per participant, so the tests have little power with few participants |
+</Decisions>
+
+<Pitfalls>
+- **Looking only at the pooled QQ plot.** A variance problem that goes in opposite directions in two conditions
+  cancels in the pooled residuals, as in the demo. Plot against every predictor and test by group.
+- **Treating a significant test as a reason to change the model.** With large data DHARMa flags departures too small to
+  matter. Ask whether the misfit is large enough to change your conclusions, for example by fitting the alternative model
+  and comparing the estimates.
+- **Treating a non-significant test as proof that the model fits.** With few observations, the tests have little
+  power; a missing random slope or an overdispersed count model can pass.
+- **Forgetting the change of default.** DHARMa versions before 0.5.0 simulated new random effects for lme4 models by
+  default; residuals from older analyses (and tutorials) may be unconditional. Report the version.
+- **Reading the scaled residuals as the residuals of a normal model.** They are on a 0–1 scale: 0.5 is "as expected",
+  and 0.01 or 0.99 is "beyond almost all simulations". To get normal-scale residuals, transform with $\Phi^{-1}$
+  (DHARMa's `residuals(res, quantileFunction = qnorm)`), keeping in mind that a residual of exactly 0 or 1 maps to ±∞.
+</Pitfalls>
+
+<Pitfalls title="What the warning means">
+- **"Note that the default setting in simulateResiduals was changed to conditional simulations since version 0.5.0"**
+  (when DHARMa is loaded): the change of default above. Nothing is wrong; to reproduce older results use
+  `simulateResiduals(fit, simulateREs = "user-specified")`.
+- **"KS test: p= … Deviation significant"** (in the left panel of `plot(res)`): the pooled scaled residuals depart from
+  uniformity more than chance would explain. Look at the shape: an S or a U says which way.
+- **"Dispersion test: p= … Deviation significant"**: the overall spread differs from what the model simulates. For a
+  Poisson or binomial model this is usually overdispersion; consider an observation-level random effect, a negative
+  binomial or beta-binomial family, or a missing predictor.
+- **"Outlier test: p= … Deviation significant"**: more observations fall outside all their simulations than expected.
+  For integer responses DHARMa also prints *"type = 'binomial' may have inflated Type I error rates for integer-valued
+  distributions … re-run testOutliers with type = 'bootstrap'"*: do that before concluding anything.
+- **"Quantile deviations detected (red curves)"** or **"Combined adjusted quantile test significant"** (right panel):
+  the residuals drift with the prediction. A curve in the median (middle line) points to a misspecified mean; quartiles
+  that spread apart or come together point to a variance that changes with the mean.
+</Pitfalls>
+
+## Code
+
+Two examples on 20 participants × 20 trials: an LMM whose noise SD is 50 ms in condition A and 130 ms in B, fitted with
+one σ, and a Poisson GLMM fitted to overdispersed counts (simulated from a negative binomial). In R, DHARMa computes
+the residuals, plots and tests. Python has no DHARMa: the code below computes the same scaled residuals from pymer4's
+`model.simulate()` (which runs lme4's `simulate()`, conditional on the fitted random effects with `use_rfx=True`) and the
+same uniformity and dispersion tests; for DHARMa's plots and its other tests there is no Python equivalent.
+
+<CodeTabs>
+
+```python
+import numpy as np
+import polars as pl
+from scipy import stats
+from pymer4.models import lmer, glmer
+
+
+def scaled_residuals(model, obs, nsim=250, seed=1):
+    """DHARMa-style scaled residuals: the rank of each observation among simulations from the fitted model.
+    use_rfx=True keeps the fitted participant effects (re.form = NULL), as DHARMa's default since version 0.5.0."""
+    sims = model.simulate(nsim=nsim, use_rfx=True, seed=seed).to_numpy()   # n_obs x nsim
+    lo, hi = (sims < obs[:, None]).mean(axis=1), (sims <= obs[:, None]).mean(axis=1)
+    u = lo + (hi - lo) * np.random.default_rng(seed).uniform(size=lo.size)  # randomizes ties (counts, 0/1 data)
+    return u, sims
+
+
+def dispersion(obs, sims, fixed):
+    """As DHARMa's testDispersion(): spread of the data around the fixed-effects prediction vs the simulations."""
+    spread = lambda v: np.var(v - fixed[:, None], axis=0, ddof=1)
+    s_obs, s_sim = spread(obs[:, None])[0], spread(sims)
+    p = 2 * min((s_sim >= s_obs).mean(), (s_sim <= s_obs).mean())
+    return s_obs / s_sim.mean(), min(p, 1)
+
+
+# 1. An LMM: 20 participants x 20 trials; the noise SD is 50 ms in condition A and 130 ms in condition B
+rng = np.random.default_rng(4)
+subj = np.repeat(np.arange(20), 20)
+c = np.tile([-0.5, 0.5], 200)
+y = 500 + rng.normal(0, 50, 20)[subj] + 40 * c + rng.normal(0, np.where(c > 0, 130, 50))
+df = pl.DataFrame({"y": y, "c": c, "subj": [f"p{s:02d}" for s in subj]})
+
+model = lmer("y ~ c + (1 | subj)", data=df)
+model.fit()
+u, sims = scaled_residuals(model, y)
+print(stats.kstest(u, "uniform"))                              # uniformity, all observations
+for cond in (-0.5, 0.5):                                       # a hump in A (too little spread), a U in B (too much)
+    print(cond, np.histogram(u[c == cond], bins=5, range=(0, 1))[0])
+print("dispersion ratio %.2f, p = %.2f" % dispersion(y, sims, model.data["fixed"].to_numpy()))
+
+# 2. A Poisson GLMM for counts that vary more than a Poisson distribution allows (negative binomial, size 2)
+mu = np.exp(1 + 0.3 * c + rng.normal(0, 0.3, 20)[subj])
+count = rng.negative_binomial(2, 2 / (2 + mu))
+df = df.with_columns(count=pl.Series(count))
+pmodel = glmer("count ~ c + (1 | subj)", data=df, family="poisson")
+pmodel.fit()
+u, sims = scaled_residuals(pmodel, count)
+print(np.histogram(u, bins=5, range=(0, 1))[0])                # a U: too many observations in both tails
+fixed = np.exp(pmodel.data["fixed"].to_numpy())                # "fixed" is on the link (log) scale
+print("dispersion ratio %.2f, p = %.3f" % dispersion(count, sims, fixed))
+```
+
+```r
+library(lme4)
+library(DHARMa)
+
+# 20 participants x 20 trials; the noise SD is 50 ms in condition A and 130 ms in condition B
+set.seed(4)
+d <- data.frame(subj = factor(rep(sprintf("p%02d", 1:20), each = 20)), c = rep(c(-0.5, 0.5), 200))
+d$y <- 500 + rep(rnorm(20, 0, 50), each = 20) + 40 * d$c + rnorm(400, 0, ifelse(d$c > 0, 130, 50))
+
+fit <- lmer(y ~ c + (1 | subj), data = d)
+res <- simulateResiduals(fit, n = 250)               # conditional on the fitted random effects (DHARMa >= 0.5.0)
+plot(res)                                            # QQ plot with uniformity test; residuals vs predicted
+plotResiduals(res, form = factor(d$c))               # by condition: the spreads differ
+testUniformity(res)
+testDispersion(res)
+testCategorical(res, catPred = factor(d$c))          # uniformity within each condition, and equal variances
+
+# Where DHARMa matters most: a Poisson GLMM for counts that vary more than Poisson allows
+d$count <- rnbinom(400, mu = exp(1 + 0.3 * d$c + rep(rnorm(20, 0, 0.3), each = 20)), size = 2)
+gfit <- glmer(count ~ c + (1 | subj), family = poisson, data = d)
+gres <- simulateResiduals(gfit, n = 250)
+testDispersion(gres)                                 # ratio well above 1: overdispersion
+```
+
+</CodeTabs>
+
+In our runs, the pooled residuals of the LMM gave a Kolmogorov–Smirnov D of 0.069 (p = 0.04) in Python and 0.058
+(p = 0.14) in R, and a dispersion ratio of 1.03 in both: by these overall checks, the model is borderline or fine. Split
+by condition, the problem is plain: in Python, the five bins of the scaled residuals held 11, 54, 67, 56 and 12
+observations in condition A (a hump) and 51, 30, 42, 25 and 52 in B (a U); in R, `testCategorical()` rejected
+uniformity in A (p < 0.001) and B (p = 0.03), and Levene's test of equal variances gave p < 0.001. For the overdispersed
+counts, the dispersion ratio was 2.19 in Python and 1.74 in R (both p < 0.001), and the Python histogram was a U (135,
+65, 61, 45, 94).
+
+<Reporting>
+Name the package and its version, the number of simulations, whether they were conditional, which plots and tests you
+looked at, and what you changed:
+
+> *"Model fit was checked with simulation-based scaled residuals (DHARMa 0.5.1; 250 simulations conditional on the
+> estimated random effects), plotted against the fitted values and each predictor. The Poisson model was overdispersed
+> (dispersion ratio 1.74, p < .001), so we fitted a negative binomial GLMM (glmmTMB), whose residuals showed no
+> departure from uniformity (Kolmogorov–Smirnov p = …) or dispersion problems (p = …)."*
+
+Put the residual plots of the final model in the supplement.
+</Reporting>
+
+<References
+  ids={['hartig2016', 'dunn1996']}
+  notes={{
+    hartig2016: 'The DHARMa package and its vignette: simulated scaled residuals, the tests, and worked examples for GLMMs.',
+    dunn1996: 'Randomized quantile residuals: the probability-integral-transform residual for discrete GLMs that DHARMa generalizes by simulation.',
+  }}
+/>

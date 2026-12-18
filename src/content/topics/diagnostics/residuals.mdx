@@ -1,0 +1,240 @@
+---
+description: Residual diagnostics for linear mixed models - conditional vs marginal residuals, residuals against fitted values and each predictor, per-participant panels, QQ plots and heteroscedasticity, what each pattern means and what to do about it.
+status: draft
+updated: 2026-12-18
+---
+import ResidualsDemo from '../../../components/demos/diagnostics/ResidualsDemo.tsx';
+
+<TLDR>
+A mixed model has two kinds of residuals. **Conditional residuals**, y − Xβ̂ − Zb̂ (what `resid()` returns in lme4), are
+the trial-level noise left after each participant's own effects; use them to check the noise: its spread across
+conditions and fitted values, its shape, and patterns within participants. **Marginal residuals**, y − Xβ̂, still
+contain the participants' deviations; use them to check the fixed part (is the average effect of a predictor really
+linear?). Plot residuals against the fitted values, against **each predictor**, by condition and per participant, and
+look for structure, not for perfect normality: a curve means a misspecified mean, a fan means unequal variances
+(<Term id="heteroscedasticity">heteroscedasticity</Term>), and
+tilted lines per participant mean a missing random slope. The first two can bias or mislead; a slightly non-normal QQ
+plot rarely matters for the fixed effects (see [assumptions, ranked](../assumptions/)).
+</TLDR>
+
+## Intuition
+
+In ordinary regression there is one residual per observation: what the model did not explain. A mixed model explains
+an observation in two layers: the fixed effects (the average participant) and the random effects (this participant's
+departure from the average). So there are two residuals:
+
+- **Conditional residual** = observed − (fixed part + this participant's conditional modes). It estimates the
+  trial-level error ε, the part the model treats as independent noise with constant variance σ². Checks of the noise
+  (equal variance, shape, independence across trials) use these.
+- **Marginal residual** = observed − fixed part. It estimates the random effects plus the error, Zb + ε. Its spread
+  includes how much participants differ, and residuals of the same participant are correlated. It shows whether the
+  *average* relationship has the right shape, before any participant-specific adjustment.
+
+Residual plots are pattern detectors. Each misspecification leaves a characteristic pattern, and the most useful skill
+is to recognize them. The demo fits a model live and lets you inject one problem at a time.
+
+<Demo
+  title="What each misspecification looks like"
+  todo="Tick True effect of intensity is curved and compare the first two plots: the curve is much clearer against the predictor than against the fitted values. Untick it, tick Noise larger in condition B, then Skewed noise, then Model leaves out the participant slope (look at the participant panels). Switch Residuals to Marginal for each."
+  insight="Each problem has its own signature: a curve against the predictor (wrong mean), unequal spreads by condition (heteroscedasticity), a bent QQ plot (non-normal noise), tilted lines within participants (missing random slope). Conditional residuals hide what the random effects absorbed; marginal residuals still contain it."
+  caption="20 simulated participants, each with 6 stimulus intensities (−1, −0.6, −0.2, 0.2, 0.6, 1) × 2 conditions × 2 repetitions = 24 trials. True model: RT = 500 + participant intercept (SD 50 ms) + (40 + participant slope (SD 30 ms)) × intensity + 30 × c + noise (SD 60 ms), c = −0.5 for A and +0.5 for B. Curved: + 100 × (intensity² − 0.47). Noise larger in B: SD 32 ms in A and 80 ms in B. Skewed noise: 60 × (Exp(1) − 1), a shifted exponential with SD 60. The fitted model is y ~ x + c + (1 + x | subj), or y ~ x + c + (1 | subj) when the slope is left out, by REML in your browser. Smoother: lowess (f = 2/3)."
+>
+  <ResidualsDemo client:visible />
+</Demo>
+
+**What to look for.**
+
+- **A curve.** With the curved effect, the residuals against intensity form a U: too high at both ends, too low in
+  the middle. Against the fitted values the same curve is smeared, because the fitted values mix intensity with the
+  participants' intercepts and the condition. Plot residuals against every predictor, not only the fitted values.
+- **A fan or unequal boxes.** With more noise in condition B, its residuals are more spread out (the SD readout and
+  the bars in the condition panel). The model estimates one σ for both, too large for A and too small for B.
+- **A bent QQ plot.** Skewed noise bends the QQ plot at one end: residuals above the line on the right (a long right
+  tail). Heavy tails would bend both ends away from the line.
+- **Tilted lines within participants.** Without the participant slope, each participant's residuals trend up or down
+  with intensity, because their own slope differs from the average. With the slope in the model, the conditional modes
+  absorb these trends and the panels are flat. Note what that implies: **conditional residuals cannot show a problem the
+  random effects have already absorbed**, and the marginal residuals show every participant's offset (switch to them
+  and the panels shift up and down).
+
+<TheMath>
+With $\mathbf y = \mathbf X\boldsymbol\beta + \mathbf Z\mathbf b + \boldsymbol\varepsilon$,
+$\mathbf b \sim \mathcal N(\mathbf 0, \mathbf G)$ and $\boldsymbol\varepsilon \sim \mathcal N(\mathbf 0, \sigma^2\mathbf I)$,
+the two residuals are
+
+$$
+\hat{\boldsymbol\varepsilon} = \mathbf y - \mathbf X\hat{\boldsymbol\beta} - \mathbf Z\hat{\mathbf b} \quad\text{(conditional)},
+\qquad
+\hat{\boldsymbol\xi} = \mathbf y - \mathbf X\hat{\boldsymbol\beta} \quad\text{(marginal)}.
+$$
+
+The marginal residual estimates $\boldsymbol\xi = \mathbf Z\mathbf b + \boldsymbol\varepsilon$, whose covariance is
+the marginal covariance $\mathbf V = \mathbf Z\mathbf G\mathbf Z^\top + \sigma^2\mathbf I$: observations of the same
+participant are correlated and the variance includes the random effects. The conditional residual estimates
+$\boldsymbol\varepsilon$, but not perfectly: $\hat{\mathbf b}$ is shrunk, so part of each participant's true deviation
+remains in their conditional residuals, and part of the noise is absorbed into $\hat{\mathbf b}$. With few trials per
+participant, conditional residuals of the same participant are not independent, and their variance is smaller than
+σ². <Cite id="santosnobre2007" narrative /> review these residuals and propose a standardization of the conditional
+residuals for finding outlying observations and clusters.
+
+**Pearson (scaled) residuals** divide by the estimated SD, $\hat\varepsilon_i/\hat\sigma$, so that values beyond about
+±3 stand out; with a variance model (different σ per condition), each residual is divided by its own estimated SD.
+
+**What each plot checks.**
+
+| Plot | Residuals | Checks |
+|---|---|---|
+| Residuals vs fitted values | conditional | Mean structure overall; variance that grows with the mean |
+| Residuals vs each predictor | marginal and conditional | Linearity of each effect; omitted interactions (colour by the other predictor) |
+| Residuals by condition or group | conditional | Equal variance (homoscedasticity) |
+| Per-participant panels | conditional | Missing random slopes; participant-specific trends over time |
+| Normal QQ plot | conditional | Shape of the noise (skew, heavy tails, outliers) |
+| Residuals vs trial number, ACF | conditional | Serial dependence ([autocorrelation](../autocorrelation/)) |
+</TheMath>
+
+<Choosing>
+- **Assumes:** nothing beyond the fitted model; residual plots are descriptive tools. They are only as good as the
+  plots you make: one plot of residuals vs fitted values misses most problems.
+- **Use it when:** always, for every model you report. Make the plots before you look at p-values, and decide in
+  advance (or in a pre-registration) what you will do if they show a problem.
+- **It fails when:** the outcome is binary, a count or bounded: raw residuals of a GLMM have patterns even when the
+  model is right. Use [simulation-based residuals](../simulated-residuals/) there. With few trials per participant,
+  conditional residuals are dominated by shrinkage and say little about the noise.
+- **Alternatives:** [simulation-based residuals](../simulated-residuals/) (one framework for LMMs and GLMMs);
+  [predictive checks](../posterior-predictive/) (compare whole datasets simulated from the model with the data, using
+  statistics you choose); [checking the random effects](../random-effect-diagnostics/) for the participant-level
+  assumptions; [influence diagnostics](../influence/) for single participants or items that drive the result.
+</Choosing>
+
+<Decisions>
+| Decision | Recommended default | Trade-off |
+|---|---|---|
+| Which residuals | Conditional for the noise; marginal (or conditional) against each predictor for the mean | Marginal residuals include the random effects, so their spread is larger and their patterns noisier |
+| Which plots | Residuals vs fitted, vs each predictor, by condition, per participant (a sample if there are many), QQ plot | More plots, more chances to see a pattern that is only noise: judge patterns against a few datasets [simulated from the fitted model](../posterior-predictive/) |
+| Smoothers | A lowess or binned means on residuals vs fitted and vs continuous predictors | The eye is poor at seeing curvature in a cloud of points; a smoother is poor at the edges |
+| Formal tests (Shapiro–Wilk, Levene) | Do not decide by them | With thousands of trials, trivial departures are significant; with few, large ones are not |
+| Unequal variances found | Model them (variance by condition: nlme `varIdent`, glmmTMB `dispformula`, brms/bambi `sigma ~`) or transform the outcome | lme4 and pymer4 cannot model them; a transformation changes the scale of the effects |
+| Curvature found | Add the missing term (a quadratic, a spline, an interaction), with the matching random slope if it varies between participants | The new term changes what the other coefficients mean; see [non-linear predictors](../../specification/nonlinear-predictors/) |
+</Decisions>
+
+<Pitfalls>
+- **Only plotting residuals against the fitted values.** Fitted values combine all predictors and the random effects,
+  so a curve in one predictor is diluted, as in the demo. Plot against each predictor.
+- **Reading normality off conditional residuals with few trials per participant.** Conditional residuals depend on
+  shrunken conditional modes; with 2 to 5 trials per participant they are a poor picture of the noise.
+- **Worrying about a slightly non-normal QQ plot, and not about a curve.** For the tests of fixed effects, a
+  misspecified mean or a missing random slope matters far more than the shape of the noise; see
+  [assumptions, ranked](../assumptions/).
+- **Deleting observations with large residuals.** A residual beyond ±3 SD in a dataset of 5,000 trials is expected
+  (about 13 of them under normality). Remove trials only by rules set before seeing the model (e.g. RTs below 200 ms),
+  and report how many.
+- **Transforming the outcome to cure a QQ plot and forgetting what it does to the question.** A log transformation
+  turns additive effects into multiplicative ones and changes the variance structure: it can be the right model
+  ([response times](../../beyond-gaussian/rt-models/)), but it is a change of model, not a cosmetic fix.
+- **Checking residuals of a GLMM like those of an LMM.** Raw or Pearson residuals of a logistic model form bands and
+  fans by construction; use [simulation-based residuals](../simulated-residuals/).
+</Pitfalls>
+
+## Code
+
+Simulate the demo's data with two problems (a curved effect and more noise in condition B), fit the linear model, and
+make the four basic plots. pymer4 adds the fitted values (`fitted`, including the random effects), the conditional
+residuals (`resid`) and the fixed-effects-only predictions (`fixed`) to `model.data`, so the marginal residuals are
+`y − fixed`. In R, lme4's `plot()` method draws residual plots with lattice formulas.
+
+<CodeTabs>
+
+```python
+import numpy as np
+import polars as pl
+import matplotlib.pyplot as plt
+from scipy import stats
+from pymer4.models import lmer
+
+# 20 participants x 6 intensities x 2 conditions x 2 repetitions; the true effect of intensity is curved
+rng = np.random.default_rng(1)
+n_subj, levels, reps = 20, np.array([-1, -0.6, -0.2, 0.2, 0.6, 1]), 2
+subj, x, c = (a.ravel() for a in np.meshgrid(np.arange(n_subj), levels, [-0.5, 0.5], np.arange(reps), indexing="ij")[:3])
+u0, u1 = rng.normal(0, 50, n_subj), rng.normal(0, 30, n_subj)
+sigma = np.where(c > 0, 80, 32)                       # noisier in condition B
+y = 500 + u0[subj] + (40 + u1[subj]) * x + 30 * c + 100 * (x**2 - np.mean(levels**2)) + rng.normal(0, sigma)
+df = pl.DataFrame({"y": y, "x": x, "c": c, "subj": [f"p{s:02d}" for s in subj]})
+
+model = lmer("y ~ x + c + (1 + x | subj)", data=df)
+model.fit()
+d = model.data                                        # adds fitted, resid (conditional) and fixed (X beta)
+d = d.with_columns(marginal_resid=pl.col("y") - pl.col("fixed"))
+
+fig, ax = plt.subplots(2, 2, figsize=(9, 7))
+ax[0, 0].scatter(d["fitted"], d["resid"], s=8, alpha=0.5)
+ax[0, 0].axhline(0, color="grey"); ax[0, 0].set(xlabel="Fitted value", ylabel="Conditional residual")
+means = d.group_by("x").agg(pl.col("resid").mean()).sort("x")
+ax[0, 1].scatter(d["x"], d["resid"], s=8, alpha=0.5)
+ax[0, 1].plot(means["x"], means["resid"], color="black")   # a curve here: the effect of x is not linear
+ax[0, 1].set(xlabel="Intensity", ylabel="Conditional residual")
+ax[1, 0].boxplot([d.filter(pl.col("c") == v)["resid"].to_numpy() for v in (-0.5, 0.5)])
+ax[1, 0].set_xticks([1, 2], ["A", "B"]); ax[1, 0].set(ylabel="Conditional residual")
+stats.probplot(d["resid"].to_numpy(), dist="norm", plot=ax[1, 1])
+fig.tight_layout()
+fig.savefig("residuals.png")
+
+print(d.group_by("c").agg(pl.col("resid").std()).sort("c"))   # residual SD per condition
+print(d.select("resid", "marginal_resid").std())
+```
+
+```r
+library(lme4)
+
+# 20 participants x 6 intensities x 2 conditions x 2 repetitions; the true effect of intensity is curved
+set.seed(1)
+levels <- c(-1, -0.6, -0.2, 0.2, 0.6, 1)
+d <- expand.grid(rep = 1:2, c = c(-0.5, 0.5), x = levels, subj = 1:20)
+u0 <- rnorm(20, 0, 50); u1 <- rnorm(20, 0, 30)
+sigma <- ifelse(d$c > 0, 80, 32)                     # noisier in condition B
+d$y <- 500 + u0[d$subj] + (40 + u1[d$subj]) * d$x + 30 * d$c +
+  100 * (d$x^2 - mean(levels^2)) + rnorm(nrow(d), 0, sigma)
+d$subj <- factor(sprintf("p%02d", d$subj))
+
+fit <- lmer(y ~ x + c + (1 + x | subj), data = d)
+d$resid <- resid(fit)                                # conditional residuals: y - X beta - Z b
+d$marginal_resid <- d$y - predict(fit, re.form = NA) # marginal residuals: y - X beta
+
+plot(fit)                                            # residuals vs fitted
+plot(fit, resid(.) ~ x, abline = 0)                  # against the predictor: a curve means the effect is not linear
+plot(fit, resid(.) ~ fitted(.) | subj, abline = 0)   # one panel per participant
+boxplot(resid ~ c, data = d)                         # spread by condition
+qqnorm(resid(fit)); qqline(resid(fit))
+tapply(d$resid, d$c, sd)                             # residual SD per condition
+```
+
+</CodeTabs>
+
+In our runs, the conditional residuals had an SD of 50 ms in condition A and 83 ms in B (Python), and 55 and 86 ms
+(R): the ratio is smaller than the true 32 vs 80 ms, because the curvature that the model misses adds to both.
+
+To model the unequal variances rather than only see them, R has `nlme::lme(y ~ x + c, random = ~ 1 + x | subj,
+weights = varIdent(form = ~ 1 | c), data = d)` and `glmmTMB(y ~ x + c + (1 + x | subj), dispformula = ~ c, data = d)`;
+in Python, bambi fits the same idea as a distributional model, `bmb.Model(bmb.Formula("y ~ x + c + (1 + x | subj)",
+"sigma ~ c"), df.to_pandas())`. See [location-scale models](../../beyond-gaussian/location-scale/).
+
+<Reporting>
+Say which residual checks you made, what they showed, and what you changed because of them:
+
+> *"Model assumptions were checked with plots of the conditional residuals against fitted values, against each
+> predictor and by condition, per-participant residual plots and normal QQ plots. The residuals showed a curvilinear
+> relation with stimulus intensity, so a quadratic term for intensity was added (with a by-participant random slope);
+> the residual SD was larger in condition B (83 vs 50 ms), so the final model allowed a separate residual variance per
+> condition (glmmTMB, version …)."*
+
+If the plots showed nothing of note, one sentence is enough; put the plots in the supplement.
+</Reporting>
+
+<References
+  ids={['santosnobre2007', 'pinheiro2000', 'loy2014', 'schielzeth2020']}
+  notes={{
+    santosnobre2007: 'A review of the residuals of linear mixed models (marginal, conditional, random effects) and what each can diagnose.',
+    pinheiro2000: 'The nlme book: diagnostic plots for fitted models, and variance functions (varIdent and others) for heteroscedastic data.',
+    loy2014: 'The HLMdiag package: residuals at each level, influence diagnostics and graphical tools for hierarchical linear models.',
+    schielzeth2020: 'Simulations of how much violations of distributional assumptions matter for the estimates of LMMs.',
+  }}
+/>

@@ -1,0 +1,420 @@
+{
+ "none_S12": {
+  "spec": {
+   "violation": "none",
+   "subjects": 12,
+   "trials": 40,
+   "effect": 0,
+   "slopeSD": 40
+  },
+  "nsim": 2000,
+  "typeI_c": 0.0535,
+  "typeI_w": 0.0705,
+  "coverage_intercept": 0.9505,
+  "singular": 0.0825,
+  "tau0_ratio": 0.9656887639742184,
+  "tau1_ratio": 0.9393267016806671,
+  "sigma_ratio": 0.9986230374303295
+ },
+ "skewedRE_S12": {
+  "spec": {
+   "violation": "skewedRE",
+   "subjects": 12,
+   "trials": 40,
+   "effect": 0,
+   "slopeSD": 40
+  },
+  "nsim": 2000,
+  "typeI_c": 0.0555,
+  "typeI_w": 0.067,
+  "coverage_intercept": 0.92,
+  "singular": 0.135,
+  "tau0_ratio": 0.9371275233620253,
+  "tau1_ratio": 0.9095424777994848,
+  "sigma_ratio": 0.9984648290405427
+ },
+ "bimodalRE_S12": {
+  "spec": {
+   "violation": "bimodalRE",
+   "subjects": 12,
+   "trials": 40,
+   "effect": 0,
+   "slopeSD": 40
+  },
+  "nsim": 2000,
+  "typeI_c": 0.049,
+  "typeI_w": 0.0715,
+  "coverage_intercept": 0.9565,
+  "singular": 0.073,
+  "tau0_ratio": 0.9878469078093343,
+  "tau1_ratio": 0.9298947810494276,
+  "sigma_ratio": 0.9993144646688742
+ },
+ "heavyResid_S12": {
+  "spec": {
+   "violation": "heavyResid",
+   "subjects": 12,
+   "trials": 40,
+   "effect": 0,
+   "slopeSD": 40
+  },
+  "nsim": 2000,
+  "typeI_c": 0.0515,
+  "typeI_w": 0.076,
+  "coverage_intercept": 0.943,
+  "singular": 0.072,
+  "tau0_ratio": 0.9643258119514689,
+  "tau1_ratio": 0.9390029863613132,
+  "sigma_ratio": 0.9821614015120539
+ },
+ "skewedResid_S12": {
+  "spec": {
+   "violation": "skewedResid",
+   "subjects": 12,
+   "trials": 40,
+   "effect": 0,
+   "slopeSD": 40
+  },
+  "nsim": 2000,
+  "typeI_c": 0.045,
+  "typeI_w": 0.0735,
+  "coverage_intercept": 0.9465,
+  "singular": 0.067,
+  "tau0_ratio": 0.9670843607520074,
+  "tau1_ratio": 0.9442340036042396,
+  "sigma_ratio": 0.9980979103005642
+ },
+ "heteroCond_S12": {
+  "spec": {
+   "violation": "heteroCond",
+   "subjects": 12,
+   "trials": 40,
+   "effect": 0,
+   "slopeSD": 40
+  },
+  "nsim": 2000,
+  "typeI_c": 0.0515,
+  "typeI_w": 0.0715,
+  "coverage_intercept": 0.951,
+  "singular": 0.086,
+  "tau0_ratio": 0.9655137395290694,
+  "tau1_ratio": 0.938358858515661,
+  "sigma_ratio": 0.9982218556644699
+ },
+ "heteroSubj_S12": {
+  "spec": {
+   "violation": "heteroSubj",
+   "subjects": 12,
+   "trials": 40,
+   "effect": 0,
+   "slopeSD": 40,
+   "severity": 0.5
+  },
+  "nsim": 2000,
+  "typeI_c": 0.0525,
+  "typeI_w": 0.0645,
+  "coverage_intercept": 0.953,
+  "singular": 0.0865,
+  "tau0_ratio": 0.9619496680648661,
+  "tau1_ratio": 0.9416388957554125,
+  "sigma_ratio": 0.9822596376789191
+ },
+ "ar1_random_S12": {
+  "spec": {
+   "violation": "ar1",
+   "subjects": 12,
+   "trials": 40,
+   "effect": 0,
+   "slopeSD": 40,
+   "severity": 0.5
+  },
+  "nsim": 2000,
+  "typeI_c": 0.044,
+  "typeI_w": 0.068,
+  "coverage_intercept": 0.9495,
+  "singular": 0.067,
+  "tau0_ratio": 1.0327564879750326,
+  "tau1_ratio": 0.9573062465549308,
+  "sigma_ratio": 0.973756317614722
+ },
+ "ar1_blocked_S12": {
+  "spec": {
+   "violation": "ar1",
+   "subjects": 12,
+   "trials": 40,
+   "effect": 0,
+   "slopeSD": 40,
+   "severity": 0.5,
+   "order": "blocked"
+  },
+  "nsim": 2000,
+  "typeI_c": 0.0415,
+  "typeI_w": 0.0725,
+  "coverage_intercept": 0.951,
+  "singular": 0.0035,
+  "tau0_ratio": 1.0337530021736436,
+  "tau1_ratio": 1.4132441973849392,
+  "sigma_ratio": 0.9505741840768204
+ },
+ "none_blocked_S12": {
+  "spec": {
+   "violation": "none",
+   "subjects": 12,
+   "trials": 40,
+   "effect": 0,
+   "slopeSD": 40,
+   "order": "blocked"
+  },
+  "nsim": 2000,
+  "typeI_c": 0.0415,
+  "typeI_w": 0.0755,
+  "coverage_intercept": 0.952,
+  "singular": 0.071,
+  "tau0_ratio": 0.9660555699961412,
+  "tau1_ratio": 0.9475284847846577,
+  "sigma_ratio": 0.9985785021843995
+ },
+ "omitSlope_S12": {
+  "spec": {
+   "violation": "omitSlope",
+   "subjects": 12,
+   "trials": 40,
+   "effect": 0,
+   "slopeSD": 40
+  },
+  "nsim": 2000,
+  "typeI_c": 0.216,
+  "typeI_w": 0.0475,
+  "coverage_intercept": 0.9515,
+  "singular": 0,
+  "tau0_ratio": 0.963338979337957,
+  "tau1_ratio": null,
+  "sigma_ratio": 1.0175716862784097
+ },
+ "omitSlope20_S12": {
+  "spec": {
+   "violation": "omitSlope",
+   "subjects": 12,
+   "trials": 40,
+   "effect": 0,
+   "slopeSD": 20
+  },
+  "nsim": 2000,
+  "typeI_c": 0.09,
+  "typeI_w": 0.0475,
+  "coverage_intercept": 0.9515,
+  "singular": 0,
+  "tau0_ratio": 0.9644312249138282,
+  "tau1_ratio": null,
+  "sigma_ratio": 1.0035626896397067
+ },
+ "none_S30": {
+  "spec": {
+   "violation": "none",
+   "subjects": 30,
+   "trials": 40,
+   "effect": 0,
+   "slopeSD": 40
+  },
+  "nsim": 2000,
+  "typeI_c": 0.0465,
+  "typeI_w": 0.0485,
+  "coverage_intercept": 0.945,
+  "singular": 0.004,
+  "tau0_ratio": 0.9879694128047485,
+  "tau1_ratio": 0.9667490720695021,
+  "sigma_ratio": 0.9998108591773647
+ },
+ "skewedRE_S30": {
+  "spec": {
+   "violation": "skewedRE",
+   "subjects": 30,
+   "trials": 40,
+   "effect": 0,
+   "slopeSD": 40
+  },
+  "nsim": 2000,
+  "typeI_c": 0.046,
+  "typeI_w": 0.0575,
+  "coverage_intercept": 0.9255,
+  "singular": 0.01,
+  "tau0_ratio": 0.9762491864750007,
+  "tau1_ratio": 0.9586637480217419,
+  "sigma_ratio": 0.9998015213939158
+ },
+ "bimodalRE_S30": {
+  "spec": {
+   "violation": "bimodalRE",
+   "subjects": 30,
+   "trials": 40,
+   "effect": 0,
+   "slopeSD": 40
+  },
+  "nsim": 2000,
+  "typeI_c": 0.052,
+  "typeI_w": 0.0565,
+  "coverage_intercept": 0.948,
+  "singular": 0.001,
+  "tau0_ratio": 0.9907663588461665,
+  "tau1_ratio": 0.9786589575875899,
+  "sigma_ratio": 0.9998053682361898
+ },
+ "heavyResid_S30": {
+  "spec": {
+   "violation": "heavyResid",
+   "subjects": 30,
+   "trials": 40,
+   "effect": 0,
+   "slopeSD": 40
+  },
+  "nsim": 2000,
+  "typeI_c": 0.0495,
+  "typeI_w": 0.054,
+  "coverage_intercept": 0.943,
+  "singular": 0.005,
+  "tau0_ratio": 0.9872682790735342,
+  "tau1_ratio": 0.9739908467858946,
+  "sigma_ratio": 0.9905755654006948
+ },
+ "skewedResid_S30": {
+  "spec": {
+   "violation": "skewedResid",
+   "subjects": 30,
+   "trials": 40,
+   "effect": 0,
+   "slopeSD": 40
+  },
+  "nsim": 2000,
+  "typeI_c": 0.0445,
+  "typeI_w": 0.0565,
+  "coverage_intercept": 0.9465,
+  "singular": 0.002,
+  "tau0_ratio": 0.9861426192639534,
+  "tau1_ratio": 0.9718778712112354,
+  "sigma_ratio": 0.9978898762470984
+ },
+ "heteroCond_S30": {
+  "spec": {
+   "violation": "heteroCond",
+   "subjects": 30,
+   "trials": 40,
+   "effect": 0,
+   "slopeSD": 40
+  },
+  "nsim": 2000,
+  "typeI_c": 0.0505,
+  "typeI_w": 0.051,
+  "coverage_intercept": 0.944,
+  "singular": 0.0025,
+  "tau0_ratio": 0.9879430319074463,
+  "tau1_ratio": 0.9688493057572032,
+  "sigma_ratio": 0.9992884980888384
+ },
+ "heteroSubj_S30": {
+  "spec": {
+   "violation": "heteroSubj",
+   "subjects": 30,
+   "trials": 40,
+   "effect": 0,
+   "slopeSD": 40,
+   "severity": 0.5
+  },
+  "nsim": 2000,
+  "typeI_c": 0.043,
+  "typeI_w": 0.049,
+  "coverage_intercept": 0.9465,
+  "singular": 0.009,
+  "tau0_ratio": 0.9884037239810094,
+  "tau1_ratio": 0.9614417751393886,
+  "sigma_ratio": 0.9943951042039487
+ },
+ "ar1_random_S30": {
+  "spec": {
+   "violation": "ar1",
+   "subjects": 30,
+   "trials": 40,
+   "effect": 0,
+   "slopeSD": 40,
+   "severity": 0.5
+  },
+  "nsim": 2000,
+  "typeI_c": 0.0525,
+  "typeI_w": 0.05,
+  "coverage_intercept": 0.951,
+  "singular": 0.002,
+  "tau0_ratio": 1.0544426949582533,
+  "tau1_ratio": 0.9874449216290182,
+  "sigma_ratio": 0.9743333385219424
+ },
+ "ar1_blocked_S30": {
+  "spec": {
+   "violation": "ar1",
+   "subjects": 30,
+   "trials": 40,
+   "effect": 0,
+   "slopeSD": 40,
+   "severity": 0.5,
+   "order": "blocked"
+  },
+  "nsim": 2000,
+  "typeI_c": 0.0455,
+  "typeI_w": 0.0495,
+  "coverage_intercept": 0.951,
+  "singular": 0,
+  "tau0_ratio": 1.0559831411929348,
+  "tau1_ratio": 1.4354624979064248,
+  "sigma_ratio": 0.9514234499748325
+ },
+ "none_blocked_S30": {
+  "spec": {
+   "violation": "none",
+   "subjects": 30,
+   "trials": 40,
+   "effect": 0,
+   "slopeSD": 40,
+   "order": "blocked"
+  },
+  "nsim": 2000,
+  "typeI_c": 0.0505,
+  "typeI_w": 0.0535,
+  "coverage_intercept": 0.945,
+  "singular": 0.0015,
+  "tau0_ratio": 0.9880271382792091,
+  "tau1_ratio": 0.9723548261999293,
+  "sigma_ratio": 0.9997843068071424
+ },
+ "omitSlope_S30": {
+  "spec": {
+   "violation": "omitSlope",
+   "subjects": 30,
+   "trials": 40,
+   "effect": 0,
+   "slopeSD": 40
+  },
+  "nsim": 2000,
+  "typeI_c": 0.217,
+  "typeI_w": 0.044,
+  "coverage_intercept": 0.945,
+  "singular": 0,
+  "tau0_ratio": 0.9865476686190525,
+  "tau1_ratio": null,
+  "sigma_ratio": 1.019156385240563
+ },
+ "omitSlope20_S30": {
+  "spec": {
+   "violation": "omitSlope",
+   "subjects": 30,
+   "trials": 40,
+   "effect": 0,
+   "slopeSD": 20
+  },
+  "nsim": 2000,
+  "typeI_c": 0.0895,
+  "typeI_w": 0.044,
+  "coverage_intercept": 0.945,
+  "singular": 0,
+  "tau0_ratio": 0.9876076584683202,
+  "tau1_ratio": null,
+  "sigma_ratio": 1.0046295672066008
+ }
+}

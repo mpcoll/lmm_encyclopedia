@@ -1,0 +1,226 @@
+---
+description: Influence diagnostics for mixed models - refit with each participant or item left out, Cook's distance and DFBETAS per group, what an influential unit does to the fixed effect, its standard error and the random-slope variance, and how to report results with and without it.
+status: draft
+updated: 2026-12-18
+---
+import InfluenceDemo from '../../../components/demos/diagnostics/InfluenceDemo.tsx';
+
+<TLDR>
+In a mixed model the units that can sway a conclusion are usually whole **participants or items**, not single trials.
+Find them by refitting the model with each one left out in turn (**leave-one-group-out**), and summarize how much each
+deletion moves the fixed effects: **DFBETAS** per coefficient, in standard errors, and **<Term id="cooks-distance">Cook's distance</Term>** over all
+coefficients <Cite id="cook1977" />. A participant with an extreme effect does not only pull the mean: it inflates the
+estimated random-slope SD and with it the standard error, so leaving it out can move the p-value **either way**. If
+one unit is influential, check it for errors, then **report the analysis with and without it**. Do not delete it
+silently, and do not drop it only because it is influential. In R, influence.ME does the refits
+<Cite id="nieuwenhuis2012" />; in Python, a loop of pymer4 fits does the same.
+</TLDR>
+
+## Intuition
+
+Ordinary regression diagnostics flag single observations with large leverage or residuals. In a mixed model with 20
+trials per participant, one odd trial rarely matters: its participant's conditional mode absorbs part of it, and the
+other 19 trials dilute it. What can matter is a participant whose **whole pattern** is unusual: a much larger effect,
+a reversed effect, or a much higher baseline. With 16 participants, each one is a sixteenth of the evidence about the
+average effect, and of the evidence about how much the effect varies.
+
+The direct way to measure a unit's influence is to remove it and see what changes. The demo does this live: it fits
+the model to all 16 participants and then 16 more times, each time without one of them.
+
+<Demo
+  title="One participant with an extreme effect"
+  todo="Start with p01's true effect at 250 ms (the others have about 30 ms). Find p01 in the first panel, then look at its leave-one-out estimate in the second and its Cook's distance in the third, and compare the two rows of the table. Move the slider to 30 ms, where p01 is typical, then to −150 ms. Press New sample a few times."
+  insight="An extreme participant pulls the fixed effect towards itself, but its conditional mode is shrunk only part of the way back: the model accommodates it by estimating a larger slope SD. That widens the standard error of the fixed effect, so the estimate and its uncertainty both change when the participant is removed. Cook's distance flags it; with only 16 participants, ordinary participants also cross the 4/n line from time to time."
+  caption="16 simulated participants × 20 trials (10 per condition). True model: RT = 500 + participant intercept (SD 60 ms) + effect × c + noise (SD 80 ms), c = −0.5 for A and +0.5 for B; the effect is 30 ms + a participant deviation (SD 20 ms) for p02 to p16, and set by the slider for p01. The model y ~ c + (1 + c | subj) is fitted by REML in your browser, once to all participants and once without each of them. Confidence intervals and p-values: t with Satterthwaite degrees of freedom. Cook's distance for the effect of condition: (β̂ − β̂₍₋ⱼ₎)² divided by the variance of β̂ in the full fit; dashed line at 4/16."
+>
+  <InfluenceDemo client:visible />
+</Demo>
+
+**What to look for.**
+
+- **The two estimates of p01's effect.** Its raw difference of means is close to its true effect; its conditional mode
+  is pulled towards the average ([shrinkage](../../estimation/blups/)), but much less than for a typical participant,
+  because the model has made room for it by estimating a large slope SD.
+- **Leave-one-out estimates.** Without p01, the fixed effect drops and its interval narrows; without any other
+  participant, the estimate barely moves. The narrower interval is the slope SD at work: compare the last column of
+  the table.
+- **The direction of the change in p.** Removing an extreme participant can make an effect *more* significant, when
+  the participant inflated the slope variance more than it moved the mean. Set the slider near −150 ms: now p01 works
+  against the effect, and both the estimate and the SE change when it goes.
+
+<TheMath>
+Let $\hat{\boldsymbol\beta}$ be the fixed effects of the full fit with covariance $\widehat{\mathrm{Var}}(\hat{\boldsymbol\beta})$,
+and $\hat{\boldsymbol\beta}_{(-j)}$ those of the fit without group $j$ (all observations of participant $j$). With $p$
+fixed effects,
+
+$$
+D_j = \frac{1}{p}\,\big(\hat{\boldsymbol\beta} - \hat{\boldsymbol\beta}_{(-j)}\big)^{\top}
+\widehat{\mathrm{Var}}(\hat{\boldsymbol\beta})^{-1}\big(\hat{\boldsymbol\beta} - \hat{\boldsymbol\beta}_{(-j)}\big),
+\qquad
+\mathrm{DFBETAS}_{jk} = \frac{\hat\beta_k - \hat\beta_{(-j)k}}{\widehat{\mathrm{SE}}_{(-j)}(\hat\beta_k)} .
+$$
+
+$D_j$ is Cook's distance <Cite id="cook1977" /> with groups in place of observations: how far the deletion moves the
+whole vector of fixed effects, measured in the metric of their sampling uncertainty. DFBETAS is the change in one
+coefficient in standard errors. Two details differ between implementations. influence.ME uses the covariance matrix of
+the *deletion* fit in $D_j$ <Cite id="nieuwenhuis2012" />, which gives larger values when the deleted unit was
+inflating the standard errors; the textbook definition, and HLMdiag <Cite id="loy2014" />, use the full fit's.
+HLMdiag can also approximate the deletion estimates without refitting (one-step approximations), which is faster but
+less exact for strongly influential units.
+
+**Rules of thumb.** The usual cutoffs, used for instance by <Cite id="nieuwenhuis2012" narrative />, are
+$D_j > 4/n$ and $|\mathrm{DFBETAS}_{jk}| > 2/\sqrt n$, with $n$ the number of groups. They flag units for a closer look;
+with few groups, several ordinary units exceed them by chance. A unit that stands far apart from the others in the plot
+is more telling than one just above the line.
+
+**Influence on the variance components.** A deletion can also change $\hat{\boldsymbol\theta}$: one participant with an
+extreme slope can be most of the estimated slope variance. The fixed-effect standard errors depend on that variance, so
+a full influence analysis looks at the variance components and the p-value as well as the coefficients. Influence can
+also be measured for items, or for single observations (`influence(fit, obs = TRUE)` in influence.ME; HLMdiag works at
+each level).
+</TheMath>
+
+<Choosing>
+- **Assumes:** that refitting without a unit is meaningful: enough remaining units to estimate the model, and fits that
+  converge. With crossed random effects, run it for participants and for items separately.
+- **Use it when:** the number of participants or items is small (below about 30), a result is close to a threshold,
+  the data contain a participant you already suspect (a different strategy, a misunderstood instruction), or a
+  reviewer asks whether one unit drives the result.
+- **It fails when:** two or more units are influential together; leaving out one at a time can miss a pair that masks
+  each other. It is also not a robustness guarantee: a result stable to deleting any one participant can still depend
+  on the sample.
+- **Alternatives:** [checking the random effects](../random-effect-diagnostics/) (an extreme conditional mode is
+  usually the same unit); robust mixed models that down-weight outliers (R's robustlmm); a heavier-tailed random-effects
+  distribution in a [Bayesian model](../../bayesian/bayes-intro/).
+</Choosing>
+
+<Decisions>
+| Decision | Recommended default | Trade-off |
+|---|---|---|
+| Level | The grouping factors (participants, items); single trials only if there are few per group | Trial-level influence is rarely large in a mixed model; it matters for between-participant designs with one observation per cell |
+| Measures | Leave-one-out estimates with intervals (the second panel), DFBETAS for the effects of interest, Cook's distance as a summary | Cook's distance mixes all coefficients, including the intercept, which is rarely the question |
+| Cutoffs | Look for units far from the rest; 4/n and 2/√n as rough flags | Fixed cutoffs flag several units by chance with few groups, and none with many |
+| Computation | Exact refits (influence.ME, a loop) | Refits take n times as long; HLMdiag's one-step approximations are fast but approximate |
+| An influential unit found | Check for coding errors and protocol violations; then report with and without it | Removing it after seeing the result is a researcher degree of freedom; a pre-registered exclusion rule is better |
+| Exclusion rules | Decide before seeing the data (e.g. accuracy below chance, mean RT beyond 3 SD of the participants' means) | Rules set in advance can still be applied wrongly; report how many were excluded and why |
+</Decisions>
+
+<Pitfalls>
+- **Deleting the influential participant and reporting only the new result.** Influence is not an error. If the unit
+  is valid data, it is evidence that the effect varies; report both analyses and say which you consider primary, and
+  why.
+- **Assuming a deletion can only weaken the result.** An extreme participant inflates the slope SD and the standard
+  error. Without it, the estimate can be smaller and still more significant, as in the R output below.
+- **Looking only at single trials.** A per-observation Cook's distance in a dataset of thousands of trials will not
+  flag a participant whose every trial is a little off.
+- **Treating 4/n as a test.** It has no error rate. With 16 participants, a cutoff of 0.25 is crossed by typical
+  participants often enough; with 200, an influential one can stay below it.
+- **Mixing up the two Cook's distances.** influence.ME's values (deletion covariance) and HLMdiag's or a hand-written
+  loop's (full covariance) differ; say which one you report.
+- **Running sigtest() on an lmerTest fit.** influence.ME's `sigtest()` reads the t value from the third column of the
+  coefficient table; on an lmerTest model that column is the degrees of freedom, and the output is nonsense. Run
+  `influence()` on an lme4 fit.
+</Pitfalls>
+
+## Code
+
+Simulate the demo's design (participant p01 with a true effect of 250 ms), refit the model without each participant,
+and compare the results with and without p01. Python has no influence package for mixed models; the loop below refits
+with pymer4 and computes Cook's distance with the full fit's covariance matrix (read through rpy2, which pymer4 uses
+internally). In R, influence.ME does the refits.
+
+<CodeTabs>
+
+```python
+import numpy as np
+import polars as pl
+from rpy2.robjects import r
+from pymer4.models import lmer
+
+# 16 participants x 20 trials; participant p01 has a true effect of 250 ms, the others 30 ms (SD 20 ms)
+rng = np.random.default_rng(3)
+n_subj, n_trial = 16, 20
+subj = np.repeat(np.arange(n_subj), n_trial)
+c = np.tile([-0.5, 0.5], n_subj * n_trial // 2)
+slope = np.r_[250, 30 + rng.normal(0, 20, n_subj - 1)]
+y = 500 + rng.normal(0, 60, n_subj)[subj] + slope[subj] * c + rng.normal(0, 80, subj.size)
+df = pl.DataFrame({"y": y, "c": c, "subj": [f"p{s + 1:02d}" for s in subj]})
+
+formula = "y ~ c + (1 + c | subj)"
+full = lmer(formula, data=df)
+full.fit()
+beta = full.result_fit["estimate"].to_numpy()
+vcov = np.array(r("function(m) as.matrix(vcov(m))")(full.r_model))     # covariance of the fixed effects
+
+rows = []
+for s in df["subj"].unique().sort():                                    # leave one participant out
+    m = lmer(formula, data=df.filter(pl.col("subj") != s))
+    m.fit()
+    b = m.result_fit["estimate"].to_numpy()
+    cooks = (beta - b) @ np.linalg.solve(vcov, beta - b) / len(beta)    # Cook's distance on all fixed effects
+    eff = m.result_fit.filter(pl.col("term") == "c")
+    rows.append({"left_out": s, "effect": eff["estimate"][0], "se": eff["std_error"][0],
+                 "p": eff["p_value"][0], "cooks": cooks})
+infl = pl.DataFrame(rows)
+print(full.result_fit.filter(pl.col("term") == "c").select("estimate", "std_error", "p_value"))
+print(infl.sort("cooks", descending=True).head(4))
+print("Cook's distance above 4/16:", infl.filter(pl.col("cooks") > 4 / n_subj)["left_out"].to_list())
+```
+
+```r
+library(lme4)
+library(influence.ME)
+
+# 16 participants x 20 trials; participant p01 has a true effect of 250 ms, the others 30 ms (SD 20 ms)
+set.seed(3)
+d <- data.frame(subj = factor(rep(sprintf("p%02d", 1:16), each = 20)), c = rep(c(-0.5, 0.5), 160))
+slope <- c(250, 30 + rnorm(15, 0, 20))
+d$y <- 500 + rep(rnorm(16, 0, 60), each = 20) + slope[as.integer(d$subj)] * d$c + rnorm(320, 0, 80)
+
+fit <- lmer(y ~ c + (1 + c | subj), data = d)        # lme4's lmer: influence.ME expects its output
+infl <- influence(fit, group = "subj")              # refits the model 16 times, one participant left out each time
+cd <- cooks.distance(infl, sort = TRUE)             # Cook's distance per participant
+tail(cd, 3)
+dfbetas(infl)["p01", ]                              # change in each estimate, in standard errors
+plot(infl, which = "cook", cutoff = 4 / 16, sort = TRUE)
+sigtest(infl, test = qnorm(0.975))$c[1:3, ]         # does leaving one out change |t| > 1.96?
+
+# Report with and without: the same model with Satterthwaite p-values, with and without p01
+fit_t <- lmerTest::as_lmerModLmerTest(fit)
+summary(fit_t)$coefficients["c", ]
+summary(update(fit_t, data = subset(d, subj != "p01")))$coefficients["c", ]
+VarCorr(fit); VarCorr(update(fit, data = subset(d, subj != "p01")))
+```
+
+</CodeTabs>
+
+In our Python run, the effect of condition was 37.6 ms (SE 17.0, p = 0.044) with all participants and 25.2 ms (SE 12.5,
+p = 0.064) without p01, whose Cook's distance (0.27) was the only one above 4/16, although p12 came close (0.25). In
+the R run (a different random sample), the effect was 39.6 ms (SE 18.6, p = 0.051) with all participants and 23.6 ms
+(SE 10.3, p = 0.037) without p01: smaller, but significant, because the slope SD fell from 64.9 to 15.1 ms.
+influence.ME gave p01 a Cook's distance of 1.29 and a DFBETAS of 1.56 for the effect of condition; the next largest
+Cook's distance was 0.14. `sigtest()` also showed how fragile a result near the threshold is: leaving out p03 alone
+moved the t value from 2.12 to 1.94.
+
+<Reporting>
+State what you checked, what you found, and both results:
+
+> *"To check whether single participants drove the results, we refitted the model leaving out each participant in turn
+> (influence.ME). One participant (p01) was influential (Cook's distance 1.29; all others < 0.14): their difference
+> between conditions was far larger than any other participant's. We found no reason to exclude their data, and report the
+> analysis with all participants. Without p01, the effect of condition was 23.6 ms (SE 10.3, t(14.0) = 2.30,
+> p = .037), against 39.6 ms (SE 18.6, t(15.0) = 2.12, p = .051) with all participants; the by-participant SD of the
+> effect fell from 64.9 to 15.1 ms."*
+
+If you exclude a participant, give the rule that excluded them and the result with them included, in the supplement
+if not in the text.
+</Reporting>
+
+<References
+  ids={['cook1977', 'nieuwenhuis2012', 'loy2014']}
+  notes={{
+    cook1977: 'Cook’s distance: the change in the estimated coefficients when an observation is deleted, in the metric of their covariance.',
+    nieuwenhuis2012: 'The influence.ME package: leave-one-group-out refits, Cook’s distance, DFBETAS and the change in significance for lme4 models.',
+    loy2014: 'The HLMdiag package: residuals and influence diagnostics at each level of a hierarchical linear model, with one-step approximations.',
+  }}
+/>

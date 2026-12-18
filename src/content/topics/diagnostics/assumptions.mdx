@@ -1,0 +1,262 @@
+---
+description: The assumptions of a linear mixed model ranked by how much their violation matters for tests of fixed effects - dependence structure first, the mean structure next, variances, and the shape of the distributions last - with a Monte Carlo study of nine violations and a live simulation.
+status: draft
+updated: 2026-12-18
+---
+import AssumptionsDemo from '../../../components/demos/diagnostics/AssumptionsDemo.tsx';
+
+<TLDR>
+A linear mixed model assumes a lot: the right fixed effects, the right random effects, independent noise with equal
+variance, and normal distributions for both the noise and the random effects. These assumptions do not matter equally.
+For the **tests and intervals of the fixed effects**, the question most analyses ask, the ranking is roughly:
+(1) the **dependence structure**, above all a random slope that exists but is left out, which in our simulations
+raised the false-positive rate from 5% to 22%; (2) the **mean structure** (a missing curve, interaction or confounder
+biases the estimates themselves); (3) **unequal variances**, which matter mostly for comparisons between groups of
+unequal size; and last (4) the **shape** of the noise and of the random effects: skewed, heavy-tailed or bimodal
+distributions left the false-positive rates at about 5% in every setting we tried. The shape matters more for the
+intercept, for the random effects themselves and for predictions. Check the top of the list first.
+</TLDR>
+
+## Intuition
+
+Textbooks list the assumptions of a mixed model one after the other, and diagnostic routines test them the same way,
+so it is easy to conclude that they are equally important. They are not. A test of a fixed effect compares an estimate
+with its standard error. Whatever biases the estimate, or makes the standard error too small, damages the test;
+whatever only changes the shape of a distribution mostly does not, because the estimate is a weighted average of many
+observations, and averages are close to normal even when the observations are not (the central limit theorem at work).
+
+The standard error is where the dependence structure enters. If participants differ in their effect of condition and
+the model does not know it, the model treats 40 trials per participant as 40 independent pieces of evidence about the
+average effect, when much of the variation is between participants: the standard error is too small and the test too
+liberal. This is [pseudoreplication](../../foundations/pseudoreplication/) in a subtler form. A normal QQ plot that bends
+at one end does nothing of the kind.
+
+The demo runs the experiment that settles the question: simulate many datasets with one assumption violated and no
+true effect, fit the usual model, and count how often it declares an effect.
+
+<Demo
+  title="How often does a violated assumption produce a false positive?"
+  todo="Run 100 experiments with Random slope left out (the default) and compare the false-positive rate for the condition with 5%. Then run the same number for Skewed noise, Heavy-tailed noise and Two subgroups of participants, then Noise 3× larger in one condition and Autocorrelated trials. Switch to 30 participants for any of them."
+  insight="Leaving out a random slope that exists inflates the false-positive rate for the within-participant effect several-fold. Non-normal noise or participant effects, and unequal variances in this balanced design, leave it near 5%. The p-value histograms show the same: flat when the test is valid, piled up near 0 when it is not."
+  caption="Each experiment: 12 or 30 simulated participants × 40 trials; condition c = ±0.5, 20 trials each, in random order (in two counterbalanced blocks for the autocorrelated setting); a standardized participant covariate w. True model: RT = 500 + participant intercept (SD 60 ms) + participant effect of condition (SD 40 ms) × c + 0 × w + noise (SD 100 ms), with no true effect of c or w. Violations keep these SDs and change one thing: participant effects that are skewed (SD × (Exp(1) − 1)) or form two subgroups (SD × (±0.8 + 0.6 z)); noise that is skewed (Exp(1) − 1) or heavy-tailed (t with 3 df); noise SD 3 times larger in one condition; noise SD that differs between participants (log-SD 0.5); noise with lag-1 autocorrelation 0.5 within participants. Fitted model: y ~ c + w + (1 + c | subj), or y ~ c + w + (1 | subj) when the random slope is left out, by REML in your browser; Satterthwaite t tests. Rates with 95% Wilson intervals."
+>
+  <AssumptionsDemo client:visible />
+</Demo>
+
+## The ranking, by simulation
+
+The table gives the results of 2,000 simulated experiments per setting (data/sims/assumptions.sim.ts), with the design
+of the demo. With 2,000 experiments, a rate of exactly 5% would be estimated within about ±1 percentage point.
+
+| Violation (true effects all 0) | Condition, 12 participants | Condition, 30 | Covariate w, 12 | Covariate w, 30 | Intercept CI coverage, 12 |
+|---|---|---|---|---|---|
+| None (the model is correct) | 5.4% | 4.7% | 7.1% | 4.9% | 95.1% |
+| Random slope (SD 40 ms) left out | **21.6%** | **21.7%** | 4.8% | 4.4% | 95.2% |
+| Random slope (SD 20 ms) left out | **9.0%** | **9.0%** | 4.8% | 4.4% | 95.2% |
+| Skewed participant effects | 5.6% | 4.6% | 6.7% | 5.8% | **92.0%** |
+| Two subgroups of participants | 4.9% | 5.2% | 7.2% | 5.7% | 95.7% |
+| Heavy-tailed noise (t, 3 df) | 5.2% | 5.0% | 7.6% | 5.4% | 94.3% |
+| Skewed noise | 4.5% | 4.5% | 7.4% | 5.7% | 94.7% |
+| Noise SD 3× larger in one condition | 5.2% | 5.1% | 7.2% | 5.1% | 95.1% |
+| Noise SD differs between participants | 5.3% | 4.3% | 6.5% | 4.9% | 95.3% |
+| Autocorrelated noise (φ = 0.5), random order | 4.4% | 5.3% | 6.8% | 5.0% | 95.0% |
+| Autocorrelated noise (φ = 0.5), blocked order | 4.2% | 4.6% | 7.3% | 5.0% | 95.1% |
+
+Four things stand out.
+
+1. **The omitted random slope is in a class of its own.** With a slope SD of 40 ms (40% of the noise SD), one test
+   in five was a false positive, with 12 participants and with 30 alike: more participants do not cure it, because the
+   standard error is too small by about the same factor at any number of participants. Even a modest slope SD of 20 ms
+   almost doubled the nominal rate.
+   The between-participant covariate w is unaffected: its test rests on the participants' means, and the random
+   intercept already handles those. See [random slopes](../../specification/random-slopes/).
+2. **The shape of the distributions barely matters for the fixed-effect tests.** Skewed, heavy-tailed and bimodal
+   distributions all left the rates within Monte Carlo error of the baseline. The one visible cost is in the
+   **intercept**: with skewed participant effects, its 95% interval covered the truth in 92.0% of the experiments with
+   12 participants (and 92.6% with 30). The intercept is the average of the participants' own means, and with
+   strongly skewed participant means a t interval from 12 or 30 of them is slightly too narrow.
+3. **Unequal noise variances did not hurt in this design**, where every participant has both conditions in equal
+   numbers. Heteroscedasticity matters more when groups of unequal size are compared between participants, the
+   setting in which the ordinary t test also fails, and for the residual SD and predictions themselves (see
+   [residuals](../residuals/)).
+4. **Autocorrelation did not hurt here either**, because the model had the random slope: the slope variance absorbed
+   the slow drifts (its estimate was 41% too large with 12 participants, 44% with 30). Without a random slope, or for
+   effects of time itself, the same autocorrelation does inflate the false-positive rate; see
+   [residual autocorrelation](../autocorrelation/).
+
+**Small samples are a separate problem.** Even the correct model gave a false-positive rate of 7.1% for the
+between-participant covariate with 12 participants (4.9% with 30). lme4 with lmerTest gives the same excess (7.1%
+in 1,500 runs of the same design in R), so it is not a quirk of the browser fitter. It appears only when the model also
+estimates the random slope and its correlation: in the rows where the slope is left out, the same test of w stays near
+5%. It is not an assumption violation but a small-sample limit of the approximate t test when four variance parameters
+are estimated from 12 units; see [few groups](../../estimation/few-groups/) and
+[Satterthwaite and Kenward–Roger](../../inference/satterthwaite-kr/).
+
+**What the table does not show.** All settings have a correct mean structure. A missing nonlinear term, interaction
+or confounder biases the estimate itself, and no amount of data repairs that: the larger the sample, the more surely
+the test rejects the wrong null. Check the mean structure with residuals against each predictor
+([residuals](../residuals/)), and decide about confounders from the design, not from diagnostics.
+
+<ClassicResult cite="schielzeth2020" title="Robustness of linear mixed models to violations of distributional assumptions">
+#### The study
+Schielzeth and colleagues simulated data with skewed, bimodal and heteroscedastic random effects and residuals, with
+missing random-effect terms and with correlated fixed-effect predictors, fitted linear mixed models that assumed normal
+distributions, and measured the bias and the prediction error of the estimates of fixed and random effects.
+
+#### What they found
+The estimates were usually robust to the violations. A bimodal distribution modelled as normal gave slightly
+upward-biased estimates of its random-effect variance, and components whose distribution violated the assumptions were
+estimated less precisely, but without bias and without affecting the other parameters. Unmodelled random effects had
+predictable consequences: their variance was absorbed by other levels of the model, missing higher-level variance
+pooling at lower levels and missing lower-level and crossed variance ending up in the residual variance.
+
+#### Why it matters
+It moves the attention from the distributional checks that dominate many analyses to the random-effects structure.
+The authors still advise caution: a single dataset with clear violations can give imprecise estimates even when the
+estimator is unbiased on average.
+</ClassicResult>
+
+<TheMath>
+Write the estimate of a fixed effect as the generalized least-squares estimate,
+
+$$
+\hat{\boldsymbol\beta} = (\mathbf X^\top \hat{\mathbf V}^{-1}\mathbf X)^{-1}\mathbf X^\top \hat{\mathbf V}^{-1}\mathbf y,
+\qquad
+\widehat{\mathrm{Var}}(\hat{\boldsymbol\beta}) = (\mathbf X^\top \hat{\mathbf V}^{-1}\mathbf X)^{-1},
+$$
+
+with $\mathbf V = \mathbf Z\mathbf G\mathbf Z^\top + \sigma^2\mathbf I$. The estimate is a linear combination of the
+observations. Its **mean** is correct as long as $E(\mathbf y) = \mathbf X\boldsymbol\beta$, whatever $\mathbf V$ is
+and whatever the distributions: this is why the mean structure ranks high (if it is wrong, the estimate is biased) and
+why the shape ranks low. Its **variance** formula is correct only if $\mathbf V$ has the right form. An omitted random
+slope removes a block $\tau_1^2\,\mathbf z\mathbf z^\top$ from $\mathbf V$ for each participant; for a within-participant
+contrast the true variance of the estimate is roughly $(\tau_1^2 + 2\sigma^2/n)/m$ for $m$ participants with $n$ trials
+per condition, and the model without the slope reports only about $2\sigma^2/(nm)$. With $\tau_1 = 40$, $\sigma = 100$
+and $n = 20$, the two differ by the factor $1 + 1600 / 1000 = 2.6$ in variance, so the standard error is too small
+by a factor of about 1.6. Autocorrelation and unequal variances also change $\mathbf V$; how much that matters depends
+on whether the misspecified part of $\mathbf V$ lines up with the contrast being tested.
+
+The **shape** enters only through the distribution of $\hat{\boldsymbol\beta}$ around its mean. Because
+$\hat{\boldsymbol\beta}$ averages many observations and several participants, its distribution is close to normal even
+when the noise or the random effects are not, and the t test holds. The exceptions are quantities that rest on few
+units of a skewed distribution (the intercept with skewed participant effects, in the table), and anything that uses
+the distribution itself: prediction intervals for new observations, the conditional modes of single participants
+([random-effect diagnostics](../random-effect-diagnostics/)), and the likelihood (and so AIC or likelihood-ratio
+comparisons of variance structures).
+</TheMath>
+
+## A checklist, in order
+
+1. **Is every source of dependence in the model?** Each grouping factor (participants, items, sessions, sites), and for
+   each within-unit predictor, the random slope it needs ([random slopes](../../specification/random-slopes/)). Trial
+   order and time if conditions were blocked ([residual autocorrelation](../autocorrelation/)).
+2. **Is the mean structure right?** Residuals against each predictor; curves, interactions; the confounders the design
+   did not control ([residuals](../residuals/)).
+3. **Are the variances roughly equal where it matters?** Residual spread by condition and group, especially for
+   between-participant comparisons with unequal sizes.
+4. **Influential units?** One participant or item can drive an estimate ([influence](../influence/)).
+5. **Shape.** QQ plots of residuals and conditional modes. Act if the outcome is clearly of another kind (binary,
+   counts, bounded scales, response times: see [beyond Gaussian](../../beyond-gaussian/glmm-intro/)), or if you report
+   intercepts, predictions or random effects. For the fixed effects alone, a moderately bent QQ plot is rarely a reason
+   to change the model.
+
+<Pitfalls>
+- **Testing normality and nothing else.** The routine Shapiro–Wilk test on residuals checks the least important
+  assumption and ignores the most important one.
+- **Transforming the outcome because of a QQ plot.** A log or rank transformation changes the question (multiplicative
+  effects, or effects on ranks) and can create interactions that were not there. Do it because the scale makes sense
+  ([response times](../../beyond-gaussian/rt-models/)), not to straighten a plot.
+- **Reading "robust to non-normality" as "anything goes".** The robustness is for the fixed-effect estimates and tests
+  with enough participants. Intercepts, variance components, conditional modes and prediction intervals are more
+  sensitive, and so are GLMMs, whose distributional assumption also defines the variance.
+- **Trusting a simpler random structure because it converges.** A model that drops a random slope to avoid a warning
+  trades a fitting problem for a validity problem, the first row of the table. See
+  [random-structure strategies](../../specification/random-structure-strategies/).
+- **Generalizing the table beyond its design.** These rates are for balanced data, 40 trials per participant and the
+  given SDs. Simulate your own design if a violation worries you (the code below is a template).
+</Pitfalls>
+
+## Code
+
+Estimate the false-positive rate for one violation in your own design: simulate data with no true effect and the
+violation built in, fit the model you plan to use, and count the p-values below 0.05. Here the violation is a random
+slope that exists (SD 40 ms) but is left out, as in the second row of the table; the loop fits the model with and
+without the slope. The Python version takes a few minutes for 200 experiments; the R version runs 1,000 in about two
+and a half minutes. Some fits print singular-fit messages, which are expected with 12 participants.
+
+<CodeTabs>
+
+```python
+import numpy as np
+import polars as pl
+from pymer4.models import lmer
+
+# How often is a true null effect of condition "significant" when a violation is present?
+# Violation here: participants differ in their effect of condition (SD 40 ms), and the model leaves the slope out.
+rng = np.random.default_rng(12)
+n_subj, n_trial, n_sim = 12, 40, 200
+subj = np.repeat(np.arange(n_subj), n_trial)
+c = np.tile([-0.5, 0.5], n_subj * n_trial // 2)
+labels = [f"p{s + 1:02d}" for s in subj]
+
+hits = {"(1 | subj)": 0, "(1 + c | subj)": 0}
+for sim in range(n_sim):
+    y = 500 + rng.normal(0, 60, n_subj)[subj] + rng.normal(0, 40, n_subj)[subj] * c + rng.normal(0, 100, subj.size)
+    df = pl.DataFrame({"y": y, "c": c, "subj": labels})
+    for re in hits:
+        model = lmer(f"y ~ c + {re}", data=df)
+        model.fit()
+        hits[re] += model.result_fit.filter(pl.col("term") == "c")["p_value"][0] < 0.05
+
+for re, k in hits.items():
+    p = k / n_sim
+    print(f"y ~ c + {re}: false-positive rate {p:.3f} (MC SE {np.sqrt(p * (1 - p) / n_sim):.3f})")
+```
+
+```r
+library(lmerTest)
+
+# How often is a true null effect of condition "significant" when a violation is present?
+# Violation here: participants differ in their effect of condition (SD 40 ms), and the model leaves the slope out.
+set.seed(12)
+n_subj <- 12; n_trial <- 40; n_sim <- 1000
+d <- data.frame(subj = factor(rep(sprintf("p%02d", 1:n_subj), each = n_trial)), c = rep(c(-0.5, 0.5), n_subj * n_trial / 2))
+s <- as.integer(d$subj)
+
+p <- replicate(n_sim, {
+  d$y <- 500 + rnorm(n_subj, 0, 60)[s] + rnorm(n_subj, 0, 40)[s] * d$c + rnorm(nrow(d), 0, 100)
+  c(intercept_only = coef(summary(lmer(y ~ c + (1 | subj), data = d)))["c", "Pr(>|t|)"],
+    random_slope = coef(summary(lmer(y ~ c + (1 + c | subj), data = d)))["c", "Pr(>|t|)"])
+})
+rate <- rowMeans(p < 0.05)
+cbind(false_positive_rate = rate, mc_se = sqrt(rate * (1 - rate) / n_sim))
+```
+
+</CodeTabs>
+
+In our runs, the model without the random slope gave false-positive rates of 16.0% (Python, 200 experiments, Monte
+Carlo SE 2.6 points) and 19.4% (R, 1,000 experiments, SE 1.3), and the model with the slope 5.0% and 5.3%. Replace the
+line that generates `y` to study another violation: for skewed noise, `100 * (rng.exponential(1, subj.size) - 1)` in
+Python or `100 * (rexp(nrow(d)) - 1)` in R in place of the normal noise.
+
+<Reporting>
+Report the checks that address the top of the ranking, not only normality:
+
+> *"The random-effects structure included by-participant random slopes for all within-participant predictors. Residual
+> plots against fitted values and each predictor showed no curvature; residual SDs were similar across conditions
+> (… vs … ms). The residuals and conditional modes were moderately right-skewed; because the fixed-effect tests are
+> robust to the shape of these distributions (Schielzeth et al., 2020) and our conclusions concern the fixed
+> effects, we did not change the model."*
+
+If a violation could matter for your conclusions, show that it does not: fit the alternative model (a variance
+structure, a different family, a robust model) and report that the conclusions are the same.
+</Reporting>
+
+<References
+  ids={['schielzeth2020', 'gelman2007', 'pinheiro2000']}
+  notes={{
+    schielzeth2020: 'Simulations of skewed, bimodal and heteroscedastic random effects and residuals, and of missing random effects, in linear mixed models.',
+    gelman2007: 'Lists the assumptions of regression in decreasing order of importance, from validity and linearity to independence, equal variance and, last, normality of the errors.',
+    pinheiro2000: 'The nlme book: the assumptions of linear mixed models and the diagnostic plots that check each of them.',
+  }}
+/>
