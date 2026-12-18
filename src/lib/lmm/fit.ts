@@ -29,7 +29,7 @@ import {
   zeros,
   type Mat,
 } from './linalg';
-import { nelderMead, type MinimizeOptions } from './optimize';
+import { minimize, type MinimizeOptions } from './optimize';
 import { mulberry32, normal } from './random';
 
 export interface LmerOptions extends DesignOptions {
@@ -315,7 +315,7 @@ export class LmerModel {
   /** Minimize the profiled criterion and collect the results. */
   fit(formula: string, start?: number[], optimizer: MinimizeOptions = {}): LmerFit {
     const lay = this.layout;
-    const opt = nelderMead((th) => this.evaluate(th)?.objective ?? Infinity, start ?? lay.start, { lower: lay.lower, ...optimizer });
+    const opt = minimize((th) => this.evaluate(th)?.objective ?? Infinity, start ?? lay.start, { lower: lay.lower, ...optimizer });
     const theta = opt.x;
     const s = this.evaluate(theta);
     if (!s) throw new Error('Model could not be evaluated at the optimum');

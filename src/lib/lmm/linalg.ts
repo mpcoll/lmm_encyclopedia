@@ -108,21 +108,37 @@ export function dot(a: ArrayLike<number>, b: ArrayLike<number>): number {
  * input is read). Returns null if the matrix is not positive definite.
  */
 export function cholesky(a: Mat): Mat | null {
+  // Envelope (profile) Cholesky: L has no fill-in left of the first nonzero of each row of A, so the inner
+  // products start at the later of the two rows' first nonzeros. For lme4's ordering (the grouping factor with
+  // the most levels first, block-diagonal) this skips most of the work.
   const n = a.rows;
   const L = zeros(n, n);
   const A = a.data;
   const Ld = L.data;
+  const first = new Int32Array(n);
+  for (let i = 0; i < n; i++) {
+    let f = i;
+    for (let k = 0; k < i; k++)
+      if (A[i * n + k] !== 0) {
+        f = k;
+        break;
+      }
+    first[i] = f;
+  }
   for (let j = 0; j < n; j++) {
-    let d = A[j * n + j];
     const jo = j * n;
-    for (let k = 0; k < j; k++) d -= Ld[jo + k] * Ld[jo + k];
+    const fj = first[j];
+    let d = A[jo + j];
+    for (let k = fj; k < j; k++) d -= Ld[jo + k] * Ld[jo + k];
     if (!(d > 0)) return null;
     const ljj = Math.sqrt(d);
     Ld[jo + j] = ljj;
     for (let i = j + 1; i < n; i++) {
+      const fi = first[i];
+      if (fi > j) continue; // L[i, j] = 0 outside the envelope
       const io = i * n;
       let s = A[io + j];
-      for (let k = 0; k < j; k++) s -= Ld[io + k] * Ld[jo + k];
+      for (let k = fi > fj ? fi : fj; k < j; k++) s -= Ld[io + k] * Ld[jo + k];
       Ld[io + j] = s / ljj;
     }
   }

@@ -70,6 +70,12 @@ describe.each(fixtures.map((f) => [f.name, f] as const))('%s', (_name, fx) => {
     expect(fit.singular).toBe(e.singular);
   });
 
+  it('reaches the same optimum with the quasi-Newton optimizer', () => {
+    const fit = lmer(fx.formula, fx.data, { REML: fx.REML, contrasts: fx.contrasts, levels: fx.levels, optimizer: { method: 'bfgs' } });
+    expect(Math.abs(fit.objective - e.objective)).toBeLessThan(1e-6);
+    expect(fit.singular).toBe(e.singular);
+  });
+
   it('matches fixed effects and standard errors', () => {
     const fit = fitOf(fx);
     expect(fit.coefNames).toEqual(e.fixef.names);

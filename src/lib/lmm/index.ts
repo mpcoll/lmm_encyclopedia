@@ -14,3 +14,5 @@ export { parseFormula, type ParsedFormula } from './formula';
 export { coefTable, anovaTerms, contest1D, contestMD, lrt, satterthwaite, type CoefRow, type AnovaRow, type DfMethod } from './inference';
 export { pT2, pFUpper, pChisqUpper, pNormUpper, qT2 } from './distributions';
 export { mulberry32, normal } from './random';
+export { MonteCarloRunner, simLayout, simulateY, summarize, wilson, type SimSpec, type Analysis, type RepResult, type AnalysisSummary } from './montecarlo';
+export { runMonteCarlo, type MonteCarloOptions, type MonteCarloHandle } from './mcClient';

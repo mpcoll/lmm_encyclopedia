@@ -93,16 +93,23 @@ export interface Satterthwaite {
   ok: boolean;
 }
 
-const satCache = new WeakMap<LmerFit, Satterthwaite>();
+const satCache = new WeakMap<LmerFit, Map<number, Satterthwaite>>();
 
-export function satterthwaite(fit: LmerFit): Satterthwaite {
-  const cached = satCache.get(fit);
+/**
+ * The ingredients of Satterthwaite's df. `richardson` is the number of step sizes combined by Richardson
+ * extrapolation in the numerical derivatives: 4 (the default) reproduces lmerTest closely; 2 is several times
+ * cheaper and is used for the hundreds of refits of a simulation.
+ */
+export function satterthwaite(fit: LmerFit, richardson = 4): Satterthwaite {
+  let byR = satCache.get(fit);
+  if (!byR) satCache.set(fit, (byR = new Map()));
+  const cached = byR.get(richardson);
   if (cached) return cached;
   const m = fit.model;
   const varpar = [...fit.theta, fit.sigma];
   const nth = fit.theta.length;
   const dev = (vp: number[]) => m.deviance(vp.slice(0, nth), vp[nth]);
-  const H = hessian(dev, varpar);
+  const H = hessian(dev, varpar, richardson);
   const Hm = fromRows(H);
   const L = cholesky(Hm);
   const ok = L !== null;
@@ -128,10 +135,10 @@ export function satterthwaite(fit: LmerFit): Satterthwaite {
     const s2 = vp[nth] * vp[nth];
     return Array.from(inv.data, (v) => v * s2);
   };
-  const J = jacobian(vcovFlat, varpar);
+  const J = jacobian(vcovFlat, varpar, richardson);
   const jac = varpar.map((_, k) => Array.from({ length: p }, (_, i) => Array.from({ length: p }, (_, j) => J[i * p + j][k])));
   const res = { vcovVarpar, jac, ok };
-  satCache.set(fit, res);
+  byR.set(richardson, res);
   return res;
 }
 
@@ -146,8 +153,8 @@ export interface Contrast1D {
 }
 
 /** t test of a single contrast L'β with Satterthwaite's df (lmerTest's contest1D). */
-export function contest1D(fit: LmerFit, L: number[]): Contrast1D {
-  const sat = satterthwaite(fit);
+export function contest1D(fit: LmerFit, L: number[], richardson = 4): Contrast1D {
+  const sat = satterthwaite(fit, richardson);
   const estimate = L.reduce((s, l, i) => s + l * fit.beta[i], 0);
   const v = qform(L, fit.vcov);
   const grad = sat.jac.map((Jm) => qform(L, Jm));
@@ -214,14 +221,14 @@ export interface CoefRow {
 export type DfMethod = 'satterthwaite' | 'wald';
 
 /** Coefficient table, as summary() of an lmerTest model (Satterthwaite) or with Wald z tests (df = Infinity). */
-export function coefTable(fit: LmerFit, method: DfMethod = 'satterthwaite'): CoefRow[] {
+export function coefTable(fit: LmerFit, method: DfMethod = 'satterthwaite', richardson = 4): CoefRow[] {
   return fit.coefNames.map((name, i) => {
     const L = fit.beta.map((_, j) => (j === i ? 1 : 0));
     if (method === 'wald') {
       const t = fit.beta[i] / fit.se[i];
       return { name, estimate: fit.beta[i], se: fit.se[i], df: Infinity, t, p: 2 * pNormUpper(Math.abs(t)) };
     }
-    const c = contest1D(fit, L);
+    const c = contest1D(fit, L, richardson);
     return { name, estimate: c.estimate, se: c.se, df: c.df, t: c.t, p: c.p };
   });
 }

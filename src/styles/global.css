@@ -413,6 +413,20 @@ a.card:hover {
 .demo-table { font-size: 0.85rem; margin: 0.8rem 0 0; display: table; }
 .demo-table td, .demo-table th { padding: 0.3rem 0.6rem; }
 
+/* ---------- Simulation arena (src/components/demos/arena/SimulationArena.tsx) ---------- */
+.arena-run { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 0.6rem 1.2rem; margin: 0.9rem 0 0.5rem; }
+.arena-buttons { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem 0.9rem; }
+.arena-go { border-color: var(--accent); color: var(--accent); font-weight: 600; }
+.arena-progress { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 0.5rem; font-size: 0.8rem; color: var(--text-muted); }
+.arena-progress progress { width: 120px; accent-color: var(--accent); }
+.arena-results { transition: opacity 0.2s; }
+.arena-table-wrap { overflow-x: auto; }
+.arena-results.is-stale { opacity: 0.45; }
+.arena-stale { color: var(--c-pitfall); }
+.arena-table td.arena-warn { color: var(--c-pitfall); font-weight: 600; }
+.arena-se { color: var(--text-muted); font-size: 0.75rem; white-space: nowrap; }
+.demo-plot .arena-label { font-size: 12px; fill: var(--text); }
+
 /* ---------- Decision guides (src/components/demos/DecisionGuide.tsx) ---------- */
 .guide { font-size: 0.95rem; }
 .guide-answered {
