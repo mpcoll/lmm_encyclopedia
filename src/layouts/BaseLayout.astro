@@ -42,10 +42,10 @@ import Search from '../components/Search.astro';
         <a class="brand" href={url()}>
           <svg width="28" height="28" viewBox="0 0 32 32" aria-hidden="true" class="brand-logo">
             <!-- Group-level regression lines (thin) around the population line (thick): partial pooling -->
-            <rect x="1" y="1" width="30" height="30" rx="7" fill="#1e293b" />
-            <line x1="6" y1="22" x2="26" y2="12" stroke="#38bdf8" stroke-width="1.8" stroke-linecap="round" />
-            <line x1="6" y1="25" x2="26" y2="9" stroke="#f472b6" stroke-width="1.8" stroke-linecap="round" />
-            <line x1="6" y1="19" x2="26" y2="15" stroke="#facc15" stroke-width="1.8" stroke-linecap="round" />
+            <rect x="1" y="1" width="30" height="30" rx="7" fill="#123a36" />
+            <line x1="6" y1="22" x2="26" y2="12" stroke="#2dd4bf" stroke-width="1.8" stroke-linecap="round" />
+            <line x1="6" y1="25" x2="26" y2="9" stroke="#fde725" stroke-width="1.8" stroke-linecap="round" />
+            <line x1="6" y1="19" x2="26" y2="15" stroke="#5ec962" stroke-width="1.8" stroke-linecap="round" />
             <line x1="6" y1="22" x2="26" y2="12" stroke="#fff" stroke-width="3" stroke-linecap="round" opacity="0.95" />
           </svg>
           <span>{SITE_TITLE}</span>
@@ -125,7 +125,7 @@ import Search from '../components/Search.astro';
     right: 0;
     bottom: -3px;
     height: 3px;
-    background: var(--hot-stripe);
+    background: var(--header-stripe);
   }
   .header-inner {
     height: 100%;

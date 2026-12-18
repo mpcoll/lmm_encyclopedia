@@ -4,25 +4,26 @@
   --font-display: 'Source Serif 4', 'Iowan Old Style', 'Palatino Linotype', Palatino, Georgia, 'Times New Roman', serif;
   --font-mono: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
 
-  --bg: #f5f6f8;
+  --bg: #f3f6f4;
   --bg-elev: #ffffff;
-  --bg-muted: #eceef2;
-  --text: #1b1d22;
-  --text-muted: #596070;
-  --border: #dcdfe5;
-  --accent: #be123c;
-  --accent-soft: #fde8ed;
-  --link: #b0103a;
+  --bg-muted: #e6edea;
+  --text: #17211f;
+  --text-muted: #52615d;
+  --border: #d3ddd9;
+  --accent: #0f766e;
+  --accent-soft: #d7f1ec;
+  --on-accent: #ffffff;
+  --link: #0b6a62;
 
-  /* Header: dark in both themes, with a "hot" activation-map stripe */
-  --header-bg: #14161b;
-  --header-text: #f4f5f7;
-  --header-muted: #aab0bd;
-  --header-border: #2c3039;
-  --hot-stripe: linear-gradient(90deg, #7f1d1d, #dc2626 25%, #f97316 55%, #facc15 85%, #fef08a);
+  /* Header: deep teal ink in both themes, with a viridis stripe (a nod to shrinkage plots and heat-free colour maps) */
+  --header-bg: #0b2321;
+  --header-text: #eef6f4;
+  --header-muted: #a3bdb7;
+  --header-border: #1c3834;
+  --header-stripe: linear-gradient(90deg, #440154, #3b528b 25%, #21918c 50%, #5ec962 75%, #fde725);
 
   /* Block colours (page template) */
-  --c-tldr: #be123c;
+  --c-tldr: #0f766e;
   --c-choose: #7a4cc2;
   --c-decide: #0b7a5e;
   --c-pitfall: #c2410c;
@@ -34,14 +35,14 @@
   --s-foundations: #5b6678;
   --s-design: #0e7490;
   --s-specification: #0b7a5e;
-  --s-estimation: #be123c;
+  --s-estimation: #b91c1c;
   --s-diagnostics: #a21caf;
   --s-inference: #c2410c;
   --s-reporting: #a16207;
   --s-simulation: #1d4ed8;
   --s-beyond-gaussian: #7a4cc2;
   --s-bayesian: #4d7c0f;
-  --s-scenarios: #0f766e;
+  --s-scenarios: #4338ca;
   --s-reference: #475569;
   --s-about: #475569;
 
@@ -54,19 +55,20 @@
 }
 
 :root[data-theme='dark'] {
-  --bg: #0e1013;
-  --bg-elev: #16191e;
-  --bg-muted: #1d2128;
-  --text: #e7e8eb;
-  --text-muted: #9ca2ae;
-  --border: #2a2f38;
-  --accent: #fb7185;
-  --accent-soft: #3b1621;
-  --link: #fda4af;
-  --header-bg: #08090b;
-  --header-border: #23262d;
+  --bg: #0b1110;
+  --bg-elev: #121b19;
+  --bg-muted: #192522;
+  --text: #e2ebe8;
+  --text-muted: #92a7a2;
+  --border: #233230;
+  --accent: #2dd4bf;
+  --accent-soft: #0e2f2a;
+  --on-accent: #052420;
+  --link: #5eead4;
+  --header-bg: #061110;
+  --header-border: #172a27;
 
-  --c-tldr: #fb7185;
+  --c-tldr: #2dd4bf;
   --c-choose: #b18cf0;
   --c-decide: #3fc9a3;
   --c-pitfall: #f59e6b;
@@ -77,14 +79,14 @@
   --s-foundations: #94a3b8;
   --s-design: #38bdd8;
   --s-specification: #3fc9a3;
-  --s-estimation: #fb7185;
+  --s-estimation: #f87171;
   --s-diagnostics: #e879f9;
   --s-inference: #f59e6b;
   --s-reporting: #e0bf54;
   --s-simulation: #7ea6ff;
   --s-beyond-gaussian: #b18cf0;
   --s-bayesian: #a3d65c;
-  --s-scenarios: #4fd1c5;
+  --s-scenarios: #a5b4fc;
   --s-reference: #a5adbb;
   --s-about: #a5adbb;
 
