@@ -1,0 +1,318 @@
+---
+description: Fixes for mixed models that are singular or do not converge - another optimizer, rescaling predictors, dropping correlations, dropping random slopes, simplifying until the fit is not singular, and priors (blme, Bayesian) - compared on the same simulated datasets for false positives, power, standard errors and variance estimates.
+status: draft
+updated: 2026-12-18
+---
+import CompareFixesDemo from '../../../components/demos/estimation/CompareFixesDemo.tsx';
+import DecisionGuide from '../../../components/demos/DecisionGuide.tsx';
+
+<TLDR>
+The usual fixes for a troubled mixed model do very different things. **Another optimizer** and **rescaling
+predictors** do not change the model: they are the right response to a convergence warning, and they never fix a
+[singular fit](../singular-fits/), because a singular estimate is the optimum. **Dropping the correlation** or **a
+random slope** changes the model; dropping a slope that exists inflates false positives (11% instead of 5% in our
+simulations with 10 participants and a large slope SD). **Simplifying until the fit is not singular** stayed close to
+5% in our settings, at the cost of a data-driven model that must be reported. A **prior** on the covariance matrix
+keeps every fit off the boundary; blme's default prior did so by inflating the slope SD and the standard errors, which
+made tests very conservative (0.4% false positives, 33% power instead of 54%). Diagnose the problem first, then pick
+the fix that addresses it.
+</TLDR>
+
+## What differs
+
+The fixes below start from the same troubled model, by-participant random intercepts and slopes for a within-participant
+predictor `c` (coded ±0.5): `y ~ c + (1 + c | subj)`.
+
+<div class="compare-table">
+
+| <span class="visually-hidden">Property</span> | Other optimizer | Rescale predictors | Drop the correlation | Drop the slope | Simplify until not singular | Prior on the covariance |
+|---|---|---|---|---|---|---|
+| **What it changes** | the search for the optimum, not the model | the units of predictors, not the model | fixes the intercept–slope correlation at 0 | fixes the slope variance at 0 | the model, chosen by the data: maximal → no correlation → no slope | the criterion: likelihood × prior (blme), or the whole posterior (Bayesian) |
+| **In R / Python** | `allFit()`, or the `optimizer` control setting | divide by a constant, or `scale()` | `(1 + c \|\| subj)` | `(1 \| subj)` | a sequence of fits | `blme::blmer()`; brms, bambi |
+| **Fixes a singular fit?** | no | only when a slope in large units falls under the absolute tolerance | sometimes | almost always | by construction | always |
+| **Fixes a convergence warning?** | shows whether it is a false alarm | when the warning comes from scale | sometimes | usually | usually | not its purpose |
+| **False positives when the slope varies** | as the maximal model | as the maximal model | as the maximal model | inflated | close to nominal in our settings | below nominal (default blme prior) |
+| **Power** | as the maximal model | as the maximal model | about the same | highest, but not valid when the slope varies | between | lowest (default blme prior) |
+| **Main risk** | none; it costs time | REML log-likelihoods of rescaled models are not comparable; convert slopes back | with 0/1 coding the zero-correlation model depends on the reference level | false positives | the reported model was chosen after seeing the data | results depend on the prior |
+
+</div>
+
+## The demo
+
+<Demo
+  title="Six fixes on the same troubled datasets"
+  todo="Start with the defaults (10 participants, 10 trials, Slope SD 20, no effect) and compare the rows. Then set Slope SD to 50, then to 0. Set True effect to 50 to compare power. Finally raise Participants to 30."
+  insight="Changing the optimizer changes nothing when the problem is a singular fit. Removing structure removes the singular fits, at a cost in false positives when the removed variance exists. A default prior removes them too, but inflates the slope SD and the standard errors."
+  caption="Each of 300 simulated datasets: K participants × n trials, c = ±0.5 alternating within each participant. y = 500 + participant intercept (SD 50) + (effect + participant slope (SD as set)) × c + noise (SD 100), intercept and slope independent. All models are fitted by REML in your browser and tested with Satterthwaite df, except the prior: penalized REML with blme's default prior (a Wishart prior with df = 4.5 and infinite scale on the participant covariance matrix relative to σ²), tested with a t distribution on K − 1 df because blme reports no df. Other optimizer: quasi-Newton (BFGS) instead of Nelder–Mead. Simplify: the maximal model, or if it is singular the zero-correlation model, or if that is singular too the intercepts-only model. The histogram shows the slope SD estimates of the maximal model and of the prior; the dark bar counts estimates of exactly 0."
+>
+  <CompareFixesDemo client:visible />
+</Demo>
+
+**What to look for.** We ran the demo's design with 2,000 datasets per setting (`data/sims/compare-fixes.sim.ts`).
+Percentage of datasets with p < .05:
+
+| Fix | 10 participants, slope SD 0: false positives | 10, slope SD 20: false positives | 10, slope SD 50: false positives | 10, slope SD 20, effect 50: power | 30, slope SD 20: false positives | 30, slope SD 50: false positives | 30, slope SD 50, effect 30: power |
+|---|---|---|---|---|---|---|---|
+| Maximal | 2.6% | 2.9% | 5.1% | 54% | 3.6% | 4.5% | 52% |
+| Maximal, other optimizer | 2.6% | 2.9% | 5.1% | 54% | 3.6% | 4.5% | 52% |
+| No correlation | 3.3% | 3.5% | 5.3% | 56% | 3.7% | 4.5% | 52% |
+| No slope | 4.7% | 5.6% | **11.2%** | 69%\* | 5.7% | **10.1%** | 68%\* |
+| Simplify until not singular | 3.3% | 3.5% | 5.4% | 56% | 3.7% | 4.5% | 52% |
+| Weak prior (blme default) | 0.4% | 0.4% | 1.1% | 33% | 2.1% | 2.6% | 46% |
+| Singular maximal fits | 69% | 64% | 40% | 64% | 45% | 10% | 10% |
+
+\* Not comparable: part of this "power" is the same excess of rejections that inflates its false-positive rate.
+
+- **Another optimizer changes nothing here.** Nelder–Mead and BFGS gave the same estimate of `c` (to 0.01 standard
+  errors) in every one of the 14,000 datasets, and nearly the same share of singular fits. A singular fit is the
+  optimum, not a failure to reach it. lme4's `allFit()` confirmed this on our R example: seven optimizers, the same log-likelihood.
+- **Dropping the slope is the expensive fix.** With 10 participants it gave 5.6% false positives when the slope SD
+  was 20, and 11.2% when it was 50; with 30 participants, 5.7% and 10.1%: more participants do not fix it. Its standard errors are the smallest because they
+  leave out the variation of the effect between participants.
+- **Dropping the correlation** behaved like the maximal model (here the true correlation was 0 and `c` was coded
+  ±0.5), and its fits were still often singular: 50% with 10 participants and a slope SD of 20, the slope SD now on the
+  boundary instead of the correlation.
+- **Simplifying until the fit is not singular** kept false positives between 3.3% and 5.4% in our settings, because
+  it drops the slope mostly when the slope variance is small. With a slope SD of 20 it ended at the intercepts-only
+  model in half of the datasets with 10 participants and 39% with 30.
+- **blme's default prior removed every singular fit, and most of the power.** The prior's mode is away from zero, and
+  with little information in the data it dominates: the median slope SD was 52 when the truth was 0, and 55 when it
+  was 20 (10 participants). Standard errors grew accordingly (26.0 against 21.8 for the maximal model), giving 0.4%
+  false positives and 33% power instead of 54%. With 30 participants the data had more say: 2.1–2.6% false positives
+  and 46% power against 52%. A fully Bayesian model with a weakly informative prior behaves
+  differently (in our Python example below, a slope SD posterior from 0.9 to 62, mean 22), but it too depends on the
+  prior when the data are this thin.
+
+### How the demo was computed
+
+The mixed models are fitted by the site's own lme4-style fitter (profiled REML, checked against lme4); the penalized
+fit adds blme's default prior to the REML criterion and was checked against `blmer()` to four decimals of θ
+(`src/lib/lmm/__tests__/penalized.test.ts`). The numbers above come from the same code; replicate *r* uses seed *r*, so
+the demo with the same settings reproduces the first 300 datasets of each setting.
+
+### Why these numbers are not a ranking
+
+- **One design.** A single random slope, balanced data, normal random effects, a correlation of 0. With a real
+  correlation, dropping it costs something; with crossed random effects there are more ways to simplify and more
+  ways to get it wrong ([compare random-effects structures](../../specification/compare-random-structures/)).
+- **The penalized fit is blme's default.** Other priors (for example a gamma prior on each SD, or a weaker Wishart)
+  behave differently; a prior chosen from knowledge of the outcome's scale is the point of using one.
+- **The test for the prior is our choice.** blme gives standard errors but no df; we used K − 1. A normal reference
+  would make it less conservative.
+
+## Beyond the demo: convergence warnings
+
+The demo's problems are singular fits. Convergence warnings call for a different order, worked through on the
+[convergence page](../convergence/):
+
+- **Rescaling** is the first fix when predictors are in large units. In our example there, the same model with time
+  in milliseconds stopped short at a singular point, in seconds stopped short with a `max|grad|` warning, and in
+  minutes reached the optimum without any message. Rescaling never changes the model, so it costs nothing, but slopes
+  must be converted back for reporting.
+- **Other optimizers** tell a false alarm from a real problem. If `allFit()` finds the same log-likelihood and the same
+  estimates (to the precision you report) with several optimizers, the warning can be reported and set aside; if they
+  disagree, the model is not identified well by the data, and simplification or more data are needed.
+- **Simplifying** is the last step, in a planned order: correlations first, then the slopes with the smallest
+  variance, never the slope of the effect you test unless the evidence for removing it is strong
+  <Cite id="bates2015parsimonious" /> <Cite id="matuschek2017" /> <Cite id="brauer2018" />.
+
+## What the literature says
+
+Barr and colleagues argued for the maximal structure justified by the design, showing that models without the slopes
+of the tested effect inflate false positives <Cite id="barr2013" />. Bates and colleagues showed that maximal models are
+often degenerate (singular) and proposed simplifying them with principal components of the random effects and
+likelihood-ratio tests <Cite id="bates2015parsimonious" />; Matuschek and colleagues quantified the trade-off and
+recommended selection at a lenient α <Cite id="matuschek2017" />. Brauer and Curtin give a practical sequence of steps for
+models that do not converge, from rescaling and other optimizers to simplification <Cite id="brauer2018" />. Chung and
+colleagues proposed the weakly informative priors behind blme, designed to keep point estimates off the boundary
+<Cite id="chung2013" /> <Cite id="chung2015" />; Gelman discussed priors for variance parameters in hierarchical models,
+including half-t and half-normal families for few groups <Cite id="gelman2006" />.
+
+## Decision guide
+
+<Demo title="Which fix?" todo="Answer the questions for the model you are fitting." insight="Diagnose first: a singular fit and a convergence warning call for different fixes, and the fixes that change the model come last.">
+  <DecisionGuide
+    client:visible
+    start="q1"
+    nodes={{
+      q1: {
+        q: 'What does lme4 (or pymer4) report?',
+        options: [
+          { label: 'boundary (singular) fit', to: 'q_sing' },
+          { label: 'Model failed to converge (max|grad|, Hessian, eigenvalue warnings)', to: 'q_scale' },
+          { label: 'Both', to: 'r_singfirst' },
+        ],
+      },
+      q_scale: {
+        q: 'Are continuous predictors in the random effects on large or very different scales?',
+        options: [
+          { label: 'Yes', to: 'r_rescale' },
+          { label: 'No, or already rescaled', to: 'r_allfit' },
+        ],
+      },
+      q_sing: {
+        q: 'What do you need from the model?',
+        options: [
+          { label: 'A test of fixed effects, with the structure planned in advance', to: 'r_keep' },
+          { label: 'Interpretable variance components, or predictions for new participants', to: 'r_prior' },
+          { label: 'A simpler model that is not singular', to: 'r_simplify' },
+        ],
+      },
+      r_singfirst: {
+        result: 'Deal with the singular fit first',
+        href: '../singular-fits/',
+        body: 'lme4 skips its gradient and Hessian checks when a fit is singular, and a singular structure often causes the convergence trouble. Decide what to do about the singular part, refit, then look at any warning that remains.',
+      },
+      r_rescale: {
+        result: 'Rescale, then refit',
+        href: '../convergence/',
+        body: 'Express predictors in units where their SD is near 1 (or standardize them), refit, and convert slopes back to the original units for reporting.',
+        caveats: ['Compare log-likelihoods of rescaled models with ML fits, not REML.'],
+      },
+      r_allfit: {
+        result: 'Refit with other optimizers',
+        href: '../optimizers/',
+        body: 'Use allFit() in R (or a loop over control optimizers in pymer4). If the optimizers agree on the log-likelihood and the estimates, the warning is a false alarm: report it and the check. If they disagree, simplify in a planned order or get more data.',
+      },
+      r_keep: {
+        result: 'Keep the singular model and report it',
+        href: '../singular-fits/',
+        body: 'Its tests of fixed effects kept their false-positive rate near or below 5% in our simulations. Report the singular fit and which parameter is on the boundary.',
+        caveats: ['If the slope variance may be large and the p-value is small, check it with Kenward–Roger df or a simpler, valid analysis (for example one difference per participant).'],
+      },
+      r_prior: {
+        result: 'Add information: a prior, or more participants',
+        href: '../few-groups/',
+        body: 'A Bayesian model with weakly informative priors on the SDs, or penalized likelihood (blme), keeps the estimates off the boundary. Choose the prior from what you know about the scale of the outcome, and show that conclusions do not hinge on it.',
+        caveats: ['blme’s default prior inflated the slope SD and the standard errors in our simulations; that is the price of a prior that pushes away from zero.'],
+      },
+      r_simplify: {
+        result: 'Simplify in a planned order',
+        href: '../../specification/compare-random-structures/',
+        body: 'Drop correlations first, then the slopes with the smallest variance; keep the slope of the effect you test unless the evidence against it is strong. Report every step.',
+        caveats: ['Dropping a slope that exists inflates false positives: 11% in our simulations with a large slope SD.'],
+      },
+    }}
+  />
+</Demo>
+
+## Reporting
+
+> *"The maximal model (by-participant random intercepts and slopes for condition, with their correlation) gave a
+> singular fit, with the correlation estimated at +1. Refitting with all available optimizers (allFit) gave the same
+> log-likelihood. Following our preregistered procedure, we removed the correlation; the resulting model was not
+> singular, and we report its test of condition (Satterthwaite df)."*
+
+Report the problem (which message, which parameter on the boundary), every fix tried, and the model you report.
+If you used a prior, report it exactly and show a sensitivity analysis.
+
+## Code
+
+The same data, fitted with the fixes from the table. NumPy and R draw different random numbers, so the two tabs give
+different fits; both seeds were chosen to give a singular maximal fit.
+
+<CodeTabs>
+
+```python
+import numpy as np
+import polars as pl
+from pymer4.models import lmer
+from pymer4.tidystats import is_singular
+
+# 10 participants x 10 trials, c = -0.5/+0.5; the effect of c varies between participants (SD 20)
+rng = np.random.default_rng(1)
+n_subj, n_trials = 10, 10
+subj = np.repeat(np.arange(n_subj), n_trials)
+c = np.tile([-0.5, 0.5], n_subj * n_trials // 2)
+u0 = rng.normal(0, 50, n_subj)
+u1 = rng.normal(0, 20, n_subj)
+rt = 500 + u0[subj] + (20 + u1[subj]) * c + rng.normal(0, 100, subj.size)
+df = pl.DataFrame({"rt": rt, "c": c, "subj": [f"s{s}" for s in subj]})
+
+# The same data, five ways
+fixes = {
+    "maximal":        ("rt ~ c + (1 + c | subj)", {}),
+    "other optimizer": ("rt ~ c + (1 + c | subj)", {"control": {"optimizer": "bobyqa"}}),
+    "no correlation": ("rt ~ c + (1 + c || subj)", {}),
+    "no slope":       ("rt ~ c + (1 | subj)", {}),
+}
+rows = []
+for name, (formula, kwargs) in fixes.items():
+    model = lmer(formula, data=df, **kwargs)
+    model.fit()
+    row = model.result_fit.filter(pl.col("term") == "c")
+    slope = model.ranef_var.filter(pl.col("term") == "sd__c")["estimate"]
+    corr = model.ranef_var.filter(pl.col("term").str.starts_with("cor__"))["estimate"]
+    rows.append({"fix": name, "singular": is_singular(model.r_model),
+                 "slope_sd": slope[0] if len(slope) else None, "corr": corr[0] if len(corr) else None,
+                 "estimate": row["estimate"][0], "se": row["std_error"][0], "df": row["df"][0], "p": row["p_value"][0]})
+print(pl.DataFrame(rows))
+
+# Fix 5: a Bayesian model with weakly informative priors on the SDs (bambi)
+import bambi as bmb
+import arviz as az
+priors = {
+    "1|subj": bmb.Prior("Normal", mu=0, sigma=bmb.Prior("HalfNormal", sigma=50)),
+    "c|subj": bmb.Prior("Normal", mu=0, sigma=bmb.Prior("HalfNormal", sigma=50)),
+}
+bayes = bmb.Model("rt ~ c + (1 + c | subj)", df.to_pandas(), priors=priors)
+idata = bayes.fit(draws=2000, chains=4, target_accept=0.95, random_seed=1)
+print(az.summary(idata, var_names=["c", "c|subj_sigma"], ci_prob=0.95))
+```
+
+```r
+library(lmerTest)
+library(blme)
+
+# 10 participants x 10 trials, c = -0.5/+0.5; the effect of c varies between participants (SD 20)
+set.seed(9)
+n_subj <- 10; n_trials <- 10
+d <- data.frame(subj = factor(rep(1:n_subj, each = n_trials)), c = rep(c(-0.5, 0.5), n_subj * n_trials / 2))
+u0 <- rnorm(n_subj, 0, 50); u1 <- rnorm(n_subj, 0, 20)
+d$rt <- 500 + u0[d$subj] + (20 + u1[d$subj]) * d$c + rnorm(nrow(d), 0, 100)
+
+maximal <- lmer(rt ~ c + (1 + c | subj), data = d)
+isSingular(maximal)
+VarCorr(maximal)
+
+# Fix 1: other optimizers (allFit refits with every available one)
+summary(allFit(maximal))$llik
+# Fix 2: drop the correlation; Fix 3: drop the slope
+no_corr  <- lmer(rt ~ c + (1 + c || subj), data = d)
+no_slope <- lmer(rt ~ c + (1 | subj), data = d)
+# Fix 4: a weak prior on the covariance matrix (blme's default Wishart prior)
+prior <- blmer(rt ~ c + (1 + c | subj), data = d)
+
+fits <- list(maximal = maximal, no_corr = no_corr, no_slope = no_slope)
+t(sapply(fits, function(m) c(singular = isSingular(m), coef(summary(m))["c", c("Estimate", "Std. Error", "df", "Pr(>|t|)")])))
+VarCorr(prior)
+coef(summary(prior))["c", ]
+```
+
+</CodeTabs>
+
+**In our Python run** the maximal model was singular (slope SD 14.6, correlation +1), and bobyqa found the same
+fit. The test of `c`: estimate 9.5, SE 19.0, 36.3 df, p = .62. The zero-correlation model was singular too, now with
+the slope SD at 0, and its test was the same as the intercepts-only model's (SE 18.5, 89 df, p = .61). The Bayesian
+model gave a posterior mean of 9.3 for `c` (95% interval −33 to 51) and a slope SD of 22 (0.9 to 62).
+
+**In our R run** the maximal model was singular (slope SD 39.9, correlation +1.000; SE of `c` 22.1 on 13.1 df,
+p = .92), and all seven optimizers that
+`allFit()` tried returned the same log-likelihood, −589.2589 (two of them need the optimx and dfoptim packages). The
+zero-correlation model was not singular (slope SD 20.9; SE of `c` 19.7 on 9.0 df, p = .91), the intercepts-only model
+gave SE 18.6 on 89 df (p = .91), and blme gave a slope SD of 57.5 with a correlation of 0.70, and SE 25.4. The
+estimate of `c` (2.2) is the same in every model, because the design is balanced; only the uncertainty differs.
+
+<References
+  ids={['barr2013', 'bates2015parsimonious', 'matuschek2017', 'brauer2018', 'chung2013', 'chung2015', 'gelman2006', 'capretto2022']}
+  notes={{
+    barr2013: 'The case for keeping the random slopes of the effects you test.',
+    bates2015parsimonious: 'Why maximal models are often singular, and how to simplify them.',
+    matuschek2017: 'The power cost of maximal models and selection at a lenient α.',
+    brauer2018: 'A practical sequence of fixes for models that do not converge.',
+    chung2013: 'The boundary-avoiding prior for a single variance.',
+    chung2015: 'The Wishart prior on covariance matrices, blme’s default.',
+    gelman2006: 'Prior distributions for variance parameters.',
+    capretto2022: 'Bambi, used for the Bayesian model in the code.',
+  }}
+/>

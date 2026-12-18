@@ -1,0 +1,348 @@
+---
+description: Mixed models with few groups (3 to 8 sites, schools or animals) - why the between-group variance is poorly estimated, which tests of the fixed effects stay valid (REML with Satterthwaite or Kenward-Roger df), and the alternatives - fixed effects for the grouping factor, one summary per group, Bayesian priors.
+status: draft
+updated: 2026-12-18
+---
+import FewGroupsDemo from '../../../components/demos/estimation/FewGroupsDemo.tsx';
+
+<TLDR>
+With 3 to 8 groups (sites, schools, litters, animals), a mixed model has two separate problems. The **variance between
+groups** is estimated from only K − 1 pieces of information, so its estimate is very imprecise and often exactly zero.
+The **test of an average effect** is limited by the same K − 1 degrees of freedom when the effect can vary between
+groups; it remains valid if you fit the slope variance, use <Term id="reml">REML</Term> and a small-sample df method
+(<Term id="satterthwaite">Satterthwaite</Term> or <Term id="kenward-roger">Kenward–Roger</Term>), but its power is
+low. What fails is a test that ignores the group-to-group variation of the effect (random intercepts only, or the
+groups as fixed effects), or one that uses a normal reference (Wald z). Treating the groups as fixed effects is a
+legitimate choice when your question is about these groups only. Priors (Bayesian models, or penalized likelihood)
+stabilize the variance estimates, at the price of results that depend on the prior.
+</TLDR>
+
+## Intuition
+
+Suppose a treatment is compared with a control in 5 clinics, 20 patients each. You have 100 patients, but how many
+pieces of information do you have about **how much the treatment effect varies between clinics**? Five clinic-level
+effects, one of them used up by their mean: four. A variance estimated from four numbers is not much better than a
+guess; the usual standard error of a sample variance from 5 values is about 70% of the variance itself.
+
+The same four degrees of freedom limit the test of the **average** treatment effect, if the effect can differ between
+clinics. The uncertainty of the average then comes from two sources: patient-to-patient noise within clinics, which
+100 patients estimate well, and clinic-to-clinic variation of the effect, which only five clinics estimate. When the
+second source matters, the analysis is close to a t test on five clinic-level differences, with 4 df, however many
+patients there are. That is the honest answer; an analysis that reports 94 df for the same question is borrowing
+certainty it does not have.
+
+Fixed effects for the clinics are not a way out: they answer a different question. A model with clinic as a fixed
+factor describes **these five clinics**; it is the right model if that is what you want to know (for example, five
+production batches that will never be seen again), and the wrong one if you want to say something about clinics in
+general.
+
+<Demo
+  title="Five analyses of the same few sites"
+  todo="Start with 5 sites and a Between-site SD of the effect of 25. Compare the false-positive rates. Then move Between-site SD of the effect to 50 and to 0, then change Number of sites. Finally set True average effect to 40 to see power."
+  insight="With few sites, the test of the average effect is valid only when it accounts for the site-to-site variation of the effect and uses about K − 1 df. Models that ignore that variation are too liberal, the more so the larger it is; correct models are valid but have low power, and the variance estimates are very noisy."
+  caption="Each of 300 simulated datasets: K sites × 20 observations, condition c = ±0.5 (10 each) within each site; y = 100 + site intercept (SD 50) + (average effect + site deviation of the effect (SD as set)) × c + noise (SD 100), site intercept and effect independent. Each dataset is analysed by REML lmer() with Satterthwaite df (as lmerTest) or a Wald z test, by OLS with fixed site intercepts, and by a one-sample t test on the K per-site differences. Lines show 95% Monte Carlo intervals. The histogram shows the REML estimates of the between-site SD of the effect in the model (1 + c | site); the dark bar counts estimates of exactly 0."
+>
+  <FewGroupsDemo client:visible />
+</Demo>
+
+**False positives and power with few sites.** We ran the demo's design with 2,000 datasets per setting
+(`data/sims/few-groups.sim.ts`). Percentage of datasets with p < .05 when the true average effect is 0, for a
+between-site SD of the effect of 50 (comparable with the noise in one site's difference, whose SD is 44.7):
+
+| Analysis | 3 sites | 4 sites | 5 sites | 6 sites | 8 sites | 12 sites | 20 sites |
+|---|---|---|---|---|---|---|---|
+| LMM (1 + c \| site), Satterthwaite | 3.6% | 4.7% | 5.5% | 5.1% | 4.9% | 5.0% | 4.9% |
+| LMM (1 + c \| site), Wald z | **8.6%** | **8.5%** | **8.5%** | **9.0%** | **7.6%** | 7.1% | 6.5% |
+| LMM (1 \| site), Satterthwaite | **17.0%** | **18.6%** | **18.2%** | **18.4%** | **16.8%** | **17.2%** | **18.4%** |
+| Fixed site intercepts | **16.9%** | **18.6%** | **18.2%** | **18.4%** | **16.8%** | **17.2%** | **18.4%** |
+| One difference per site, t test | 4.6% | 5.8% | 5.8% | 5.9% | 5.3% | 4.9% | 5.0% |
+| Singular maximal fits | 77% | 60% | 51% | 40% | 26% | 11% | 4% |
+| Median Satterthwaite df | 2.3 | 3.1 | 4.0 | 5.0 | 7.0 | 11.0 | 19.0 |
+
+- **Ignoring the variation of the effect is the real danger.** Random intercepts only, or fixed site intercepts, gave
+  17–19% false positives at every number of sites; more sites do not fix a misspecified model. With a smaller
+  between-site SD (25) the same analyses gave about 8% (7.7–8.8%), and with none, 4.7–6.0%. (The two analyses give practically identical
+  tests: both treat the effect as the same at every site.)
+- **The maximal model with Satterthwaite df was valid, often conservative.** From 1.6% to 5.5% false positives across
+  all our settings (3 to 20 sites; between-site SD 0, 25 or 50). It is conservative mainly when there are few sites
+  and the true variation is small: the slope SD is then often overestimated, which inflates the standard error.
+- **The Wald z test is too liberal with few sites,** 8.5–9% with 3 to 6 sites and a large between-site SD (6.5% with
+  20), because it uses a normal distribution where a t with about K − 1 df is needed (critical value 2.78 instead of
+  1.96 for K = 5).
+- **Singular fits carry the excess.** Among the singular maximal fits, the Satterthwaite test rejected more often
+  than among the others: with 5 sites and a between-site SD of 50, 10.0% of singular fits against 1.0% of the
+  others (14.1% against 4.5% with 20 sites, where only 4% of fits were singular). Averaged over all datasets, the two
+  balance out; but a singular fit with a small p-value deserves a second look, for example with Kenward–Roger df or
+  the per-site t test.
+- **One difference per site and a t test** was close to 5% throughout, as it should be: it is exact under this model.
+  In a balanced design and when the fit is not singular, the maximal mixed model with Satterthwaite or Kenward–Roger
+  df gives the same test (in our R example below, identical to four decimals).
+- **Power is low.** With a true average effect of 40 and a between-site SD of the effect of 25, the valid tests
+  detected the effect in 13% of datasets with 3 sites, 27–28% with 5, 44–47% with 8 and 91% with 20.
+- **The variances are poorly estimated.** The true site intercept SD was 50; the middle 80% of REML estimates spanned
+  0 to 80 with 3 sites, 16 to 71 with 5, 27 to 68 with 8 and 36 to 62 with 20. With 3 sites, 10% of the estimates were
+  exactly 0. The maximal model was singular in 85% of datasets with 3 sites and 69% with 5 (between-site SD of the
+  effect 25), mostly through a correlation estimated at ±1.
+
+## How few is too few?
+
+There is no threshold at which mixed models stop working. The often-repeated rule of "at least five or six levels for
+a random effect" concerns the **variance estimate**, which is poor with five levels and not good with ten either. The
+**fixed effects** of a correctly specified linear mixed model are estimated without bias even with very few groups,
+and tests keep their nominal level when they use REML and a t distribution with appropriate df
+<Cite id="elff2021" /> <Cite id="mcneish2016" />. Simulations with 2 to 8 levels in ecological designs found that
+the choice between random and fixed grouping made no difference for a random-intercept model, and that, when slopes
+vary, a model with random intercepts and slopes avoided overconfidence <Cite id="oberpriller2022" />; they recommend
+starting with the mixed model whatever the number of levels and switching to a fixed-effects model in case of a
+singular fit.
+
+What few groups do limit:
+
+- **Questions about the groups as a population**: the between-group variance, the ICC, predictions for a new group.
+  With 5 groups these are rough at best; plan more groups if they matter.
+- **Effects of group-level predictors** (clinic size, school type): they have at most K − 1 − (number of group-level
+  predictors) residual df, and cannot be estimated at all with fixed group intercepts, which absorb every
+  group-level difference.
+- **Power** for any effect that varies between groups.
+
+<TheMath>
+**The variance between groups.** In the balanced random-intercept model with K groups of n, the REML estimate is
+$\hat\tau^2 = \max\{0, (\text{MSB} - \text{MSW})/n\}$ with
+
+$$
+\text{MSB} \sim (\sigma^2 + n\tau^2)\,\frac{\chi^2_{K-1}}{K-1},
+$$
+
+so even when σ² is negligible, $\hat\tau^2$ has the relative precision of a variance from K values:
+$\text{SD}(\hat\tau^2)/\tau^2 \approx \sqrt{2/(K-1)}$, which is 0.71 for K = 5 and 0.47 for K = 10. For the demo's
+settings (n = 20, τ = 50, σ = 100), the 10% and 90% quantiles of $\chi^2_4/4$ (0.27 and 1.94) give an SD between
+17 and 73 for K = 5; the simulation (of the model with random slopes) gave 16 and 71. ML divides the
+between-group sum of squares by K instead of K − 1 and is biased downward by at least about 1/K
+([ML vs REML](../ml-reml/)).
+
+**The average effect of a within-group predictor.** With 2n′ observations per group (n′ per condition) and a group
+deviation of the effect with variance τ₁², the estimate of the average effect in a balanced design is the mean of the
+K group differences $d_j$, and
+
+$$
+\operatorname{Var}(\hat\beta) = \frac{1}{K}\left(\tau_1^2 + \frac{2\sigma^2}{n'}\right),
+\qquad
+t = \frac{\bar d}{s_d/\sqrt{K}} \sim t_{K-1} \text{ under } H_0 .
+$$
+
+The mixed model estimates the same variance from $\hat\tau_1^2$ and $\hat\sigma^2$; the Satterthwaite and
+Kenward–Roger approximations recover about K − 1 df when $\tau_1^2$ dominates <Cite id="kenward1997" />
+<Cite id="satterthwaite1946" />. A model without the random slope uses $2\sigma^2/n'$ alone, too small by the factor
+$1 + n'\tau_1^2/(2\sigma^2)$ (2.25 in the demo's settings with τ₁ = 50, a standard error 1.5 times too small); its
+df come from the residual, about Kn − K − 1.
+
+**Fixed group effects.** The model $y = \alpha_j + \beta c + \varepsilon$ with one free intercept per group gives the
+same $\hat\beta$ in a balanced design, with the residual-based standard error above; adding the group × condition
+interaction (sum-coded) changes it little. Its target is the average effect **in these K groups**, which is a fixed
+number, so for that target its standard error is right. For the average over a population of groups, it is not.
+</TheMath>
+
+<Choosing>
+- **Mixed model, REML, Satterthwaite or Kenward–Roger df** when the groups are a sample from a population you want to
+  generalize to (clinics, schools, animals, litters). Include the random slopes of the effects you test; expect a
+  singular fit and low power with very few groups.
+- **One summary per group, then a t test (or a regression with K − 1 df)** when the design is balanced and the
+  question is one effect: transparent, exact, and equivalent to the mixed model in that case. It is less convenient
+  with unbalanced data or several predictors.
+- **Groups as fixed effects** when the groups are the population of interest (all the batches of a product, the four
+  testing rooms of a lab) or there are only 2 or 3 of them and you are willing to restrict the conclusion to them. Say
+  so explicitly in the paper. You lose any group-level predictor.
+- **Bayesian model with weakly informative priors on the SDs** <Cite id="gelman2006" /> when you need the variance
+  components or predictions for new groups and cannot get more groups: the prior supplies the information that the
+  data lack, so choose it from substantive knowledge and show that conclusions are not driven by it. Penalized
+  likelihood (blme in R) is a middle way that keeps estimates off the boundary <Cite id="chung2013" />
+  <Cite id="chung2015" />.
+- **More groups** when the between-group variance or the generalization is the point of the study. No analysis
+  recovers information that five groups do not contain.
+</Choosing>
+
+<Decisions>
+- **Is the grouping factor a sample or the whole population?** A sample: random effects, small-sample df. The whole
+  population (or the only groups you care about): fixed effects are fine.
+- **Does the effect you test vary between groups?** If it plausibly does, a model without that random slope
+  overstates the evidence, by an amount that grows with the variation and the number of observations per group.
+- **Which df method?** Satterthwaite (lmerTest's default, pymer4's default) or Kenward–Roger (`ddf = "Kenward-Roger"`,
+  `conf_method="kenward"`). They gave the same 4.0 df in our non-singular R example; in our singular Python example,
+  Satterthwaite gave 11.5 df and Kenward–Roger 4.0. Singular fits are where the two methods are most likely to
+  disagree.
+- **What to report about the variance components?** The estimate and an interval (profile likelihood or posterior),
+  with the warning that few groups determine them.
+</Decisions>
+
+<Pitfalls>
+- **Making the grouping factor fixed to avoid a warning.** It changes the question from "clinics in general" to
+  "these clinics". Fine if intended; not as a fix for a singular fit when your conclusion is about clinics in general.
+- **Random intercepts only for an effect that varies between groups.** In our simulations, 17–19% false positives at
+  every number of sites when the effect varied about as much as one site's estimate is noisy.
+- **Normal (Wald z) p-values or "|t| > 2" with few groups.** With 5 groups the critical value is 2.78, not 1.96.
+- **ML instead of REML.** With 5 groups, the ML estimate of a variance is biased down by about 20–25%, and by much more
+  with group-level predictors ([ML vs REML](../ml-reml/)).
+- **Interpreting the variance or the ICC from 5 groups.** Report them with intervals, or not at all.
+- **Choosing a prior after seeing the result.** With few groups the prior matters; decide it beforehand and report a
+  sensitivity analysis.
+</Pitfalls>
+
+## Code
+
+Five sites, 20 patients each, a treatment effect that varies between sites. The mixed model with Satterthwaite and
+Kenward–Roger df, fixed site intercepts, and the t test on site differences. NumPy and R draw different random
+numbers, so the two tabs analyse different data.
+
+<CodeTabs>
+
+```python
+import numpy as np
+import polars as pl
+from scipy import stats
+from pymer4.models import lmer, lm
+
+# 5 sites x 20 patients; treatment c = -0.5/+0.5 within each site; the effect varies between sites (SD 25)
+rng = np.random.default_rng(4)
+n_sites, n_per = 5, 20
+site = np.repeat(np.arange(n_sites), n_per)
+c = np.tile([-0.5, 0.5], n_sites * n_per // 2)
+u0 = rng.normal(0, 50, n_sites)             # site intercepts, SD 50
+u1 = rng.normal(0, 25, n_sites)             # site differences in the effect, SD 25
+y = 100 + u0[site] + (40 + u1[site]) * c + rng.normal(0, 100, site.size)
+df = pl.DataFrame({"y": y, "c": c, "site": [f"site{s}" for s in site]})
+
+# 1. Mixed model with site intercepts and slopes: Satterthwaite, then Kenward-Roger df
+model = lmer("y ~ c + (1 + c | site)", data=df)
+model.fit()
+print(model.ranef_var)                      # with 5 sites, these SDs are very uncertain
+print(model.result_fit)
+model.fit(conf_method="kenward")
+print(model.result_fit)
+
+# 2. Site as a fixed effect: a statement about these 5 sites only
+fixed = lm("y ~ site + c", data=df)
+fixed.fit()
+print(fixed.result_fit.filter(pl.col("term") == "c"))
+
+# 3. One treatment difference per site, then a t test with K - 1 = 4 df
+diffs = df.group_by("site").agg(
+    (pl.col("y").filter(pl.col("c") > 0).mean() - pl.col("y").filter(pl.col("c") < 0).mean()).alias("d")
+)
+print(stats.ttest_1samp(diffs["d"], 0))
+```
+
+```r
+library(lmerTest)   # lme4 + Satterthwaite and Kenward-Roger df (Kenward-Roger needs pbkrtest)
+
+# 5 sites x 20 patients; treatment c = -0.5/+0.5 within each site; the effect varies between sites (SD 25)
+set.seed(4)
+n_sites <- 5; n_per <- 20
+d <- data.frame(site = factor(rep(1:n_sites, each = n_per)), c = rep(c(-0.5, 0.5), n_sites * n_per / 2))
+u0 <- rnorm(n_sites, 0, 50); u1 <- rnorm(n_sites, 0, 25)
+d$y <- 100 + u0[d$site] + (40 + u1[d$site]) * d$c + rnorm(nrow(d), 0, 100)
+
+# 1. Mixed model: Satterthwaite (default) and Kenward-Roger df
+m <- lmer(y ~ c + (1 + c | site), data = d)
+VarCorr(m)                                  # with 5 sites, these SDs are very uncertain
+coef(summary(m))
+coef(summary(m, ddf = "Kenward-Roger"))
+
+# 2. Site as a fixed effect: a statement about these 5 sites only
+coef(summary(lm(y ~ site + c, data = d)))["c", ]
+
+# 3. One treatment difference per site, then a t test with K - 1 = 4 df
+diffs <- with(d, tapply(y[c > 0], site[c > 0], mean) - tapply(y[c < 0], site[c < 0], mean))
+t.test(diffs)
+```
+
+</CodeTabs>
+
+In our Python run the maximal model was singular (intercept SD 55.3, slope SD 20.4, correlation +1.0). The effect of
+`c` was 64.1 with SE 22.1 in the mixed model; Satterthwaite gave 11.5 df (p = .014) and Kenward–Roger 4.0 df
+(p = .044). Fixed site intercepts gave SE 20.2 with 94 df (p = .002), and the t test on the five site differences
+t = 4.71, p = .009. The two df methods disagree because the fit is singular: Satterthwaite's df are computed from
+the boundary estimate, whereas Kenward–Roger stayed at K − 1.
+
+In our R run the fit was not singular (intercept SD 47.7, slope SD 46.2, correlation 0.83). The effect of `c` was
+23.4 with SE 26.8 on 4.0 df (p = .431) with both Satterthwaite and Kenward–Roger, exactly the t test on the five site
+differences (t = 0.875, df = 4, p = .431). The fixed-site model gave SE 17.5 and p = .18; adding the site × treatment
+interaction (sum-coded) barely changed it (SE 17.0, p = .17).
+
+**With priors.** A Bayesian model puts a prior on the between-site SDs; with 5 sites, the posterior of the slope SD
+still ranges from almost 0 to well above the truth. In R, blme's `blmer()` adds a weak prior (by default a Wishart
+prior on the covariance matrix) to the REML criterion and returns the posterior mode <Cite id="chung2015" />.
+
+<CodeTabs>
+
+```python
+import numpy as np
+import polars as pl
+import bambi as bmb
+import arviz as az
+
+rng = np.random.default_rng(4)              # the same 5 sites as above
+n_sites, n_per = 5, 20
+site = np.repeat(np.arange(n_sites), n_per)
+c = np.tile([-0.5, 0.5], n_sites * n_per // 2)
+u0 = rng.normal(0, 50, n_sites)
+u1 = rng.normal(0, 25, n_sites)
+y = 100 + u0[site] + (40 + u1[site]) * c + rng.normal(0, 100, site.size)
+df = pl.DataFrame({"y": y, "c": c, "site": [f"site{s}" for s in site]}).to_pandas()
+
+# Weakly informative priors on the between-site SDs: half-normal with scale 50 (outcome in the same units as y)
+priors = {
+    "1|site": bmb.Prior("Normal", mu=0, sigma=bmb.Prior("HalfNormal", sigma=50)),
+    "c|site": bmb.Prior("Normal", mu=0, sigma=bmb.Prior("HalfNormal", sigma=50)),
+}
+model = bmb.Model("y ~ c + (1 + c | site)", df, priors=priors)
+idata = model.fit(draws=2000, chains=4, target_accept=0.95, random_seed=1)
+print(az.summary(idata, var_names=["c", "1|site_sigma", "c|site_sigma", "sigma"], ci_prob=0.95))
+```
+
+```r
+library(blme)      # penalized (posterior-mode) versions of lmer() and glmer()
+
+set.seed(4)        # the same 5 sites as above
+n_sites <- 5; n_per <- 20
+d <- data.frame(site = factor(rep(1:n_sites, each = n_per)), c = rep(c(-0.5, 0.5), n_sites * n_per / 2))
+u0 <- rnorm(n_sites, 0, 50); u1 <- rnorm(n_sites, 0, 25)
+d$y <- 100 + u0[d$site] + (40 + u1[d$site]) * d$c + rnorm(nrow(d), 0, 100)
+
+# Default: a weak Wishart prior on the site covariance matrix, which keeps it off the boundary
+mb <- blmer(y ~ c + (1 + c | site), data = d)
+VarCorr(mb)
+coef(summary(mb))
+```
+
+</CodeTabs>
+
+In the Python run (the same data as the singular pymer4 fit above), the posterior mean of the effect was 63.8 with a
+95% interval from 15 to 110, and the between-site SD of the effect had posterior mean 23.6 with a 95% interval from
+0.8 to 72. bambi gives the site intercepts and slopes independent priors; it does not estimate their correlation.
+In R, blme moved the SDs from 47.7 and 46.2 (REML) to 64.1 and 74.2 and the standard error of `c` from 26.8 to 37.1:
+with 5 sites, even a "weak" prior changes the answer noticeably. `blmer()` does not report df or p-values.
+
+<Reporting>
+> *"Patients (N = 100) were treated in five clinics. We fitted a linear mixed model with random intercepts and random
+> treatment effects for clinics (REML; lme4) and tested the treatment effect with Kenward–Roger degrees of freedom
+> (4.0 df). Because only five clinics contributed, the between-clinic variances are imprecise (…); we report them
+> with profile-likelihood intervals and do not interpret them further."*
+
+With few groups, report the number of groups prominently, the df method and the resulting df, whether the fit was
+singular, and the question the model answers (these groups, or groups in general).
+</Reporting>
+
+<References
+  ids={['elff2021', 'mcneish2016', 'oberpriller2022', 'kenward1997', 'satterthwaite1946', 'gelman2006', 'chung2013', 'chung2015', 'capretto2022']}
+  notes={{
+    elff2021: 'With few upper-level units, linear mixed models give unbiased fixed effects; REML and t distributions with appropriate df give accurate inference.',
+    mcneish2016: 'A review of what small numbers of clusters do to the estimates of two-level models, and of small-sample corrections.',
+    oberpriller2022: 'Simulations with 2 to 8 levels: random vs fixed grouping factors, type I error and power, with a recommendation for singular fits.',
+    kenward1997: 'The Kenward–Roger small-sample correction of standard errors and df.',
+    satterthwaite1946: 'The approximation behind lmerTest’s default df.',
+    gelman2006: 'Prior distributions for variance parameters, with an example with few groups (8 schools).',
+    chung2013: 'Penalized likelihood that keeps a variance estimate off zero.',
+    chung2015: 'The covariance-matrix version (Wishart prior) used by default in blme.',
+    capretto2022: 'Bambi, the Python package used for the Bayesian model.',
+  }}
+/>

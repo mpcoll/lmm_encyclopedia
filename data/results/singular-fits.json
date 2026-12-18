@@ -1,0 +1,366 @@
+{
+ "intercept_K5_tau0": {
+  "spec": {
+   "groups": 5,
+   "perGroup": 10,
+   "tau": 0,
+   "sigma": 100
+  },
+  "nsim": 2000,
+  "singular": 0.595
+ },
+ "intercept_K5_tau10": {
+  "spec": {
+   "groups": 5,
+   "perGroup": 10,
+   "tau": 10,
+   "sigma": 100
+  },
+  "nsim": 2000,
+  "singular": 0.5405
+ },
+ "intercept_K5_tau25": {
+  "spec": {
+   "groups": 5,
+   "perGroup": 10,
+   "tau": 25,
+   "sigma": 100
+  },
+  "nsim": 2000,
+  "singular": 0.35
+ },
+ "intercept_K5_tau50": {
+  "spec": {
+   "groups": 5,
+   "perGroup": 10,
+   "tau": 50,
+   "sigma": 100
+  },
+  "nsim": 2000,
+  "singular": 0.1245
+ },
+ "intercept_K10_tau0": {
+  "spec": {
+   "groups": 10,
+   "perGroup": 10,
+   "tau": 0,
+   "sigma": 100
+  },
+  "nsim": 2000,
+  "singular": 0.5515
+ },
+ "intercept_K10_tau10": {
+  "spec": {
+   "groups": 10,
+   "perGroup": 10,
+   "tau": 10,
+   "sigma": 100
+  },
+  "nsim": 2000,
+  "singular": 0.4695
+ },
+ "intercept_K10_tau25": {
+  "spec": {
+   "groups": 10,
+   "perGroup": 10,
+   "tau": 25,
+   "sigma": 100
+  },
+  "nsim": 2000,
+  "singular": 0.2105
+ },
+ "intercept_K10_tau50": {
+  "spec": {
+   "groups": 10,
+   "perGroup": 10,
+   "tau": 50,
+   "sigma": 100
+  },
+  "nsim": 2000,
+  "singular": 0.0195
+ },
+ "intercept_K20_tau0": {
+  "spec": {
+   "groups": 20,
+   "perGroup": 10,
+   "tau": 0,
+   "sigma": 100
+  },
+  "nsim": 2000,
+  "singular": 0.5335
+ },
+ "intercept_K20_tau10": {
+  "spec": {
+   "groups": 20,
+   "perGroup": 10,
+   "tau": 10,
+   "sigma": 100
+  },
+  "nsim": 2000,
+  "singular": 0.4265
+ },
+ "intercept_K20_tau25": {
+  "spec": {
+   "groups": 20,
+   "perGroup": 10,
+   "tau": 25,
+   "sigma": 100
+  },
+  "nsim": 2000,
+  "singular": 0.1055
+ },
+ "intercept_K20_tau50": {
+  "spec": {
+   "groups": 20,
+   "perGroup": 10,
+   "tau": 50,
+   "sigma": 100
+  },
+  "nsim": 2000,
+  "singular": 0.001
+ },
+ "intercept_K40_tau0": {
+  "spec": {
+   "groups": 40,
+   "perGroup": 10,
+   "tau": 0,
+   "sigma": 100
+  },
+  "nsim": 2000,
+  "singular": 0.5145
+ },
+ "intercept_K40_tau10": {
+  "spec": {
+   "groups": 40,
+   "perGroup": 10,
+   "tau": 10,
+   "sigma": 100
+  },
+  "nsim": 2000,
+  "singular": 0.367
+ },
+ "intercept_K40_tau25": {
+  "spec": {
+   "groups": 40,
+   "perGroup": 10,
+   "tau": 25,
+   "sigma": 100
+  },
+  "nsim": 2000,
+  "singular": 0.038
+ },
+ "intercept_K40_tau50": {
+  "spec": {
+   "groups": 40,
+   "perGroup": 10,
+   "tau": 50,
+   "sigma": 100
+  },
+  "nsim": 2000,
+  "singular": 0.0005
+ },
+ "slope_K10_slope0": {
+  "spec": {
+   "groups": 10,
+   "perGroup": 10,
+   "tau": 50,
+   "sigma": 100,
+   "effect": 0,
+   "slopeSD": 0
+  },
+  "nsim": 2000,
+  "singular": 0.687,
+  "corrAtOne": 0.6805,
+  "slopeAtZero": 0.007,
+  "typeI": 0.0265,
+  "typeISingular": 0.03275109170305677,
+  "typeINonSingular": 0.012779552715654952
+ },
+ "slope_K10_slope10": {
+  "spec": {
+   "groups": 10,
+   "perGroup": 10,
+   "tau": 50,
+   "sigma": 100,
+   "effect": 0,
+   "slopeSD": 10
+  },
+  "nsim": 2000,
+  "singular": 0.6825,
+  "corrAtOne": 0.677,
+  "slopeAtZero": 0.005,
+  "typeI": 0.026,
+  "typeISingular": 0.0315018315018315,
+  "typeINonSingular": 0.014173228346456693
+ },
+ "slope_K10_slope25": {
+  "spec": {
+   "groups": 10,
+   "perGroup": 10,
+   "tau": 50,
+   "sigma": 100,
+   "effect": 0,
+   "slopeSD": 25
+  },
+  "nsim": 2000,
+  "singular": 0.614,
+  "corrAtOne": 0.6105,
+  "slopeAtZero": 0.006,
+  "typeI": 0.033,
+  "typeISingular": 0.04478827361563518,
+  "typeINonSingular": 0.014248704663212436
+ },
+ "slope_K10_slope50": {
+  "spec": {
+   "groups": 10,
+   "perGroup": 10,
+   "tau": 50,
+   "sigma": 100,
+   "effect": 0,
+   "slopeSD": 50
+  },
+  "nsim": 2000,
+  "singular": 0.401,
+  "corrAtOne": 0.3945,
+  "slopeAtZero": 0.0015,
+  "typeI": 0.0505,
+  "typeISingular": 0.08229426433915212,
+  "typeINonSingular": 0.02921535893155259
+ },
+ "slope_K20_slope0": {
+  "spec": {
+   "groups": 20,
+   "perGroup": 10,
+   "tau": 50,
+   "sigma": 100,
+   "effect": 0,
+   "slopeSD": 0
+  },
+  "nsim": 2000,
+  "singular": 0.6275,
+  "corrAtOne": 0.6285,
+  "slopeAtZero": 0.0025,
+  "typeI": 0.0355,
+  "typeISingular": 0.0398406374501992,
+  "typeINonSingular": 0.028187919463087248
+ },
+ "slope_K20_slope10": {
+  "spec": {
+   "groups": 20,
+   "perGroup": 10,
+   "tau": 50,
+   "sigma": 100,
+   "effect": 0,
+   "slopeSD": 10
+  },
+  "nsim": 2000,
+  "singular": 0.595,
+  "corrAtOne": 0.5955,
+  "slopeAtZero": 0.0045,
+  "typeI": 0.0365,
+  "typeISingular": 0.03949579831932773,
+  "typeINonSingular": 0.03209876543209877
+ },
+ "slope_K20_slope25": {
+  "spec": {
+   "groups": 20,
+   "perGroup": 10,
+   "tau": 50,
+   "sigma": 100,
+   "effect": 0,
+   "slopeSD": 25
+  },
+  "nsim": 2000,
+  "singular": 0.465,
+  "corrAtOne": 0.464,
+  "slopeAtZero": 0.0015,
+  "typeI": 0.042,
+  "typeISingular": 0.060215053763440864,
+  "typeINonSingular": 0.026168224299065422
+ },
+ "slope_K20_slope50": {
+  "spec": {
+   "groups": 20,
+   "perGroup": 10,
+   "tau": 50,
+   "sigma": 100,
+   "effect": 0,
+   "slopeSD": 50
+  },
+  "nsim": 2000,
+  "singular": 0.168,
+  "corrAtOne": 0.169,
+  "slopeAtZero": 0,
+  "typeI": 0.0565,
+  "typeISingular": 0.13095238095238096,
+  "typeINonSingular": 0.04146634615384615
+ },
+ "slope_K40_slope0": {
+  "spec": {
+   "groups": 40,
+   "perGroup": 10,
+   "tau": 50,
+   "sigma": 100,
+   "effect": 0,
+   "slopeSD": 0
+  },
+  "nsim": 2000,
+  "singular": 0.5795,
+  "corrAtOne": 0.5805,
+  "slopeAtZero": 0.005,
+  "typeI": 0.0475,
+  "typeISingular": 0.05004314063848145,
+  "typeINonSingular": 0.04399524375743163
+ },
+ "slope_K40_slope10": {
+  "spec": {
+   "groups": 40,
+   "perGroup": 10,
+   "tau": 50,
+   "sigma": 100,
+   "effect": 0,
+   "slopeSD": 10
+  },
+  "nsim": 2000,
+  "singular": 0.5465,
+  "corrAtOne": 0.5475,
+  "slopeAtZero": 0.003,
+  "typeI": 0.0465,
+  "typeISingular": 0.05215004574565416,
+  "typeINonSingular": 0.03969128996692393
+ },
+ "slope_K40_slope25": {
+  "spec": {
+   "groups": 40,
+   "perGroup": 10,
+   "tau": 50,
+   "sigma": 100,
+   "effect": 0,
+   "slopeSD": 25
+  },
+  "nsim": 2000,
+  "singular": 0.3605,
+  "corrAtOne": 0.362,
+  "slopeAtZero": 0.001,
+  "typeI": 0.0485,
+  "typeISingular": 0.07073509015256588,
+  "typeINonSingular": 0.03596559812353401
+ },
+ "slope_K40_slope50": {
+  "spec": {
+   "groups": 40,
+   "perGroup": 10,
+   "tau": 50,
+   "sigma": 100,
+   "effect": 0,
+   "slopeSD": 50
+  },
+  "nsim": 2000,
+  "singular": 0.0495,
+  "corrAtOne": 0.05,
+  "slopeAtZero": 0,
+  "typeI": 0.045,
+  "typeISingular": 0.09090909090909091,
+  "typeINonSingular": 0.042609153077327724
+ }
+}

@@ -1,0 +1,1066 @@
+{
+ "K3_slope0_effect0": {
+  "spec": {
+   "groups": 3,
+   "perGroup": 20,
+   "tau": 50,
+   "sigma": 100,
+   "effect": 0,
+   "slopeSD": 0
+  },
+  "nsim": 2000,
+  "reject": {
+   "maxSat": 0.0195,
+   "maxWald": 0.032,
+   "intSat": 0.051,
+   "fixed": 0.051,
+   "paired": 0.048
+  },
+  "singular": 0.8885,
+  "maxSatRejectWhenSingular": 0.021947101857062466,
+  "maxSatRejectWhenNotSingular": 0,
+  "interceptSD": {
+   "median": 40.945713269632506,
+   "atZero": 0.102,
+   "q10": 0.000006736115634135576,
+   "q90": 79.52154616357467
+  },
+  "slopeSD": {
+   "median": 21.500503081703968,
+   "atZero": 0.075
+  },
+  "medianDf": 4.586890982207877,
+  "medianSE": {
+   "maxSat": 28.91726104487341,
+   "intSat": 25.463370090794655,
+   "fixed": 25.50451495799374,
+   "paired": 21.081946078577577
+  }
+ },
+ "K3_slope25_effect0": {
+  "spec": {
+   "groups": 3,
+   "perGroup": 20,
+   "tau": 50,
+   "sigma": 100,
+   "effect": 0,
+   "slopeSD": 25
+  },
+  "nsim": 2000,
+  "reject": {
+   "maxSat": 0.028,
+   "maxWald": 0.0495,
+   "intSat": 0.0835,
+   "fixed": 0.083,
+   "paired": 0.052
+  },
+  "singular": 0.8535,
+  "maxSatRejectWhenSingular": 0.032806092560046865,
+  "maxSatRejectWhenNotSingular": 0,
+  "interceptSD": {
+   "median": 40.88133767889033,
+   "atZero": 0.1035,
+   "q10": 0.0000019909922108700815,
+   "q90": 79.60831829492585
+  },
+  "slopeSD": {
+   "median": 26.491207754473997,
+   "atZero": 0.0715
+  },
+  "medianDf": 3.5303164364476602,
+  "medianSE": {
+   "maxSat": 30.007640647460228,
+   "intSat": 25.608204029444558,
+   "fixed": 25.661188934343915,
+   "paired": 24.032952855485814
+  }
+ },
+ "K3_slope50_effect0": {
+  "spec": {
+   "groups": 3,
+   "perGroup": 20,
+   "tau": 50,
+   "sigma": 100,
+   "effect": 0,
+   "slopeSD": 50
+  },
+  "nsim": 2000,
+  "reject": {
+   "maxSat": 0.0365,
+   "maxWald": 0.0865,
+   "intSat": 0.1695,
+   "fixed": 0.169,
+   "paired": 0.046
+  },
+  "singular": 0.77,
+  "maxSatRejectWhenSingular": 0.046753246753246755,
+  "maxSatRejectWhenNotSingular": 0.002173913043478261,
+  "interceptSD": {
+   "median": 40.88076320165919,
+   "atZero": 0.0905,
+   "q10": 3.86273963974503,
+   "q90": 79.71944546956114
+  },
+  "slopeSD": {
+   "median": 39.6247401890679,
+   "atZero": 0.0445
+  },
+  "medianDf": 2.325795706710925,
+  "medianSE": {
+   "maxSat": 34.634741062405425,
+   "intSat": 25.98830355089242,
+   "fixed": 26.013811631083776,
+   "paired": 31.189643671923104
+  }
+ },
+ "K3_slope25_effect40": {
+  "spec": {
+   "groups": 3,
+   "perGroup": 20,
+   "tau": 50,
+   "sigma": 100,
+   "effect": 40,
+   "slopeSD": 25
+  },
+  "nsim": 2000,
+  "reject": {
+   "maxSat": 0.127,
+   "maxWald": 0.236,
+   "intSat": 0.348,
+   "fixed": 0.3465,
+   "paired": 0.131
+  },
+  "singular": 0.8535,
+  "maxSatRejectWhenSingular": 0.14879906268306972,
+  "maxSatRejectWhenNotSingular": 0,
+  "interceptSD": {
+   "median": 40.8813400279068,
+   "atZero": 0.1035,
+   "q10": 1.092041630469386e-13,
+   "q90": 79.60831829492585
+  },
+  "slopeSD": {
+   "median": 26.491207106053427,
+   "atZero": 0.0715
+  },
+  "medianDf": 3.530315283753728,
+  "medianSE": {
+   "maxSat": 30.007640647460228,
+   "intSat": 25.608204029444558,
+   "fixed": 25.661188934343915,
+   "paired": 24.032952855485817
+  }
+ },
+ "K4_slope0_effect0": {
+  "spec": {
+   "groups": 4,
+   "perGroup": 20,
+   "tau": 50,
+   "sigma": 100,
+   "effect": 0,
+   "slopeSD": 0
+  },
+  "nsim": 2000,
+  "reject": {
+   "maxSat": 0.0155,
+   "maxWald": 0.029,
+   "intSat": 0.0505,
+   "fixed": 0.05,
+   "paired": 0.044
+  },
+  "singular": 0.816,
+  "maxSatRejectWhenSingular": 0.018995098039215685,
+  "maxSatRejectWhenNotSingular": 0,
+  "interceptSD": {
+   "median": 43.332170555442175,
+   "atZero": 0.059,
+   "q10": 11.540071674994467,
+   "q90": 75.06568982185195
+  },
+  "slopeSD": {
+   "median": 20.064672632922846,
+   "atZero": 0.046
+  },
+  "medianDf": 7.284454615544962,
+  "medianSE": {
+   "maxSat": 24.72351823714683,
+   "intSat": 22.222873416362127,
+   "fixed": 22.240338161436178,
+   "paired": 19.449788859823407
+  }
+ },
+ "K4_slope25_effect0": {
+  "spec": {
+   "groups": 4,
+   "perGroup": 20,
+   "tau": 50,
+   "sigma": 100,
+   "effect": 0,
+   "slopeSD": 25
+  },
+  "nsim": 2000,
+  "reject": {
+   "maxSat": 0.0285,
+   "maxWald": 0.0455,
+   "intSat": 0.079,
+   "fixed": 0.079,
+   "paired": 0.0545
+  },
+  "singular": 0.74,
+  "maxSatRejectWhenSingular": 0.03783783783783784,
+  "maxSatRejectWhenNotSingular": 0.0019230769230769232,
+  "interceptSD": {
+   "median": 43.30599073088388,
+   "atZero": 0.0565,
+   "q10": 12.147123176240868,
+   "q90": 75.02262123131801
+  },
+  "slopeSD": {
+   "median": 26.404083537663077,
+   "atZero": 0.0375
+  },
+  "medianDf": 4.763342837510997,
+  "medianSE": {
+   "maxSat": 25.865822796269246,
+   "intSat": 22.37413912145096,
+   "fixed": 22.39121842061271,
+   "paired": 22.52487098550367
+  }
+ },
+ "K4_slope50_effect0": {
+  "spec": {
+   "groups": 4,
+   "perGroup": 20,
+   "tau": 50,
+   "sigma": 100,
+   "effect": 0,
+   "slopeSD": 50
+  },
+  "nsim": 2000,
+  "reject": {
+   "maxSat": 0.0465,
+   "maxWald": 0.085,
+   "intSat": 0.1865,
+   "fixed": 0.1865,
+   "paired": 0.0575
+  },
+  "singular": 0.5965,
+  "maxSatRejectWhenSingular": 0.07460184409052809,
+  "maxSatRejectWhenNotSingular": 0.004956629491945477,
+  "interceptSD": {
+   "median": 43.194086673972265,
+   "atZero": 0.051,
+   "q10": 12.300567056300586,
+   "q90": 75.02262190606858
+  },
+  "slopeSD": {
+   "median": 43.15280962816039,
+   "atZero": 0.023
+  },
+  "medianDf": 3.100113541880554,
+  "medianSE": {
+   "maxSat": 31.070397346558828,
+   "intSat": 22.738113238168033,
+   "fixed": 22.749386704812988,
+   "paired": 29.797655849001135
+  }
+ },
+ "K4_slope25_effect40": {
+  "spec": {
+   "groups": 4,
+   "perGroup": 20,
+   "tau": 50,
+   "sigma": 100,
+   "effect": 40,
+   "slopeSD": 25
+  },
+  "nsim": 2000,
+  "reject": {
+   "maxSat": 0.18,
+   "maxWald": 0.3065,
+   "intSat": 0.4335,
+   "fixed": 0.4325,
+   "paired": 0.2025
+  },
+  "singular": 0.74,
+  "maxSatRejectWhenSingular": 0.23783783783783785,
+  "maxSatRejectWhenNotSingular": 0.015384615384615385,
+  "interceptSD": {
+   "median": 43.30599184340707,
+   "atZero": 0.0565,
+   "q10": 12.147123176240866,
+   "q90": 75.02261833919252
+  },
+  "slopeSD": {
+   "median": 26.404083537663077,
+   "atZero": 0.0375
+  },
+  "medianDf": 4.763342837511415,
+  "medianSE": {
+   "maxSat": 25.86582268316365,
+   "intSat": 22.37413912145096,
+   "fixed": 22.39121842061271,
+   "paired": 22.524870985503675
+  }
+ },
+ "K5_slope0_effect0": {
+  "spec": {
+   "groups": 5,
+   "perGroup": 20,
+   "tau": 50,
+   "sigma": 100,
+   "effect": 0,
+   "slopeSD": 0
+  },
+  "nsim": 2000,
+  "reject": {
+   "maxSat": 0.021,
+   "maxWald": 0.033,
+   "intSat": 0.048,
+   "fixed": 0.048,
+   "paired": 0.048
+  },
+  "singular": 0.785,
+  "maxSatRejectWhenSingular": 0.026114649681528664,
+  "maxSatRejectWhenNotSingular": 0.002325581395348837,
+  "interceptSD": {
+   "median": 44.624008217755616,
+   "atZero": 0.04,
+   "q10": 15.428202663012948,
+   "q90": 70.54743979345973
+  },
+  "slopeSD": {
+   "median": 19.418643055884605,
+   "atZero": 0.0305
+  },
+  "medianDf": 10.098538279400383,
+  "medianSE": {
+   "maxSat": 21.920543375211764,
+   "intSat": 19.894657560850703,
+   "fixed": 19.905799974196906,
+   "paired": 18.146178726660644
+  }
+ },
+ "K5_slope25_effect0": {
+  "spec": {
+   "groups": 5,
+   "perGroup": 20,
+   "tau": 50,
+   "sigma": 100,
+   "effect": 0,
+   "slopeSD": 25
+  },
+  "nsim": 2000,
+  "reject": {
+   "maxSat": 0.0295,
+   "maxWald": 0.049,
+   "intSat": 0.0805,
+   "fixed": 0.0805,
+   "paired": 0.0535
+  },
+  "singular": 0.6885,
+  "maxSatRejectWhenSingular": 0.04212055192447349,
+  "maxSatRejectWhenNotSingular": 0.0016051364365971107,
+  "interceptSD": {
+   "median": 44.57522688213612,
+   "atZero": 0.0345,
+   "q10": 16.143020815680035,
+   "q90": 70.53226704394159
+  },
+  "slopeSD": {
+   "median": 25.386054789603076,
+   "atZero": 0.0235
+  },
+  "medianDf": 6.408076269851419,
+  "medianSE": {
+   "maxSat": 23.14375429098768,
+   "intSat": 20.002667306203325,
+   "fixed": 20.025051181635508,
+   "paired": 20.48665310853582
+  }
+ },
+ "K5_slope50_effect0": {
+  "spec": {
+   "groups": 5,
+   "perGroup": 20,
+   "tau": 50,
+   "sigma": 100,
+   "effect": 0,
+   "slopeSD": 50
+  },
+  "nsim": 2000,
+  "reject": {
+   "maxSat": 0.0555,
+   "maxWald": 0.0845,
+   "intSat": 0.1825,
+   "fixed": 0.1825,
+   "paired": 0.0575
+  },
+  "singular": 0.5055,
+  "maxSatRejectWhenSingular": 0.09990108803165183,
+  "maxSatRejectWhenNotSingular": 0.010111223458038422,
+  "interceptSD": {
+   "median": 44.5061285100134,
+   "atZero": 0.027,
+   "q10": 16.245066515879785,
+   "q90": 70.47711420230051
+  },
+  "slopeSD": {
+   "median": 43.27180210246212,
+   "atZero": 0.0095
+  },
+  "medianDf": 4.000043519846356,
+  "medianSE": {
+   "maxSat": 27.88124302109908,
+   "intSat": 20.381787616161958,
+   "fixed": 20.39240877408982,
+   "paired": 26.96240489448062
+  }
+ },
+ "K5_slope25_effect40": {
+  "spec": {
+   "groups": 5,
+   "perGroup": 20,
+   "tau": 50,
+   "sigma": 100,
+   "effect": 40,
+   "slopeSD": 25
+  },
+  "nsim": 2000,
+  "reject": {
+   "maxSat": 0.2645,
+   "maxWald": 0.397,
+   "intSat": 0.5125,
+   "fixed": 0.512,
+   "paired": 0.2775
+  },
+  "singular": 0.6885,
+  "maxSatRejectWhenSingular": 0.35584604212055193,
+  "maxSatRejectWhenNotSingular": 0.06260032102728733,
+  "interceptSD": {
+   "median": 44.57522704304301,
+   "atZero": 0.0345,
+   "q10": 16.143020815680035,
+   "q90": 70.53226704394159
+  },
+  "slopeSD": {
+   "median": 25.386051944373826,
+   "atZero": 0.0235
+  },
+  "medianDf": 6.408076960018464,
+  "medianSE": {
+   "maxSat": 23.14375429098768,
+   "intSat": 20.002667306203325,
+   "fixed": 20.025051181635508,
+   "paired": 20.486653108535823
+  }
+ },
+ "K6_slope0_effect0": {
+  "spec": {
+   "groups": 6,
+   "perGroup": 20,
+   "tau": 50,
+   "sigma": 100,
+   "effect": 0,
+   "slopeSD": 0
+  },
+  "nsim": 2000,
+  "reject": {
+   "maxSat": 0.0225,
+   "maxWald": 0.034,
+   "intSat": 0.0505,
+   "fixed": 0.0505,
+   "paired": 0.045
+  },
+  "singular": 0.748,
+  "maxSatRejectWhenSingular": 0.029411764705882353,
+  "maxSatRejectWhenNotSingular": 0.001984126984126984,
+  "interceptSD": {
+   "median": 46.08051720643934,
+   "atZero": 0.0205,
+   "q10": 21.9876944959323,
+   "q90": 69.8712625637785
+  },
+  "slopeSD": {
+   "median": 18.781407824027717,
+   "atZero": 0.015
+  },
+  "medianDf": 12.720748643571351,
+  "medianSE": {
+   "maxSat": 19.96821481458509,
+   "intSat": 18.159044760834163,
+   "fixed": 18.167263167706086,
+   "paired": 16.974739573668444
+  }
+ },
+ "K6_slope25_effect0": {
+  "spec": {
+   "groups": 6,
+   "perGroup": 20,
+   "tau": 50,
+   "sigma": 100,
+   "effect": 0,
+   "slopeSD": 25
+  },
+  "nsim": 2000,
+  "reject": {
+   "maxSat": 0.0355,
+   "maxWald": 0.0535,
+   "intSat": 0.0885,
+   "fixed": 0.0885,
+   "paired": 0.053
+  },
+  "singular": 0.64,
+  "maxSatRejectWhenSingular": 0.0546875,
+  "maxSatRejectWhenNotSingular": 0.001388888888888889,
+  "interceptSD": {
+   "median": 46.09892882886429,
+   "atZero": 0.0175,
+   "q10": 21.965167152524725,
+   "q90": 69.86480640561062
+  },
+  "slopeSD": {
+   "median": 25.468648542105065,
+   "atZero": 0.01
+  },
+  "medianDf": 7.75417632717888,
+  "medianSE": {
+   "maxSat": 21.001666806927105,
+   "intSat": 18.29431261724656,
+   "fixed": 18.300764019092313,
+   "paired": 19.366290387545167
+  }
+ },
+ "K6_slope50_effect0": {
+  "spec": {
+   "groups": 6,
+   "perGroup": 20,
+   "tau": 50,
+   "sigma": 100,
+   "effect": 0,
+   "slopeSD": 50
+  },
+  "nsim": 2000,
+  "reject": {
+   "maxSat": 0.051,
+   "maxWald": 0.09,
+   "intSat": 0.184,
+   "fixed": 0.184,
+   "paired": 0.0585
+  },
+  "singular": 0.3995,
+  "maxSatRejectWhenSingular": 0.10137672090112641,
+  "maxSatRejectWhenNotSingular": 0.017485428809325562,
+  "interceptSD": {
+   "median": 45.99584372158854,
+   "atZero": 0.0165,
+   "q10": 21.837074265737034,
+   "q90": 69.86480474609495
+  },
+  "slopeSD": {
+   "median": 45.06559894508174,
+   "atZero": 0.0045
+  },
+  "medianDf": 5.000038658301794,
+  "medianSE": {
+   "maxSat": 25.733512559256855,
+   "intSat": 18.669612934727056,
+   "fixed": 18.670952947592554,
+   "paired": 25.41260649952342
+  }
+ },
+ "K6_slope25_effect40": {
+  "spec": {
+   "groups": 6,
+   "perGroup": 20,
+   "tau": 50,
+   "sigma": 100,
+   "effect": 40,
+   "slopeSD": 25
+  },
+  "nsim": 2000,
+  "reject": {
+   "maxSat": 0.322,
+   "maxWald": 0.4325,
+   "intSat": 0.561,
+   "fixed": 0.5605,
+   "paired": 0.3355
+  },
+  "singular": 0.64,
+  "maxSatRejectWhenSingular": 0.42734375,
+  "maxSatRejectWhenNotSingular": 0.13472222222222222,
+  "interceptSD": {
+   "median": 46.09892882886429,
+   "atZero": 0.0175,
+   "q10": 21.965164064440177,
+   "q90": 69.86480640561062
+  },
+  "slopeSD": {
+   "median": 25.468640750486248,
+   "atZero": 0.01
+  },
+  "medianDf": 7.754176327161262,
+  "medianSE": {
+   "maxSat": 21.001666806927105,
+   "intSat": 18.29431261724656,
+   "fixed": 18.300764019092313,
+   "paired": 19.366290387545167
+  }
+ },
+ "K8_slope0_effect0": {
+  "spec": {
+   "groups": 8,
+   "perGroup": 20,
+   "tau": 50,
+   "sigma": 100,
+   "effect": 0,
+   "slopeSD": 0
+  },
+  "nsim": 2000,
+  "reject": {
+   "maxSat": 0.028,
+   "maxWald": 0.0355,
+   "intSat": 0.047,
+   "fixed": 0.047,
+   "paired": 0.05
+  },
+  "singular": 0.7035,
+  "maxSatRejectWhenSingular": 0.03695806680881308,
+  "maxSatRejectWhenNotSingular": 0.006745362563237774,
+  "interceptSD": {
+   "median": 46.77559129690742,
+   "atZero": 0.005,
+   "q10": 27.295743827875157,
+   "q90": 67.61914414800907
+  },
+  "slopeSD": {
+   "median": 17.945888805349202,
+   "atZero": 0.003
+  },
+  "medianDf": 18.77219093884318,
+  "medianSE": {
+   "maxSat": 17.101142535841884,
+   "intSat": 15.77270965436971,
+   "fixed": 15.77270964229413,
+   "paired": 15.138077026806247
+  }
+ },
+ "K8_slope25_effect0": {
+  "spec": {
+   "groups": 8,
+   "perGroup": 20,
+   "tau": 50,
+   "sigma": 100,
+   "effect": 0,
+   "slopeSD": 25
+  },
+  "nsim": 2000,
+  "reject": {
+   "maxSat": 0.0355,
+   "maxWald": 0.0485,
+   "intSat": 0.077,
+   "fixed": 0.077,
+   "paired": 0.049
+  },
+  "singular": 0.542,
+  "maxSatRejectWhenSingular": 0.05627306273062731,
+  "maxSatRejectWhenNotSingular": 0.010917030567685589,
+  "interceptSD": {
+   "median": 46.71688087305718,
+   "atZero": 0.006,
+   "q10": 27.091231990483124,
+   "q90": 67.68315607894544
+  },
+  "slopeSD": {
+   "median": 25.44093694265173,
+   "atZero": 0.0025
+  },
+  "medianDf": 8.931660401242429,
+  "medianSE": {
+   "maxSat": 18.20353450447203,
+   "intSat": 15.880273846924016,
+   "fixed": 15.881559035843086,
+   "paired": 17.177142801291733
+  }
+ },
+ "K8_slope50_effect0": {
+  "spec": {
+   "groups": 8,
+   "perGroup": 20,
+   "tau": 50,
+   "sigma": 100,
+   "effect": 0,
+   "slopeSD": 50
+  },
+  "nsim": 2000,
+  "reject": {
+   "maxSat": 0.0485,
+   "maxWald": 0.076,
+   "intSat": 0.168,
+   "fixed": 0.1675,
+   "paired": 0.053
+  },
+  "singular": 0.258,
+  "maxSatRejectWhenSingular": 0.1124031007751938,
+  "maxSatRejectWhenNotSingular": 0.02628032345013477,
+  "interceptSD": {
+   "median": 46.656889895566124,
+   "atZero": 0.005,
+   "q10": 26.947852409137848,
+   "q90": 67.68315593583432
+  },
+  "slopeSD": {
+   "median": 47.10542497862686,
+   "atZero": 0.001
+  },
+  "medianDf": 7.000041105005444,
+  "medianSE": {
+   "maxSat": 22.85881268370433,
+   "intSat": 16.216830629180755,
+   "fixed": 16.216830627898556,
+   "paired": 22.73144272960452
+  }
+ },
+ "K8_slope25_effect40": {
+  "spec": {
+   "groups": 8,
+   "perGroup": 20,
+   "tau": 50,
+   "sigma": 100,
+   "effect": 40,
+   "slopeSD": 25
+  },
+  "nsim": 2000,
+  "reject": {
+   "maxSat": 0.4435,
+   "maxWald": 0.5465,
+   "intSat": 0.674,
+   "fixed": 0.674,
+   "paired": 0.465
+  },
+  "singular": 0.542,
+  "maxSatRejectWhenSingular": 0.559040590405904,
+  "maxSatRejectWhenNotSingular": 0.3067685589519651,
+  "interceptSD": {
+   "median": 46.71688087305718,
+   "atZero": 0.006,
+   "q10": 27.091231636213635,
+   "q90": 67.68315607894544
+  },
+  "slopeSD": {
+   "median": 25.440937740635228,
+   "atZero": 0.0025
+  },
+  "medianDf": 8.931659574705112,
+  "medianSE": {
+   "maxSat": 18.203535027555688,
+   "intSat": 15.880273846924014,
+   "fixed": 15.881559035843086,
+   "paired": 17.177142801291733
+  }
+ },
+ "K12_slope0_effect0": {
+  "spec": {
+   "groups": 12,
+   "perGroup": 20,
+   "tau": 50,
+   "sigma": 100,
+   "effect": 0,
+   "slopeSD": 0
+  },
+  "nsim": 2000,
+  "reject": {
+   "maxSat": 0.0355,
+   "maxWald": 0.0425,
+   "intSat": 0.059,
+   "fixed": 0.059,
+   "paired": 0.0545
+  },
+  "singular": 0.6645,
+  "maxSatRejectWhenSingular": 0.04740406320541761,
+  "maxSatRejectWhenNotSingular": 0.011922503725782414,
+  "interceptSD": {
+   "median": 47.712081592898144,
+   "atZero": 0.0005,
+   "q10": 31.64033374127526,
+   "q90": 64.67390278651084
+  },
+  "slopeSD": {
+   "median": 14.67383894720128,
+   "atZero": 0.0005
+  },
+  "medianDf": 36.238635040784395,
+  "medianSE": {
+   "maxSat": 13.653642838761535,
+   "intSat": 12.875999532360055,
+   "fixed": 12.875999521303799,
+   "paired": 12.436681236506626
+  }
+ },
+ "K12_slope25_effect0": {
+  "spec": {
+   "groups": 12,
+   "perGroup": 20,
+   "tau": 50,
+   "sigma": 100,
+   "effect": 0,
+   "slopeSD": 25
+  },
+  "nsim": 2000,
+  "reject": {
+   "maxSat": 0.04,
+   "maxWald": 0.0545,
+   "intSat": 0.083,
+   "fixed": 0.083,
+   "paired": 0.0505
+  },
+  "singular": 0.4445,
+  "maxSatRejectWhenSingular": 0.06074240719910011,
+  "maxSatRejectWhenNotSingular": 0.023402340234023402,
+  "interceptSD": {
+   "median": 47.6514427447227,
+   "atZero": 0.001,
+   "q10": 31.669960390732374,
+   "q90": 64.59640278319702
+  },
+  "slopeSD": {
+   "median": 23.736372291020764,
+   "atZero": 0.0005
+  },
+  "medianDf": 11.000080717885261,
+  "medianSE": {
+   "maxSat": 14.658028030358626,
+   "intSat": 12.967973370536221,
+   "fixed": 12.967973375540431,
+   "paired": 14.34043024981977
+  }
+ },
+ "K12_slope50_effect0": {
+  "spec": {
+   "groups": 12,
+   "perGroup": 20,
+   "tau": 50,
+   "sigma": 100,
+   "effect": 0,
+   "slopeSD": 50
+  },
+  "nsim": 2000,
+  "reject": {
+   "maxSat": 0.0495,
+   "maxWald": 0.071,
+   "intSat": 0.172,
+   "fixed": 0.172,
+   "paired": 0.049
+  },
+  "singular": 0.1145,
+  "maxSatRejectWhenSingular": 0.12663755458515283,
+  "maxSatRejectWhenNotSingular": 0.039525691699604744,
+  "interceptSD": {
+   "median": 47.63348002396822,
+   "atZero": 0.001,
+   "q10": 31.56356952436973,
+   "q90": 64.57497224077753
+  },
+  "slopeSD": {
+   "median": 47.384246627122515,
+   "atZero": 0
+  },
+  "medianDf": 11.000054769509797,
+  "medianSE": {
+   "maxSat": 18.750326191350787,
+   "intSat": 13.26145750764778,
+   "fixed": 13.261457461299765,
+   "paired": 18.722396045457373
+  }
+ },
+ "K12_slope25_effect40": {
+  "spec": {
+   "groups": 12,
+   "perGroup": 20,
+   "tau": 50,
+   "sigma": 100,
+   "effect": 40,
+   "slopeSD": 25
+  },
+  "nsim": 2000,
+  "reject": {
+   "maxSat": 0.679,
+   "maxWald": 0.741,
+   "intSat": 0.8275,
+   "fixed": 0.8275,
+   "paired": 0.691
+  },
+  "singular": 0.4445,
+  "maxSatRejectWhenSingular": 0.7671541057367829,
+  "maxSatRejectWhenNotSingular": 0.6084608460846085,
+  "interceptSD": {
+   "median": 47.6514427447227,
+   "atZero": 0.001,
+   "q10": 31.669960390732374,
+   "q90": 64.59640278319702
+  },
+  "slopeSD": {
+   "median": 23.736367242255987,
+   "atZero": 0.0005
+  },
+  "medianDf": 11.000081567739986,
+  "medianSE": {
+   "maxSat": 14.658028030358627,
+   "intSat": 12.967973370536221,
+   "fixed": 12.967973375540431,
+   "paired": 14.340430249819772
+  }
+ },
+ "K20_slope0_effect0": {
+  "spec": {
+   "groups": 20,
+   "perGroup": 20,
+   "tau": 50,
+   "sigma": 100,
+   "effect": 0,
+   "slopeSD": 0
+  },
+  "nsim": 2000,
+  "reject": {
+   "maxSat": 0.0415,
+   "maxWald": 0.046,
+   "intSat": 0.06,
+   "fixed": 0.06,
+   "paired": 0.054
+  },
+  "singular": 0.612,
+  "maxSatRejectWhenSingular": 0.05065359477124183,
+  "maxSatRejectWhenNotSingular": 0.027061855670103094,
+  "interceptSD": {
+   "median": 48.73784086735846,
+   "atZero": 0,
+   "q10": 36.224907642041146,
+   "q90": 61.83222525942198
+  },
+  "slopeSD": {
+   "median": 12.673360204759145,
+   "atZero": 0
+  },
+  "medianDf": 74.80999879678498,
+  "medianSE": {
+   "maxSat": 10.441749363143087,
+   "intSat": 9.992130251429225,
+   "fixed": 9.99213027413225,
+   "paired": 9.801381032666278
+  }
+ },
+ "K20_slope25_effect0": {
+  "spec": {
+   "groups": 20,
+   "perGroup": 20,
+   "tau": 50,
+   "sigma": 100,
+   "effect": 0,
+   "slopeSD": 25
+  },
+  "nsim": 2000,
+  "reject": {
+   "maxSat": 0.0485,
+   "maxWald": 0.057,
+   "intSat": 0.0835,
+   "fixed": 0.0835,
+   "paired": 0.0565
+  },
+  "singular": 0.332,
+  "maxSatRejectWhenSingular": 0.07078313253012049,
+  "maxSatRejectWhenNotSingular": 0.0374251497005988,
+  "interceptSD": {
+   "median": 48.69854351876826,
+   "atZero": 0,
+   "q10": 36.18370764124408,
+   "q90": 61.796237560569985
+  },
+  "slopeSD": {
+   "median": 23.90585341240932,
+   "atZero": 0
+  },
+  "medianDf": 19.000025759173912,
+  "medianSE": {
+   "maxSat": 11.352419603169949,
+   "intSat": 10.061628836390264,
+   "fixed": 10.061628837049152,
+   "paired": 11.283859757538183
+  }
+ },
+ "K20_slope50_effect0": {
+  "spec": {
+   "groups": 20,
+   "perGroup": 20,
+   "tau": 50,
+   "sigma": 100,
+   "effect": 0,
+   "slopeSD": 50
+  },
+  "nsim": 2000,
+  "reject": {
+   "maxSat": 0.049,
+   "maxWald": 0.065,
+   "intSat": 0.1845,
+   "fixed": 0.1845,
+   "paired": 0.0495
+  },
+  "singular": 0.0425,
+  "maxSatRejectWhenSingular": 0.1411764705882353,
+  "maxSatRejectWhenNotSingular": 0.04490861618798955,
+  "interceptSD": {
+   "median": 48.69458448065445,
+   "atZero": 0,
+   "q10": 36.17496593729196,
+   "q90": 61.79623948040708
+  },
+  "slopeSD": {
+   "median": 48.25268789075608,
+   "atZero": 0
+  },
+  "medianDf": 19.000115738679682,
+  "medianSE": {
+   "maxSat": 14.667237227449842,
+   "intSat": 10.284858205249877,
+   "fixed": 10.284858250769922,
+   "paired": 14.658686340726176
+  }
+ },
+ "K20_slope25_effect40": {
+  "spec": {
+   "groups": 20,
+   "perGroup": 20,
+   "tau": 50,
+   "sigma": 100,
+   "effect": 40,
+   "slopeSD": 25
+  },
+  "nsim": 2000,
+  "reject": {
+   "maxSat": 0.907,
+   "maxWald": 0.9245,
+   "intSat": 0.96,
+   "fixed": 0.96,
+   "paired": 0.9105
+  },
+  "singular": 0.332,
+  "maxSatRejectWhenSingular": 0.9487951807228916,
+  "maxSatRejectWhenNotSingular": 0.8862275449101796,
+  "interceptSD": {
+   "median": 48.69854351876826,
+   "atZero": 0,
+   "q10": 36.18370764124408,
+   "q90": 61.79623477905765
+  },
+  "slopeSD": {
+   "median": 23.90585341240932,
+   "atZero": 0
+  },
+  "medianDf": 19.0000263994257,
+  "medianSE": {
+   "maxSat": 11.352419362311146,
+   "intSat": 10.061628836390266,
+   "fixed": 10.061628837049152,
+   "paired": 11.283859757538181
+  }
+ }
+}

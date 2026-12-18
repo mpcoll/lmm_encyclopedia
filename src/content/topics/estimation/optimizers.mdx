@@ -1,0 +1,234 @@
+---
+description: The numerical optimizers behind lme4 (nloptwrap/BOBYQA, Nelder-Mead, nlminb), why they can stop at slightly different points on a flat criterion, and how to check a fit with allFit() in R or by refitting with other optimizers from pymer4.
+status: draft
+updated: 2026-12-18
+---
+import OptimizerPathsDemo from '../../../components/demos/estimation/OptimizerPathsDemo.tsx';
+
+<TLDR>
+lme4 hands the profiled criterion of a mixed model, a function of a few covariance parameters θ, to a general-purpose
+optimizer. Several are available: the default for `lmer` is `nloptwrap` (the BOBYQA algorithm from the NLopt library),
+others are `bobyqa` (from the minqa package), `Nelder_Mead` and `nlminbwrap`. On a well-defined problem they all stop
+at the same estimates to several digits. When they do not, the criterion is flat or awkward in some direction, and
+the disagreement itself is the useful diagnostic: refit with several optimizers (`allFit()` in R) and compare the
+log-likelihoods, fixed effects and variance components.
+</TLDR>
+
+## Intuition
+
+After [penalized least squares and profiling](../how-lme4-fits/), fitting a mixed model is a search for the lowest point
+of a landscape with one dimension per covariance parameter: 1 for a random intercept, 3 for a random intercept and
+slope with their correlation, 6 for the maximal model of a participants × items experiment with one predictor. The
+optimizer can only evaluate the height of the landscape at points it chooses, and must decide when it is close
+enough to the bottom.
+
+Optimizers differ in how they choose the next point:
+
+- **Nelder–Mead** <Cite id="nelder1965" /> moves a simplex (a triangle in two dimensions) downhill by reflecting,
+  expanding and shrinking it. It is robust but needs many evaluations and can stall on long, flat valleys.
+- **BOBYQA** builds a quadratic model of the landscape from previous evaluations and minimizes it within a trust
+  region, respecting the bounds on θ. It usually needs fewer evaluations than Nelder–Mead on smooth criteria.
+- **Quasi-Newton methods** such as `nlminb` (PORT routines) and L-BFGS-B estimate the gradient and the curvature and
+  take Newton-like steps. They are fast on smooth, well-scaled problems.
+
+Each stops when its own rule says that further progress is negligible. On a criterion with a sharp minimum, all rules
+agree. On a flat one, a valley where many combinations of θ fit almost equally well, they can stop at different
+points, and the variance components then differ in the second or third digit, or more.
+
+<Demo
+  title="Two optimizers on the same criterion"
+  todo="Compare the two paths with the default settings, then switch Stopping rule to Loose. Then lower Items to 3 and set True item SD to 0, and press New dataset a few times."
+  insight="Different optimizers take different routes to the minimum; with strict stopping rules they agree to many digits, and with loose rules or a flat criterion they stop at slightly different points. The fixed-effect estimate barely moves: it is the variance components that are sensitive."
+  caption="Simulated experiment: participants × items, each pair seen twice, condition c = ±0.5 counterbalanced. True model: RT = 500 + participant intercept (SD 60) + item intercept (SD as set) + 20 × c + noise (SD 100). Model: y ~ c + (1 | subj) + (1 | item), REML, with two covariance parameters θ = (participant SD, item SD) / residual SD. The shaded bands show the REML criterion over a grid of θ; dots are the points each optimizer evaluated, starting from θ = (1, 1) as lme4 does; circles mark where each stopped. The optimizers are the site's Nelder–Mead (with restarts, within the bounds θ ≥ 0) and a quasi-Newton (BFGS) method, not lme4's, but they solve the same problem. Because the criterion depends on these θ only through θ², the quasi-Newton search runs without the bounds and its points are drawn at |θ|, as the site's fitter does: a bounded quasi-Newton search can stop at θ = 0, where the criterion is flat, even when the minimum is inside."
+>
+  <OptimizerPathsDemo client:visible />
+</Demo>
+
+**What to look for.**
+
+- **Different routes, same destination.** With the strict rule, both optimizers end at the same θ to three decimals
+  and the same criterion, after very different numbers of evaluations.
+- **Stopping early.** With the loose rule, Nelder–Mead stops when its simplex values differ by less than about 0.001
+  relative to the criterion, and the quasi-Newton method when its gradient is below a looser threshold; both then
+  report SDs that differ from the optimum by a few tenths of a millisecond, while the effect of c hardly moves.
+- **Flat directions.** With few items, the criterion barely changes along the item axis: the data contain little
+  information about the item SD. That is where optimizers disagree most and where the minimum is often on the
+  boundary ([singular fits](../singular-fits/)).
+
+## What `allFit()` shows on a real fit
+
+In a simulated experiment with 20 participants and 12 items (each pair seen twice; true slope SDs 30 and 20 ms) the
+maximal model `rt ~ c + (1 + c | subj) + (1 + c | item)` produced two warnings with lme4's default optimizer:
+`unable to evaluate scaled gradient` and `Model failed to converge: degenerate  Hessian with 1 negative eigenvalues`.
+`allFit()` refitted it with every other optimizer (R code below, same seed):
+
+| Optimizer | log-likelihood vs best | Effect of c | Participant slope SD | Participant intercept–slope r |
+|---|---|---|---|---|
+| bobyqa | 0 | 5.31 | 10.81 | −0.02 |
+| Nelder_Mead | −0.00000006 | 5.31 | 10.81 | −0.02 |
+| nlminbwrap | −0.00000005 | 5.31 | 10.80 | −0.02 |
+| nloptwrap (NLopt Nelder–Mead) | −0.00000001 | 5.31 | 10.81 | −0.02 |
+| **nloptwrap (NLopt BOBYQA, the default)** | **−0.017** | 5.31 | **0.28** | **−1.00** |
+
+Four optimizers agree; the default stopped at a point with a slightly lower likelihood where the participant slope
+SD had collapsed to almost zero and its correlation to −1. The fixed effect was identical (the design is balanced,
+so the estimate does not depend on the variances), and its standard error differed by 2% (13.12 vs 13.34). The
+conclusion about `c` is the same either way, but the reported variance components are not, and the fit with the
+highest likelihood is the right one to report.
+
+<TheMath>
+The optimizer solves
+
+$$
+\hat\theta = \arg\min_{\theta:\; \theta_d \ge 0 \text{ for diagonal elements}} \; d(\theta),
+$$
+
+where $d$ is the profiled deviance (ML) or REML criterion. The bounds apply to the diagonal elements of each
+relative covariance factor (they keep SDs non-negative); off-diagonal elements are unbounded. lme4's default
+starting point is 1 for the diagonal elements and 0 for the others.
+
+**Stopping rules.** Every optimizer has its own: BOBYQA stops when its trust-region radius falls below a threshold
+(`rhoend`) or after a maximum number of evaluations (`maxfun`); NLopt's implementation in `nloptwrap` stops on
+relative or absolute changes in θ or in $d$ (`xtol_rel`, `ftol_abs`, …); Nelder–Mead on the spread of the simplex
+(`FtolAbs`, `FtolRel`, `XtolRel`). These are set with `lmerControl(optimizer = …, optCtrl = list(…))`. Tightening them
+makes the optimizer work longer; it does not change the minimum.
+
+**Why the estimates can differ.** Near the minimum, $d(\theta) \approx d(\hat\theta) + \tfrac12 (\theta - \hat\theta)^\top \mathbf H (\theta - \hat\theta)$.
+If $\mathbf H$ has a small eigenvalue $\lambda$, a step of length $\delta$ along its eigenvector changes $d$ by only
+$\tfrac12 \lambda \delta^2$: a stopping rule on $d$ of size $\epsilon$ allows $\delta \approx \sqrt{2\epsilon/\lambda}$, which is
+large when $\lambda$ is small. A small eigenvalue is exactly a direction the data say little about, so disagreement
+between optimizers concentrates in the least informative parameters, typically slope variances and correlations.
+
+**Fixed effects.** $\hat\beta(\theta)$ is a smooth function of θ (a generalized least-squares estimate), and in
+balanced designs often does not depend on θ at all, which is why the fixed effects agree across optimizers even when
+the variance components do not.
+</TheMath>
+
+<Choosing>
+- **Assumes:** the criterion is smooth and its minimum is well defined; derivative-free methods (BOBYQA, Nelder–Mead)
+  do not need gradients, quasi-Newton methods estimate them by finite differences.
+- **Use the default when:** the fit produces no warnings. lme4's default (`nloptwrap`) is fast and reliable on most
+  problems; changing optimizer to make a warning disappear without comparing the results is not a check.
+- **Compare optimizers when:** you see a convergence warning, the fit is near (but not on) a boundary, or the variance
+  components matter for your conclusions. Agreement within a small tolerance (log-likelihoods within about 0.01, the
+  estimates you report identical to the digits you report) means the warning was a false alarm.
+- **It does not help when:** the model is overparameterized for the data. All optimizers will then agree on a
+  singular fit, or disagree in the least informative directions. Simplify the model or add prior information
+  ([compare fixes](../compare-fixes/)).
+</Choosing>
+
+<Decisions>
+| Decision | Recommended default | Trade-off |
+|---|---|---|
+| Optimizer for `lmer` | lme4's default, `nloptwrap` | `bobyqa` (minqa) is a little slower and often more thorough; it was the `lmer` default before lme4 1.1-20 |
+| Optimizer for `glmer` | lme4's default, `bobyqa` then `Nelder_Mead` | `glmer` problems are harder; `nAGQ` and the optimizer interact |
+| Checking a warned fit | `allFit()` (R); in Python, refit with 3–4 optimizers via `control={"optimizer": …}` | Costs one fit per optimizer; installing dfoptim and optimx in R adds more optimizers to `allFit()` |
+| Which fit to keep | The one with the highest log-likelihood | If several agree to within ~0.01 in log-likelihood, they are the same fit for practical purposes |
+| Maximum evaluations | Raise `maxfun` (`optCtrl = list(maxfun = 2e5)`) only if the optimizer reports hitting the limit | More time; it does not fix a flat or overparameterized criterion |
+</Decisions>
+
+<Pitfalls>
+- **Switching optimizers until the warning goes away.** If the other optimizer reaches the same estimates, the warning
+  was a false alarm, and saying so is the honest report. If it reaches different estimates, the one with the higher
+  likelihood wins, whether or not it warns.
+- **Comparing only the fixed effects.** In balanced designs they agree whatever the optimizer; disagreements show up
+  in the variance components and correlations, and in the standard errors.
+- **Reading a near-boundary solution as a finding.** A correlation of −0.996 or a slope SD of 0.3 ms reported by one
+  optimizer may be a stopping point, not the optimum, as in the table above.
+- **Reporting the optimizer as a methods detail only when something went wrong.** If you changed it, say so and why.
+</Pitfalls>
+
+<Pitfalls title="What the warning means">
+- **`Model failed to converge with max|grad| = … (tol = 0.002, component 1)`** and
+  **`Model failed to converge: degenerate  Hessian with 1 negative eigenvalues`** (lme4 prints the two spaces) — the
+  convergence checks found the stopping point not quite flat or not a minimum. Refit with other optimizers before
+  doing anything else; see [convergence warnings](../convergence/).
+- **`maxfun < 10 * length(par)^2 is not recommended.`** — the evaluation limit you set for BOBYQA is low for the number of
+  parameters; raise `maxfun`.
+</Pitfalls>
+
+## Code
+
+Refit the same maximal model with several optimizers and compare. In R, `allFit()` does this in one call; pymer4
+passes lme4's control settings through `control=`, so the comparison is a short loop. The Python and R tabs simulate
+the same design with different random numbers: in our Python run all four optimizers agreed (log-likelihood
+−2909.508 for each, effect of c 29.918, SE 12.446); the R run, with seed 23, is the example in the table above.
+
+<CodeTabs>
+
+```python
+import numpy as np
+import polars as pl
+from pymer4.models import lmer
+
+# A small crossed design with a maximal model: 20 participants x 12 items x 2 repetitions
+rng = np.random.default_rng(3)
+n_subj, n_item, reps = 20, 12, 2
+subj, item, _ = np.meshgrid(np.arange(n_subj), np.arange(n_item), np.arange(reps), indexing="ij")
+subj, item = subj.ravel(), item.ravel()
+c = np.where((subj + item) % 2 == 0, -0.5, 0.5)
+S = rng.normal(0, [60, 30], size=(n_subj, 2))      # participant intercept and slope SDs
+I = rng.normal(0, [40, 20], size=(n_item, 2))      # item intercept and slope SDs
+rt = 500 + S[subj, 0] + I[item, 0] + (20 + S[subj, 1] + I[item, 1]) * c + rng.normal(0, 100, c.size)
+df = pl.DataFrame({"rt": rt, "c": c, "subj": [f"s{s}" for s in subj], "item": [f"i{i}" for i in item]})
+
+# Refit with several of lme4's optimizers and compare (a by-hand version of R's allFit())
+rows = []
+for opt in ["nloptwrap", "bobyqa", "Nelder_Mead", "nlminbwrap"]:
+    model = lmer("rt ~ c + (1 + c | subj) + (1 + c | item)", data=df, control={"optimizer": opt})
+    model.fit()
+    vc = model.ranef_var
+    sd = lambda g, t: vc.filter((pl.col("group") == g) & (pl.col("term") == t))["estimate"][0]
+    rows.append({"optimizer": opt,
+                 "logLik": model.result_fit_stats["logLik"][0],
+                 "c": model.result_fit.filter(pl.col("term") == "c")["estimate"][0],
+                 "se_c": model.result_fit.filter(pl.col("term") == "c")["std_error"][0],
+                 "subj_slope_sd": sd("subj", "sd__c"), "item_slope_sd": sd("item", "sd__c")})
+print(pl.DataFrame(rows))
+```
+
+```r
+library(lme4)
+
+# A small crossed design with a maximal model: 20 participants x 12 items x 2 repetitions
+set.seed(23)
+n_subj <- 20; n_item <- 12; reps <- 2
+d <- expand.grid(subj = 1:n_subj, item = 1:n_item, rep = 1:reps)
+d$c <- ifelse((d$subj + d$item) %% 2 == 0, -0.5, 0.5)
+S <- cbind(rnorm(n_subj, 0, 60), rnorm(n_subj, 0, 30))   # participant intercept and slope SDs
+I <- cbind(rnorm(n_item, 0, 40), rnorm(n_item, 0, 20))   # item intercept and slope SDs
+d$rt <- 500 + S[d$subj, 1] + I[d$item, 1] + (20 + S[d$subj, 2] + I[d$item, 2]) * d$c + rnorm(nrow(d), 0, 100)
+d$subj <- factor(d$subj); d$item <- factor(d$item)
+
+fit <- lmer(rt ~ c + (1 + c | subj) + (1 + c | item), data = d)   # default optimizer: nloptwrap
+
+# Refit with every available optimizer (more of them if the dfoptim and optimx packages are installed)
+af <- allFit(fit)
+s <- summary(af)
+s$msgs                       # warnings from each optimizer (NULL = none)
+s$llik - max(s$llik)         # log-likelihood relative to the best: differences < 0.01 are negligible
+s$fixef                      # fixed effects
+s$sdcor                      # SDs and correlations of the random effects
+
+# Keep the fit with the highest likelihood, or refit with a chosen optimizer:
+fit_bobyqa <- update(fit, control = lmerControl(optimizer = "bobyqa"))
+```
+
+</CodeTabs>
+
+<Reporting>
+If the default optimizer was used without warnings, the software and version are enough. If not:
+
+> *"The maximal model produced a convergence warning with lme4's default optimizer. Refitting it with five other
+> optimizers (allFit) gave log-likelihoods within 0.0001 of each other and identical fixed effects to four decimals,
+> so we report the fit obtained with BOBYQA."*
+</Reporting>
+
+<References
+  ids={['bates2015', 'nelder1965', 'brauer2018']}
+  notes={{
+    bates2015: 'Section 5 describes how lme4 sets up the optimization over θ and which optimizers it supports.',
+    nelder1965: 'The simplex method, still one of the optimizers lme4 offers and the one used by allFit() as a cross-check.',
+    brauer2018: 'Practical advice on what to do when a mixed model does not converge, including trying other optimizers before simplifying.',
+  }}
+/>

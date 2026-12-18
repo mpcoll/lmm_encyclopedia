@@ -1,0 +1,464 @@
+{
+ "K3_cov0": {
+  "spec": {
+   "groups": 3,
+   "perGroup": 10,
+   "tau": 50,
+   "sigma": 100,
+   "covariates": 0
+  },
+  "nsim": 4000,
+  "ML": {
+   "meanSD": 27.86181008457348,
+   "medianSD": 24.434952354204004,
+   "meanVar": 1509.4305361105196,
+   "relBiasVar": -0.3962277855557922,
+   "mcseRelBiasVar": 0.013536552725585464,
+   "propZero": 0.3415
+  },
+  "REML": {
+   "meanSD": 39.34188725450936,
+   "medianSD": 36.99806483433885,
+   "meanVar": 2608.305993969782,
+   "relBiasVar": 0.043322397587912675,
+   "mcseRelBiasVar": 0.02098107650012237,
+   "propZero": 0.2475
+  },
+  "sigmaML": {
+   "meanSD": 98.16667996000082,
+   "medianSD": 97.73383680143502,
+   "meanVar": 9815.572915567938,
+   "relBiasVar": -0.01844270844320617,
+   "mcseRelBiasVar": 0.0042312597923996765,
+   "propZero": 0
+  },
+  "sigmaREML": {
+   "meanSD": 98.66507736214115,
+   "medianSD": 98.332622823123,
+   "meanVar": 9916.689091253967,
+   "relBiasVar": -0.008331090874603264,
+   "mcseRelBiasVar": 0.004286887395013615,
+   "propZero": 0
+  }
+ },
+ "K5_cov0": {
+  "spec": {
+   "groups": 5,
+   "perGroup": 10,
+   "tau": 50,
+   "sigma": 100,
+   "covariates": 0
+  },
+  "nsim": 4000,
+  "ML": {
+   "meanSD": 35.824823389981425,
+   "medianSD": 36.839016870118144,
+   "meanVar": 1864.9762082541472,
+   "relBiasVar": -0.25400951669834115,
+   "mcseRelBiasVar": 0.012189131350103823,
+   "propZero": 0.17025
+  },
+  "REML": {
+   "meanSD": 43.222691172842154,
+   "medianSD": 44.03143305261571,
+   "meanVar": 2542.3290141745088,
+   "relBiasVar": 0.01693160566980345,
+   "mcseRelBiasVar": 0.01544995257229147,
+   "propZero": 0.11525
+  },
+  "sigmaML": {
+   "meanSD": 98.90367062859093,
+   "medianSD": 98.69408129945752,
+   "meanVar": 9889.073445438828,
+   "relBiasVar": -0.011092655456117262,
+   "mcseRelBiasVar": 0.003272938729852081,
+   "propZero": 0
+  },
+  "sigmaREML": {
+   "meanSD": 99.04825094644315,
+   "medianSD": 98.91568133798484,
+   "meanVar": 9918.557604116304,
+   "relBiasVar": -0.008144239588369628,
+   "mcseRelBiasVar": 0.0032910575650131925,
+   "propZero": 0
+  }
+ },
+ "K8_cov0": {
+  "spec": {
+   "groups": 8,
+   "perGroup": 10,
+   "tau": 50,
+   "sigma": 100,
+   "covariates": 0
+  },
+  "nsim": 4000,
+  "ML": {
+   "meanSD": 41.165545216532045,
+   "medianSD": 42.10996068827555,
+   "meanVar": 2063.461527264348,
+   "relBiasVar": -0.17461538909426066,
+   "mcseRelBiasVar": 0.010133012627487684,
+   "propZero": 0.057
+  },
+  "REML": {
+   "meanSD": 45.853378037995505,
+   "medianSD": 46.539377325515275,
+   "meanVar": 2493.5130488215673,
+   "relBiasVar": -0.0025947804713730704,
+   "mcseRelBiasVar": 0.011630078370035586,
+   "propZero": 0.0395
+  },
+  "sigmaML": {
+   "meanSD": 99.45663282597036,
+   "medianSD": 99.29486773032453,
+   "meanVar": 9958.968625903402,
+   "relBiasVar": -0.0041031374096597295,
+   "mcseRelBiasVar": 0.0025989128904029615,
+   "propZero": 0
+  },
+  "sigmaREML": {
+   "meanSD": 99.4871775543121,
+   "medianSD": 99.33366984161312,
+   "meanVar": 9965.170861115954,
+   "relBiasVar": -0.003482913888404604,
+   "mcseRelBiasVar": 0.0026019573835102078,
+   "propZero": 0
+  }
+ },
+ "K12_cov0": {
+  "spec": {
+   "groups": 12,
+   "perGroup": 10,
+   "tau": 50,
+   "sigma": 100,
+   "covariates": 0
+  },
+  "nsim": 4000,
+  "ML": {
+   "meanSD": 44.54761042719134,
+   "medianSD": 45.061114317679454,
+   "meanVar": 2223.0935822596325,
+   "relBiasVar": -0.11076256709614696,
+   "mcseRelBiasVar": 0.008665849514729356,
+   "propZero": 0.01575
+  },
+  "REML": {
+   "meanSD": 47.63881516174395,
+   "medianSD": 48.0203090142618,
+   "meanVar": 2514.821623945555,
+   "relBiasVar": 0.005928649578222034,
+   "mcseRelBiasVar": 0.009458625260433545,
+   "propZero": 0.00975
+  },
+  "sigmaML": {
+   "meanSD": 99.76024538187097,
+   "medianSD": 99.50203453647403,
+   "meanVar": 9997.985836980846,
+   "relBiasVar": -0.0002014163019153914,
+   "mcseRelBiasVar": 0.0021466122765918375,
+   "propZero": 0
+  },
+  "sigmaREML": {
+   "meanSD": 99.765871573853,
+   "medianSD": 99.50203440081198,
+   "meanVar": 9999.152536495621,
+   "relBiasVar": -0.00008474635043786982,
+   "mcseRelBiasVar": 0.002147857981932644,
+   "propZero": 0
+  }
+ },
+ "K20_cov0": {
+  "spec": {
+   "groups": 20,
+   "perGroup": 10,
+   "tau": 50,
+   "sigma": 100,
+   "covariates": 0
+  },
+  "nsim": 4000,
+  "ML": {
+   "meanSD": 46.74101626586886,
+   "medianSD": 46.85117553497545,
+   "meanVar": 2317.8253245540927,
+   "relBiasVar": -0.07286987017836288,
+   "mcseRelBiasVar": 0.006855528731671665,
+   "propZero": 0.00125
+  },
+  "REML": {
+   "meanSD": 48.543679598644985,
+   "medianSD": 48.616531636554576,
+   "meanVar": 2492.3783238424426,
+   "relBiasVar": -0.003048670463022929,
+   "mcseRelBiasVar": 0.007213577264115467,
+   "propZero": 0.00125
+  },
+  "sigmaML": {
+   "meanSD": 99.86436753338636,
+   "medianSD": 99.80034011842287,
+   "meanVar": 10001.17204417787,
+   "relBiasVar": 0.00011720441778706459,
+   "mcseRelBiasVar": 0.0016846320890885004,
+   "propZero": 0
+  },
+  "sigmaREML": {
+   "meanSD": 99.86470312867195,
+   "medianSD": 99.80033979463553,
+   "meanVar": 10001.244182430395,
+   "relBiasVar": 0.00012441824303954796,
+   "mcseRelBiasVar": 0.0016848109601881947,
+   "propZero": 0
+  }
+ },
+ "K40_cov0": {
+  "spec": {
+   "groups": 40,
+   "perGroup": 10,
+   "tau": 50,
+   "sigma": 100,
+   "covariates": 0
+  },
+  "nsim": 4000,
+  "ML": {
+   "meanSD": 48.358965071255035,
+   "medianSD": 48.37694725016509,
+   "meanVar": 2402.5140278491094,
+   "relBiasVar": -0.03899438886035622,
+   "mcseRelBiasVar": 0.0048943364475241445,
+   "propZero": 0.00025
+  },
+  "REML": {
+   "meanSD": 49.2442453047391,
+   "medianSD": 49.260678443957175,
+   "meanVar": 2489.7740313431964,
+   "relBiasVar": -0.004090387462721501,
+   "mcseRelBiasVar": 0.0050188888082950585,
+   "propZero": 0.00025
+  },
+  "sigmaML": {
+   "meanSD": 99.97423072061522,
+   "medianSD": 99.97396815185625,
+   "meanVar": 10008.701107141202,
+   "relBiasVar": 0.0008701107141202424,
+   "mcseRelBiasVar": 0.0011773189697319236,
+   "propZero": 0
+  },
+  "sigmaREML": {
+   "meanSD": 99.97426164149218,
+   "medianSD": 99.97396784477553,
+   "meanVar": 10008.707216076367,
+   "relBiasVar": 0.0008707216076366819,
+   "mcseRelBiasVar": 0.0011773157192778963,
+   "propZero": 0
+  }
+ },
+ "K5_cov3": {
+  "spec": {
+   "groups": 5,
+   "perGroup": 10,
+   "tau": 50,
+   "sigma": 100,
+   "covariates": 3
+  },
+  "nsim": 4000,
+  "ML": {
+   "meanSD": 6.720051203929164,
+   "medianSD": 0,
+   "meanVar": 248.95196579558407,
+   "relBiasVar": -0.9004192136817664,
+   "mcseRelBiasVar": 0.004412029684871357,
+   "propZero": 0.76525
+  },
+  "REML": {
+   "meanSD": 34.73288528866644,
+   "medianSD": 25.127004642187906,
+   "meanVar": 2712.1971296923803,
+   "relBiasVar": 0.0848788518769521,
+   "mcseRelBiasVar": 0.02889635523068855,
+   "propZero": 0.40575
+  },
+  "sigmaML": {
+   "meanSD": 96.40852817267815,
+   "medianSD": 96.0332158580261,
+   "meanVar": 9396.850551960666,
+   "relBiasVar": -0.0603149448039334,
+   "mcseRelBiasVar": 0.0031155394787961504,
+   "propZero": 0
+  },
+  "sigmaREML": {
+   "meanSD": 98.92781994454009,
+   "medianSD": 98.75092599852081,
+   "meanVar": 9894.959882195493,
+   "relBiasVar": -0.010504011780450684,
+   "mcseRelBiasVar": 0.003289760050704161,
+   "propZero": 0
+  }
+ },
+ "K8_cov3": {
+  "spec": {
+   "groups": 8,
+   "perGroup": 10,
+   "tau": 50,
+   "sigma": 100,
+   "covariates": 3
+  },
+  "nsim": 4000,
+  "ML": {
+   "meanSD": 21.510695268438248,
+   "medianSD": 21.34762595562732,
+   "meanVar": 840.1493982827036,
+   "relBiasVar": -0.6639402406869186,
+   "mcseRelBiasVar": 0.006854984522972643,
+   "propZero": 0.328
+  },
+  "REML": {
+   "meanSD": 42.49687124263127,
+   "medianSD": 43.62137176894247,
+   "meanVar": 2450.7292751800437,
+   "relBiasVar": -0.01970828992798257,
+   "mcseRelBiasVar": 0.014895999537912838,
+   "propZero": 0.1175
+  },
+  "sigmaML": {
+   "meanSD": 98.86255480487681,
+   "medianSD": 98.66776542966882,
+   "meanVar": 9840.055293500202,
+   "relBiasVar": -0.01599447064997983,
+   "mcseRelBiasVar": 0.0025624174343918606,
+   "propZero": 0
+  },
+  "sigmaREML": {
+   "meanSD": 99.42390610407021,
+   "medianSD": 99.28687259787854,
+   "meanVar": 9952.46321687154,
+   "relBiasVar": -0.00475367831284601,
+   "mcseRelBiasVar": 0.002598120930005861,
+   "propZero": 0
+  }
+ },
+ "K12_cov3": {
+  "spec": {
+   "groups": 12,
+   "perGroup": 10,
+   "tau": 50,
+   "sigma": 100,
+   "covariates": 3
+  },
+  "nsim": 4000,
+  "ML": {
+   "meanSD": 32.58616832115894,
+   "medianSD": 34.101597921446704,
+   "meanVar": 1356.6339905304499,
+   "relBiasVar": -0.4573464037878201,
+   "mcseRelBiasVar": 0.007151334614767356,
+   "propZero": 0.09175
+  },
+  "REML": {
+   "meanSD": 46.53604825810458,
+   "medianSD": 47.266566674165354,
+   "meanVar": 2505.0354656864215,
+   "relBiasVar": 0.002014186274568619,
+   "mcseRelBiasVar": 0.01093152023861387,
+   "propZero": 0.028
+  },
+  "sigmaML": {
+   "meanSD": 99.65345875129896,
+   "medianSD": 99.40643643222012,
+   "meanVar": 9976.102316812221,
+   "relBiasVar": -0.0023897683187779073,
+   "mcseRelBiasVar": 0.002129180631979234,
+   "propZero": 0
+  },
+  "sigmaREML": {
+   "meanSD": 99.75002133697674,
+   "medianSD": 99.49598454405191,
+   "meanVar": 9995.909649233492,
+   "relBiasVar": -0.00040903507665079886,
+   "mcseRelBiasVar": 0.0021452414911607947,
+   "propZero": 0
+  }
+ },
+ "K20_cov3": {
+  "spec": {
+   "groups": 20,
+   "perGroup": 10,
+   "tau": 50,
+   "sigma": 100,
+   "covariates": 3
+  },
+  "nsim": 4000,
+  "ML": {
+   "meanSD": 40.513873174699505,
+   "medianSD": 40.89931090359047,
+   "meanVar": 1796.8586765726664,
+   "relBiasVar": -0.2812565293709335,
+   "mcseRelBiasVar": 0.006241594004658786,
+   "propZero": 0.01225
+  },
+  "REML": {
+   "meanSD": 48.27396819790797,
+   "medianSD": 48.33567442700216,
+   "meanVar": 2494.3047855494283,
+   "relBiasVar": -0.0022780857802287002,
+   "mcseRelBiasVar": 0.007807478152654676,
+   "propZero": 0.00225
+  },
+  "sigmaML": {
+   "meanSD": 99.85585678738848,
+   "medianSD": 99.79321816635206,
+   "meanVar": 9999.428989637778,
+   "relBiasVar": -0.00005710103622225127,
+   "mcseRelBiasVar": 0.0016831515302542879,
+   "propZero": 0
+  },
+  "sigmaREML": {
+   "meanSD": 99.86281310861303,
+   "medianSD": 99.79935905181874,
+   "meanVar": 10000.861069271601,
+   "relBiasVar": 0.00008610692716004564,
+   "mcseRelBiasVar": 0.0016845870508857437,
+   "propZero": 0
+  }
+ },
+ "K40_cov3": {
+  "spec": {
+   "groups": 40,
+   "perGroup": 10,
+   "tau": 50,
+   "sigma": 100,
+   "covariates": 3
+  },
+  "nsim": 4000,
+  "ML": {
+   "meanSD": 45.54373220774486,
+   "medianSD": 45.654026485417425,
+   "meanVar": 2142.060680951553,
+   "relBiasVar": -0.1431757276193788,
+   "mcseRelBiasVar": 0.00474278871160921,
+   "propZero": 0.0005
+  },
+  "REML": {
+   "meanSD": 49.19087282973963,
+   "medianSD": 49.24609384111886,
+   "meanVar": 2491.2205599241606,
+   "relBiasVar": -0.0035117760303357004,
+   "mcseRelBiasVar": 0.005265867006484902,
+   "propZero": 0.0005
+  },
+  "sigmaML": {
+   "meanSD": 99.97389830123183,
+   "medianSD": 99.97396765545837,
+   "meanVar": 10008.635443684858,
+   "relBiasVar": 0.0008635443684856803,
+   "mcseRelBiasVar": 0.0011773542577000807,
+   "propZero": 0
+  },
+  "sigmaREML": {
+   "meanSD": 99.97414646634475,
+   "medianSD": 99.97396907699229,
+   "meanVar": 10008.6844702574,
+   "relBiasVar": 0.0008684470257400712,
+   "mcseRelBiasVar": 0.0011773281791026254,
+   "propZero": 0
+  }
+ }
+}

@@ -1,0 +1,302 @@
+---
+description: Maximum likelihood and restricted maximum likelihood for linear mixed models - why ML underestimates variance components with few groups, why REML fixes it, and why REML fits cannot be compared on their fixed effects.
+status: draft
+updated: 2026-12-18
+---
+import MLRemlDemo from '../../../components/demos/estimation/MLRemlDemo.tsx';
+
+<TLDR>
+Maximum likelihood (ML) estimates the variances as if the fixed effects were known exactly, so it underestimates
+them, and the fewer groups there are, the worse it gets: with 5 groups, our simulations put the average ML estimate
+of the between-group variance 25% below the truth. <Term id="reml">Restricted maximum likelihood (REML)</Term> accounts
+for the degrees of freedom used by the fixed effects and removes most of that bias; it is the default in lme4 and
+pymer4, and the right choice for reporting variance components and testing fixed effects with t or F tests. The
+price: REML likelihoods of models with different fixed effects cannot be compared, so likelihood-ratio tests and AIC
+for fixed effects need ML fits.
+</TLDR>
+
+## Intuition
+
+You already know the simplest case. The sample variance divides the sum of squares by *n* − 1, not by *n*, because the
+deviations are taken from the sample mean, which was fitted to the same data and sits closer to the observations than
+the true mean does. The ML estimate of a variance divides by *n*; it is too small by a factor (*n* − 1)/*n*. With
+*p* regression coefficients the correction becomes *n* − *p*.
+
+In a mixed model the same thing happens at every level. The between-group variance is estimated from how much the
+group means scatter around the fitted fixed effects. If the model has an intercept and a few group-level predictors
+(age, treatment group, site characteristics), those were fitted to the same *K* group means, and the group means
+scatter less around them than around the truth. ML ignores this, so its estimate of the between-group variance is
+biased downward by roughly a factor (*K* − *p*)/*K*, where *p* counts the fixed effects that vary between groups.
+With 40 participants that is a rounding error. With 5 sites, 6 animals or 8 schools, it is not.
+
+REML estimates the variances from the part of the data that the fixed effects cannot explain, the residuals from
+the fixed-effects fit, and uses a likelihood that knows how many degrees of freedom the fixed effects took away
+<Cite id="patterson1971" /> <Cite id="harville1977" />. The fixed effects are then estimated given those variances.
+
+<Demo
+  title="ML and REML estimates of the same variance"
+  todo="Start with 5 groups and no group-level predictors, and compare the two histograms. Then switch to 3 predictors, and finally move Number of groups up to 40."
+  insight="ML estimates of a between-group variance are too small on average, by roughly a factor (K − p)/K: negligible with many groups, large with few groups or many group-level predictors. REML removes most of the bias, but not the enormous spread of a variance estimated from a handful of groups."
+  caption="Each of 500 simulated datasets: K groups × n observations, y = group intercept (SD 50) + noise (SD 100). With group-level predictors, the model also contains 3 or 6 standard-normal variables measured at the group level whose true effects are 0. Each dataset is fitted twice in your browser, y ~ predictors + (1 | g), by ML and by REML. The marker on each row is the square root of the average estimated variance; the dark bar at 0 counts estimates of exactly 0 (singular fits)."
+>
+  <MLRemlDemo client:visible />
+</Demo>
+
+**What the simulation shows.** We ran the demo's settings with 4,000 datasets each (10 observations per group,
+true between-group SD 50, residual SD 100; `data/sims/ml-reml.sim.ts`). The table gives the average estimated
+between-group variance relative to the truth, and the share of estimates at exactly zero:
+
+| Groups | Fixed effects | ML: bias of τ̂² | REML: bias of τ̂² | ML: estimates at 0 | REML: estimates at 0 |
+|---|---|---|---|---|---|
+| 3 | intercept | −40% | +4% | 34% | 25% |
+| 5 | intercept | −25% | +2% | 17% | 12% |
+| 8 | intercept | −18% | 0% | 6% | 4% |
+| 12 | intercept | −11% | +1% | 2% | 1% |
+| 20 | intercept | −7% | 0% | 0.1% | 0.1% |
+| 40 | intercept | −4% | 0% | 0% | 0% |
+| 5 | intercept + 3 group-level predictors | −90% | +9% | 77% | 41% |
+| 8 | intercept + 3 group-level predictors | −66% | −2% | 33% | 12% |
+
+The Monte Carlo error of the REML bias is about ±2 to ±3 points with 3 to 5 groups and below ±1 point with 20 groups
+or more.
+
+- **ML's bias follows the arithmetic.** For balanced data the expected ML estimate (ignoring estimates cut off at
+  zero) is τ² − *p*(τ² + σ²/*n*)/*K* (see the math below): with 5 groups, an intercept only and σ²/*n* = 1000, that is
+  28% below the truth; we found 25%, because estimates cannot go below zero. With 3 group-level predictors and 5
+  groups, ML has 5 group means to estimate 4 fixed effects and a variance, and it returns zero three times out of
+  four.
+- **REML is close to unbiased for the variance, not for the SD, and not precise.** Its median SD estimate with 5
+  groups was 44, not 50 (the square root of an unbiased variance estimate is biased downward), and 12% of its
+  estimates were exactly zero. Removing the bias does not remove the uncertainty: a variance estimated from 5 groups
+  is a very rough number either way. See [few groups](../few-groups/) and [singular fits](../singular-fits/).
+- **The residual variance hardly differs.** It is estimated from the within-group variation, with hundreds of degrees
+  of freedom, so the bias of ML for σ² (here at most 6%, with 5 groups and 3 group-level predictors) matters much
+  less.
+
+**Why it matters for the fixed effects.** The fixed-effect estimates usually differ little between ML and REML (in
+balanced designs they are often identical), but their standard errors are built from the variance estimates. A between-group effect (treatment assigned
+to whole sites, a participant-level covariate) is tested against the between-group variance; ML's smaller variance
+gives smaller standard errors and p-values that are too small. The small-sample t and F tests are normally computed from REML fits; Kenward and Roger's method was derived for
+them <Cite id="kenward1997" />.
+
+<TheMath>
+**The two likelihoods.** For $\mathbf y = \mathbf X\boldsymbol\beta + \mathbf Z\mathbf b + \boldsymbol\varepsilon$
+with $\operatorname{Var}(\mathbf y) = \mathbf V(\boldsymbol\theta)$, the ML criterion is
+
+$$
+-2\ell_{\text{ML}}(\boldsymbol\beta, \boldsymbol\theta) = \log|\mathbf V| + (\mathbf y - \mathbf X\boldsymbol\beta)^\top \mathbf V^{-1} (\mathbf y - \mathbf X\boldsymbol\beta) + n \log 2\pi .
+$$
+
+REML maximizes the likelihood of $n - p$ linearly independent error contrasts $\mathbf K^\top\mathbf y$ with
+$\mathbf K^\top \mathbf X = \mathbf 0$, which do not depend on $\boldsymbol\beta$. Up to a constant that does not depend on
+$\boldsymbol\theta$, this equals the ML criterion at the GLS estimate $\hat{\boldsymbol\beta}(\boldsymbol\theta)$ plus one term:
+
+$$
+-2\ell_{\text{REML}}(\boldsymbol\theta) = -2\ell_{\text{ML}}\big(\hat{\boldsymbol\beta}(\boldsymbol\theta), \boldsymbol\theta\big) + \log\big|\mathbf X^\top \mathbf V^{-1} \mathbf X\big| - p \log 2\pi .
+$$
+
+The extra term is the log-determinant of the information about $\boldsymbol\beta$: it penalizes values of
+$\boldsymbol\theta$ under which the fixed effects would be estimated very precisely, which is exactly the
+over-optimism of ML. It also integrates $\boldsymbol\beta$ out of the likelihood with a flat prior, which is a second
+way to read REML <Cite id="harville1977" />. lme4 computes both criteria from the same penalized least-squares step;
+see [how a mixed model is fitted](../how-lme4-fits/).
+
+**Balanced one-way case.** With $K$ groups of $n$ observations, $p$ fixed effects that vary only between groups,
+$\text{MSB}$ the mean square of the group means around the fitted fixed effects ($K - p$ df) and $\text{MSW}$ the
+within-group mean square, the estimates (when they are positive) are
+
+$$
+\hat\tau^2_{\text{REML}} = \frac{\text{MSB} - \text{MSW}}{n},
+\qquad
+\hat\tau^2_{\text{ML}} = \frac{\frac{K-p}{K}\,\text{MSB} - \text{MSW}}{n},
+$$
+
+and since $\operatorname E(\text{MSB}) = \sigma^2 + n\tau^2$ and $\operatorname E(\text{MSW}) = \sigma^2$,
+
+$$
+\operatorname E\big(\hat\tau^2_{\text{REML}}\big) = \tau^2,
+\qquad
+\operatorname E\big(\hat\tau^2_{\text{ML}}\big) = \tau^2 - \frac{p}{K}\Big(\tau^2 + \frac{\sigma^2}{n}\Big),
+$$
+
+before truncation at zero. Truncation (negative solutions are replaced by 0) adds a small upward bias to both.
+
+**Why REML likelihoods cannot compare fixed effects.** $\mathbf K$ depends on $\mathbf X$. Two models with different
+fixed effects define different error contrasts, so their REML likelihoods are likelihoods of different data, and their
+difference is not a likelihood ratio. Two models with the same $\mathbf X$ and different random effects share
+$\mathbf K$, so REML likelihood-ratio tests of random effects are valid (subject to the
+[boundary problem](../../inference/testing-random-effects/)).
+</TheMath>
+
+<Choosing>
+- **REML assumes:** the same model as ML (normal random effects and residuals). It is defined for linear mixed models;
+  for GLMMs, lme4's `glmer` uses ML (Laplace or quadrature); glmmTMB offers a REML option.
+- **Use REML when:** you report variance components, standard deviations or the ICC; you test fixed effects with t or F
+  tests (Satterthwaite, Kenward–Roger); you compare random-effects structures with the same fixed effects; and
+  whenever there are few groups.
+- **Use ML when:** you compare models that differ in their fixed effects by a likelihood-ratio test, AIC or BIC. R's
+  `anova()` does this for you by refitting with ML; then report the REML fit of the model you keep.
+- **The difference does not matter much when:** there are many groups (dozens) and few group-level fixed effects;
+  the bias of ML is then a few percent.
+- **Alternatives:** with very few groups, neither estimate is reliable; consider fixed effects for the grouping
+  factor, Bayesian priors on the variances, or small-sample corrections, see [few groups](../few-groups/).
+</Choosing>
+
+<Decisions>
+| Decision | Recommended default | Trade-off |
+|---|---|---|
+| Estimation method for the final model | REML (the default in lme4 and pymer4) | Less biased variance components and better-calibrated tests of fixed effects; its likelihood cannot be used to compare fixed effects |
+| Likelihood-ratio tests or AIC for fixed effects | ML fits (`REML=False`), or `anova()` in R, which refits with ML | ML variances are biased downward, which matters for the reported variances, not for the comparison |
+| Likelihood-ratio tests of random effects | REML fits with identical fixed effects (`anova(m1, m2, refit = FALSE)` in R) | ML fits also work; REML is slightly better with few groups. Both tests are conservative at the boundary |
+| Reporting | State REML or ML, and report variance components from a REML fit | Readers comparing variance components across studies need to know which method was used |
+</Decisions>
+
+<Pitfalls>
+- **Comparing REML fits with different fixed effects.** A "likelihood-ratio test" or AIC comparison of two REML fits
+  with different fixed effects is meaningless. R's `anova()` protects you by refitting with ML (and says so); a
+  hand-computed difference of `logLik()` values or AIC values does not.
+- **Mixed columns in pymer4's `compare()`.** For REML fits, the test (deviance, Chisq, p) comes from R's `anova()`,
+  which refits with ML, but the AIC, BIC and logLik columns are taken from the models as you fitted them, under REML.
+  In our check the columns disagreed (logLik −352.1 next to a deviance of 711.8 = −2 × −355.9). Fit the models with
+  `REML=False` before comparing fixed effects.
+- **Reporting ML variance components with few groups.** With fewer than about 10 groups, ML variance estimates are
+  noticeably too small, and so are standard errors of between-group effects.
+- **Believing REML makes a variance estimate precise.** It removes bias, not noise; with 5 groups the estimate can
+  easily be half or double the truth, or exactly zero.
+- **Comparing variance components across papers without checking the method.** The same data give different
+  variance estimates under ML and REML.
+</Pitfalls>
+
+<Pitfalls title="What the warning means">
+- **`refitting model(s) with ML (instead of REML)`** — printed by R's `anova()` when you compare `lmer` fits: the models
+  were fitted by REML and are refitted by ML for the test. This is correct for models that differ in their fixed
+  effects. If they differ only in their random effects, `anova(m1, m2, refit = FALSE)` keeps the REML fits.
+</Pitfalls>
+
+## Code
+
+Fit the same model by REML and ML, compare the variance estimates, and test a fixed effect by a likelihood-ratio
+test between ML fits. Python uses pymer4, which runs lme4 in R; the random draws differ between NumPy and R, so the
+numbers differ between the tabs.
+
+<CodeTabs>
+
+```python
+import numpy as np
+import polars as pl
+from pymer4.models import lmer, compare
+
+rng = np.random.default_rng(5)
+n_groups, n_per_group = 6, 10          # few groups: where ML and REML differ most
+tau, sigma = 50, 100                   # true between-group and residual SDs
+g = np.repeat(np.arange(n_groups), n_per_group)
+x = rng.normal(0, 1, g.size)           # a trial-level predictor (true slope 20)
+y = 500 + 20 * x + rng.normal(0, tau, n_groups)[g] + rng.normal(0, sigma, g.size)
+df = pl.DataFrame({"y": y, "x": x, "g": [f"g{j}" for j in g]})
+
+reml = lmer("y ~ x + (1 | g)", data=df)               # REML is the default
+reml.fit()
+ml = lmer("y ~ x + (1 | g)", data=df, REML=False)     # maximum likelihood
+ml.fit()
+print(reml.ranef_var)   # between-group SD: larger under REML
+print(ml.ranef_var)
+
+# Comparing fixed effects: likelihood-ratio test between ML fits
+ml0 = lmer("y ~ 1 + (1 | g)", data=df, REML=False)
+ml0.fit()
+print(compare(ml0, ml, as_dataframe=True))
+```
+
+```r
+library(lme4)
+
+set.seed(5)
+n_groups <- 6; n_per_group <- 10      # few groups: where ML and REML differ most
+tau <- 50; sigma <- 100               # true between-group and residual SDs
+d <- data.frame(g = factor(rep(1:n_groups, each = n_per_group)))
+d$x <- rnorm(nrow(d))                 # a trial-level predictor (true slope 20)
+d$y <- 500 + 20 * d$x + rnorm(n_groups, 0, tau)[d$g] + rnorm(nrow(d), 0, sigma)
+
+reml <- lmer(y ~ x + (1 | g), data = d)                # REML is the default
+ml   <- lmer(y ~ x + (1 | g), data = d, REML = FALSE)  # maximum likelihood
+VarCorr(reml)   # between-group SD: larger under REML
+VarCorr(ml)
+
+# Comparing fixed effects: anova() refits REML models with ML before the test
+reml0 <- lmer(y ~ 1 + (1 | g), data = d)
+anova(reml0, reml)
+```
+
+</CodeTabs>
+
+In our run of the Python code the between-group SD was 36.9 under REML and 31.8 under ML (the residual SDs were 87.2
+and 86.5); in the R run, 37.6 and 31.6.
+
+<CodeToggle>
+
+To reproduce the bias of the table above, simulate many datasets and average the variance estimates. In our R run
+(2,000 datasets) the ML variance was 25% too small on average and the REML variance 3% too large; 16% of ML and 11%
+of REML estimates were exactly zero.
+
+<CodeTabs>
+
+```python
+import numpy as np
+import polars as pl
+from pymer4.models import lmer
+
+rng = np.random.default_rng(1)
+n_groups, n_per_group, tau, sigma, n_sim = 5, 10, 50, 100, 200   # pymer4 calls R for each fit: keep n_sim modest
+g = np.repeat(np.arange(n_groups), n_per_group)
+est = {"ML": [], "REML": []}
+for sim in range(n_sim):
+    y = rng.normal(0, tau, n_groups)[g] + rng.normal(0, sigma, g.size)
+    df = pl.DataFrame({"y": y, "g": [f"g{j}" for j in g]})
+    for method, reml in [("ML", False), ("REML", True)]:
+        model = lmer("y ~ 1 + (1 | g)", data=df, REML=reml)
+        model.fit()
+        sd = model.ranef_var.filter(pl.col("group") == "g")["estimate"][0]
+        est[method].append(sd**2)
+for method, v in est.items():
+    print(f"{method}: mean variance / true variance - 1 = {np.mean(v) / tau**2 - 1:+.2f}")
+```
+
+```r
+library(lme4)
+
+set.seed(1)
+n_groups <- 5; n_per_group <- 10; tau <- 50; sigma <- 100
+d <- data.frame(g = factor(rep(1:n_groups, each = n_per_group)))
+est <- t(replicate(2000, {
+  d$y <- rnorm(n_groups, 0, tau)[d$g] + rnorm(nrow(d), 0, sigma)
+  c(ML   = VarCorr(suppressMessages(lmer(y ~ 1 + (1 | g), d, REML = FALSE)))$g[1],
+    REML = VarCorr(suppressMessages(lmer(y ~ 1 + (1 | g), d)))$g[1])
+}))
+colMeans(est) / tau^2 - 1   # relative bias of the variance estimates
+colMeans(est == 0)          # share of estimates at exactly 0
+```
+
+</CodeTabs>
+
+</CodeToggle>
+
+<Reporting>
+State the estimation method, and use the REML fit for the variance components you report:
+
+> *"The model was fitted by restricted maximum likelihood (REML) with lme4 (version …) through pymer4 (version …).
+> Fixed effects were tested with t tests using Satterthwaite's degrees of freedom. Models differing in their fixed
+> effects were compared by likelihood-ratio tests between maximum-likelihood fits."*
+
+With few groups, give the number of groups next to each variance component, so readers can judge how precise it is.
+</Reporting>
+
+<References
+  ids={['patterson1971', 'harville1977', 'bates2015', 'kenward1997', 'mcneish2016']}
+  notes={{
+    patterson1971: 'The paper that introduced REML, as a way to estimate variance components in block designs free of the fixed effects.',
+    harville1977: 'The classic review of ML and REML for variance components, including the Bayesian reading of REML.',
+    bates2015: 'How lme4 computes the ML deviance and the REML criterion from one penalized least-squares step.',
+    kenward1997: 'Small-sample inference for fixed effects built on REML fits.',
+    mcneish2016: 'A review of what happens to variance components and fixed-effect tests with few groups, and the case for REML and small-sample corrections.',
+  }}
+/>

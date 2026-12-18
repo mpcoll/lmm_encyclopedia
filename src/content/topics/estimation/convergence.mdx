@@ -1,0 +1,291 @@
+---
+description: lme4 convergence warnings explained - "Model failed to converge with max|grad|", "degenerate Hessian", "unable to evaluate scaled gradient", "very large eigenvalue - Rescale variables?" - what each check measures, which warnings are false alarms, how pymer4 reports them, and a step-by-step troubleshooting order (singularity, rescaling, allFit, restarts, simplification).
+status: draft
+updated: 2026-12-18
+---
+import DecisionGuide from '../../../components/demos/DecisionGuide.tsx';
+
+<TLDR>
+After fitting, lme4 checks numerically whether the optimizer stopped at a minimum of the criterion: whether the
+gradient is close to zero and the Hessian (curvature) is positive definite and well conditioned. The warnings report
+failed checks, not proven failures. Most `max|grad|` warnings with values just above the tolerance are false alarms:
+refitting with other optimizers gives the same estimates. Some are real: the optimizer stopped short, usually in a
+flat direction of an overparameterized model, or because a predictor's scale makes the problem badly conditioned.
+Work through them in order: singular? rescale predictors; refit with other optimizers (`allFit()`); then simplify or
+add prior information. In Python, note that **pymer4 does not print lme4's convergence warnings**; read them from the
+fitted object.
+</TLDR>
+
+## What lme4 checks
+
+After the optimizer stops, lme4 (version 1.1-35) runs these checks, in this order, on the criterion as a function of
+the covariance parameters θ ([how lme4 fits](../how-lme4-fits/)). The gradient and Hessian are computed by finite
+differences at the point where the optimizer stopped.
+
+| Check | Message | What it measures |
+|---|---|---|
+| Singularity | `boundary (singular) fit: see help('isSingular')` (a message) | A variance at zero or correlation at ±1. **If the fit is singular, the checks below are skipped.** See [singular fits](../singular-fits/) |
+| Gradient | `Model failed to converge with max\|grad\| = 0.0026 (tol = 0.002, component 1)` | The gradient scaled by the curvature (`solve(chol(H), g)`), elementwise the smaller of it and the raw gradient; warns if the largest exceeds 0.002 |
+| Gradient, cannot scale | `unable to evaluate scaled gradient` | The Hessian has no Cholesky factor (not positive definite), so the scaled gradient cannot be computed |
+| Hessian, negative curvature | `Model failed to converge: degenerate  Hessian with 1 negative eigenvalues` | The stopping point is not a minimum in some direction (a saddle or a ridge); lme4 prints the two spaces |
+| Hessian, zero curvature | `Hessian is numerically singular: parameters are not uniquely determined` | Some combination of parameters does not change the criterion |
+| Hessian, scale | `Model is nearly unidentifiable: very large eigenvalue - Rescale variables?` and `... large eigenvalue ratio - Rescale variables?` | The largest eigenvalue exceeds 10⁶, or the ratio of the smallest to the largest is below 10⁻⁶: the parameters live on very different scales |
+
+Two related warnings come from elsewhere: `Some predictor variables are on very different scales: consider rescaling`
+is issued before fitting, when a fixed-effect column has an SD above 1000 (or below 1/1000) or two columns differ in SD
+by more than a factor 1000; and `convergence code 1 from bobyqa: bobyqa -- maximum number of function evaluations
+exceeded` means the optimizer hit its evaluation limit (raise `maxfun`). With lmerTest loaded, a fit with a negative
+Hessian eigenvalue can also produce lmerTest's own `Model failed to converge with 1 negative eigenvalue: -1.3e+01`.
+
+The "component 1" in the gradient message is always 1 in lme4 1.1-35: the code applies `which.max()` to the single
+maximum rather than to the vector of gradient components, so it does not tell you which parameter is at fault.
+
+## How often, and how much it matters
+
+We simulated 1,000 experiments with 20 participants and 12 items (each pair twice, 15% of trials missing at random;
+true slope SDs 30 and 20 ms, residual SD 100) and fitted the maximal model
+`rt ~ c + (1 + c | subj) + (1 + c | item)` with lme4's defaults (`data/scripts/sim_convergence.R`):
+
+- **55% of fits were singular**, and therefore not checked further.
+- **0.9% (9 fits) had a convergence warning**: 5 with `max|grad|`, 4 with `unable to evaluate scaled gradient` and a
+  degenerate Hessian.
+- **Refitting each warned model with `bobyqa` and `Nelder_Mead`** moved the fixed effects by at most 0.004 standard
+  errors and their standard errors by at most 1.7%. The log-likelihood improved by at most 0.017. The random-effect
+  SDs and correlations changed by more than 1 ms in 3 of the 9 fits (at most 4.1 ms): those were real early stops, in
+  the variance components only.
+
+All five `max|grad|` warnings were false alarms in this sense (log-likelihood gains below 0.001, SDs within 0.2 ms);
+three of the four Hessian warnings marked real, if small, differences in the variance components. This is one design
+of modest size; lme4's documentation (`?convergence`) notes that the scaled gradient grows with sample size, so that
+warnings occur even for well-behaved fits of large datasets.
+
+**When the scale is the problem.** The same model can fail or succeed depending on the units of a predictor. In a
+simulated session-time effect (30 participants × 8 trials, RT rising by 1 ms per second on average, with an SD of 0.5
+ms per second across participants), we fitted `rt ~ time + (1 + time | subj)` by ML with time in three units (R code
+below):
+
+| Time measured in | lme4's messages (default optimizer) | log-likelihood |
+|---|---|---|
+| milliseconds | `Some predictor variables are on very different scales`; `boundary (singular) fit` | −1462.68 |
+| seconds | `Model failed to converge with max\|grad\| = 0.180003` | −1458.29 |
+| minutes | none | −1458.06 |
+
+The three fits are the same model, so the log-likelihoods should be identical. In milliseconds the optimizer stopped
+4.6 log-likelihood units short at a singular point (and a slope θ of about 10⁻⁵ falls below the singularity tolerance
+anyway); in seconds it stopped short and said so; in minutes it found the optimum. Refitting the seconds model with
+`bobyqa`, or restarting it from where it stopped, reached −1458.06 too. With time in tens of milliseconds, other
+seeds of the same simulation gave `Model is nearly unidentifiable: very large eigenvalue - Rescale variables?`.
+
+## Troubleshooting order
+
+<Demo
+  title="What to do about a convergence warning"
+  todo="Answer the questions for the model that warned."
+  insight="Check before you change the model: most warnings are resolved by noticing a singular fit, rescaling predictors, or showing that other optimizers agree. Simplify only when the problem is real, and in a planned order."
+>
+  <DecisionGuide
+    client:visible
+    start="q1"
+    nodes={{
+      q1: {
+        q: 'Is the fit singular (message "boundary (singular) fit", or isSingular() is TRUE)?',
+        help: 'lme4 skips the gradient and Hessian checks for singular fits, so a singular fit carries no convergence warning of its own.',
+        options: [
+          { label: 'Yes', to: 'r_singular' },
+          { label: 'No', to: 'q2' },
+        ],
+      },
+      q2: {
+        q: 'Are continuous predictors on very different scales, or far from zero (ms, raw age in days, years like 2015)?',
+        help: 'Look for "Some predictor variables are on very different scales" or "very large eigenvalue - Rescale variables?". Predictors in random slopes matter most.',
+        options: [
+          { label: 'Yes', to: 'r_rescale' },
+          { label: 'No, or already rescaled', to: 'q3' },
+        ],
+      },
+      q3: {
+        q: 'Refit with other optimizers (allFit() in R; control={"optimizer": ...} in pymer4). Do the fits agree?',
+        help: 'Agree means log-likelihoods within about 0.01 and the estimates you report identical to the digits you report.',
+        options: [
+          { label: 'Yes, they agree', to: 'r_false' },
+          { label: 'No: some reach a higher likelihood', to: 'r_best' },
+          { label: 'No: they scatter, all with warnings', to: 'q4' },
+        ],
+      },
+      q4: {
+        q: 'Did you plan how to simplify the random effects in advance?',
+        options: [
+          { label: 'Yes', to: 'r_plan' },
+          { label: 'No', to: 'r_simplify' },
+        ],
+      },
+      r_singular: {
+        result: 'Treat it as a singular fit',
+        href: '../singular-fits/',
+        body: 'The criterion has its minimum on the boundary. Decide from the purpose of the model whether to keep it, simplify it in a planned order, or add prior information. If the variance components matter, also check with another optimizer: a singular fit is not proof of convergence.',
+      },
+      r_rescale: {
+        result: 'Center and rescale the predictors, then refit',
+        body: 'Express continuous predictors in units where their SD is near 1 (minutes instead of ms, decades instead of years) or standardize them, and center them where zero is meaningless. Rescaling reparameterizes the same model; convert the slopes back to the original units for reporting.',
+        caveats: ['With REML, log-likelihoods of rescaled models differ by a constant; compare ML fits, or compare estimates in common units.'],
+      },
+      r_false: {
+        result: 'A false alarm: keep the model',
+        body: 'Report that the warning occurred and that refits with other optimizers gave the same estimates. Use the fit with the highest log-likelihood (or the default fit, if they are equal to the reported digits).',
+      },
+      r_best: {
+        result: 'Keep the fit with the highest likelihood',
+        href: '../optimizers/',
+        body: 'The default optimizer stopped short. Report the optimizer you used for the final fit and why. Check that the fixed effects and their standard errors did not change in a way that matters.',
+      },
+      r_plan: {
+        result: 'Follow your plan',
+        href: '../compare-fixes/',
+        body: 'Apply the planned simplification (typically: remove correlations, then the slopes with the smallest variance), one step at a time, refitting and checking after each step. Report each step.',
+      },
+      r_simplify: {
+        result: 'Simplify in a principled order, or add priors',
+        href: '../compare-fixes/',
+        body: 'The data do not support the model. Remove correlations first, then random slopes with near-zero variance, keeping the slope of the effect you test if at all possible; or fit the same model with weakly informative priors (Bayesian or penalized likelihood). Report what you did.',
+        alternatives: [{ label: 'Compare the fixes on the same data', href: '../compare-fixes/', why: 'what each fix does to estimates and tests' }],
+      },
+    }}
+  />
+</Demo>
+
+<TheMath>
+**The gradient check.** At the stopping point $\hat\theta$, lme4 computes the gradient $\mathbf g$ and Hessian $\mathbf H$ of
+the criterion $d(\theta)$ by finite differences. If $\mathbf H = \mathbf R^\top\mathbf R$ (Cholesky, $\mathbf R$ upper triangular), the scaled gradient is
+$\mathbf s = \mathbf R^{-1}\mathbf g$ (`solve(chol(H), g)`). With one parameter and a quadratic criterion,
+$g = H\,(\hat\theta - \theta^*)$ and $s^2 = g^2/H = 2\,[d(\hat\theta) - d(\theta^*)]$: the scaled gradient measures how far the
+criterion is from its minimum, in deviance units, and with several parameters it does so approximately. The check warns if
+$\max_i \min(|s_i|, |g_i|) > 0.002$.
+
+**Why false alarms happen.** The finite-difference gradient and Hessian have their own numerical error, and the
+scaled gradient grows with sample size even for well-behaved fits (lme4's `?convergence`); estimates near a boundary
+make both worse. A value of 0.0026
+against a tolerance of 0.002 means the criterion is within a few millionths of its minimum, far below anything that
+changes an estimate you would report.
+
+**Why scale matters.** θ for a random slope is the slope's SD divided by σ, in units of the predictor. Measured in
+milliseconds instead of minutes, that θ is 60,000 times smaller, while the optimizer's step sizes, stopping tolerances
+(`xtol_abs = 1e-8` for the default `nloptwrap`) and the singularity tolerance (`1e-4`) are absolute. The curvature in
+that direction is $60{,}000^2$ times larger, which is what the "very large eigenvalue" check detects.
+</TheMath>
+
+<Pitfalls>
+- **Ignoring warnings because "they are usually false alarms".** Most are, some are not: check with other optimizers,
+  which takes one line in R.
+- **Switching optimizers until the warning disappears and reporting only the last fit.** If the fits agree, say so; if
+  they do not, report the one with the highest likelihood.
+- **Simplifying the model as the first response.** Removing random slopes changes the question and can inflate
+  false positives ([random slopes](../../specification/random-slopes/)); rescaling or another optimizer often solves
+  the problem without changing the model.
+- **Tightening the tolerance to silence the warning** (`check.conv.grad = .makeCC("warning", tol = 0.01)`): it hides
+  the evidence without checking it.
+- **Assuming no message means no problem in Python.** pymer4 0.9.3 prints lme4's singular-fit message but not its
+  convergence warnings (see below).
+- **Reading "component 1".** It is always 1 in current lme4 and does not identify a parameter.
+</Pitfalls>
+
+<Pitfalls title="What the warning means">
+- **`Model failed to converge with max|grad| = … (tol = 0.002, component 1)`** — the scaled gradient at the stopping
+  point is above 0.002. Values just above the tolerance are usually false alarms; check with `allFit()`.
+- **`unable to evaluate scaled gradient`** together with **`Model failed to converge: degenerate  Hessian with 1
+  negative eigenvalues`** — the stopping point is not a clear minimum, typically on a ridge near a boundary (a
+  correlation near ±1, a slope SD near 0). Refit with other optimizers; in our simulations these were the warnings that
+  marked real early stops.
+- **`Model is nearly unidentifiable: very large eigenvalue - Rescale variables?`** — a parameter is on a very different
+  scale from the others; rescale the predictors in the random effects.
+- **`Some predictor variables are on very different scales: consider rescaling`** — issued before fitting, from the
+  fixed-effect columns; rescale.
+- **`convergence code 1 from bobyqa: bobyqa -- maximum number of function evaluations exceeded`** — raise `maxfun` in
+  `optCtrl`, or look for an overparameterized model.
+- **In pymer4:** lme4's convergence warnings are not printed. `model.convergence_status` holds the result of a different
+  check (insight's `is_converged()`, a relative-gradient criterion), printed as `Convergence status : [1] FALSE …` only
+  when that check fails. In our runs, it reported `TRUE` for two fits on which lme4 warned (a `max|grad|` warning and a
+  degenerate Hessian). The lme4 messages are stored in the R object; the code below reads them.
+</Pitfalls>
+
+## Code
+
+Fit the same model with the predictor in two units, read lme4's messages (Python reads them from the R object), and
+compare the log-likelihoods. The R tab adds the troubleshooting steps. NumPy and R draw different random numbers; in
+our Python run, the model in milliseconds was singular with a log-likelihood of −1443.33, and in minutes it converged
+without messages at −1442.81.
+
+<CodeTabs>
+
+```python
+import numpy as np
+import polars as pl
+import rpy2.robjects as ro
+from pymer4.models import lmer
+
+# pymer4 does not print lme4's convergence warnings: read them from the fitted R object
+lme4_messages = ro.r("function(m) { x <- m@optinfo$conv$lme4$messages; if (is.null(x)) character(0) else x }")
+
+# 30 participants x 8 trials; RT rises by 1 ms per second of session time (SD across participants 0.5 ms per s)
+rng = np.random.default_rng(1)
+n_subj, n_obs = 30, 8
+subj = np.repeat(np.arange(n_subj), n_obs)
+time_ms = rng.uniform(0, 60000, subj.size)                       # time since the start of the session, in ms
+u0, u1 = rng.normal(0, 50, n_subj), rng.normal(0, 0.5 / 1000, n_subj)
+rt = 500 + u0[subj] + (1 / 1000 + u1[subj]) * time_ms + rng.normal(0, 100, subj.size)
+df = pl.DataFrame({"rt": rt, "time_ms": time_ms, "time_min": time_ms / 60000, "subj": [f"s{s}" for s in subj]})
+
+for x in ["time_ms", "time_min"]:                               # the same model, predictor in ms or in minutes
+    model = lmer(f"rt ~ {x} + (1 + {x} | subj)", data=df, REML=False)
+    model.fit()
+    print(x, "logLik =", round(model.result_fit_stats["logLik"][0], 3), list(lme4_messages(model.r_model)))
+    print(model.convergence_status)                              # pymer4's own check (insight::is_converged)
+```
+
+```r
+library(lme4)
+
+# 30 participants x 8 trials; RT rises by 1 ms per second of session time (SD across participants 0.5 ms per s)
+set.seed(1)
+n_subj <- 30; n_obs <- 8
+d <- data.frame(subj = factor(rep(1:n_subj, each = n_obs)))
+d$time_ms <- runif(nrow(d), 0, 60000)                            # time since the start of the session, in ms
+u0 <- rnorm(n_subj, 0, 50); u1 <- rnorm(n_subj, 0, 0.5 / 1000)
+d$rt <- 500 + u0[d$subj] + (1 / 1000 + u1[d$subj]) * d$time_ms + rnorm(nrow(d), 0, 100)
+d$time_s <- d$time_ms / 1000
+d$time_min <- d$time_ms / 60000
+
+# The same model with the predictor in ms, s and minutes (ML fits, so the log-likelihoods are comparable)
+fit_ms  <- lmer(rt ~ time_ms + (1 + time_ms | subj), data = d, REML = FALSE)    # warning: very different scales; singular
+fit_s   <- lmer(rt ~ time_s + (1 + time_s | subj), data = d, REML = FALSE)      # warning: failed to converge, max|grad|
+fit_min <- lmer(rt ~ time_min + (1 + time_min | subj), data = d, REML = FALSE)  # no warning
+sapply(list(ms = fit_ms, s = fit_s, min = fit_min), logLik)
+
+# Troubleshooting a warned fit, in order:
+isSingular(fit_s)                                                 # 1. singular? (then see the singular-fits page)
+fit_s_bobyqa <- update(fit_s, control = lmerControl(optimizer = "bobyqa"))   # 2. another optimizer (or allFit(fit_s))
+fit_s_restart <- update(fit_s, start = getME(fit_s, "theta"))     # 3. restart from where it stopped
+sapply(list(default = fit_s, bobyqa = fit_s_bobyqa, restart = fit_s_restart, rescaled = fit_min), logLik)
+```
+
+</CodeTabs>
+
+In the R run, the `bobyqa` refit of the seconds model still warned (`max|grad| = 0.00322741`) but reached the same
+log-likelihood as the rescaled model (−1458.056), a false alarm; the restart reached it without a warning.
+
+<Reporting>
+> *"The maximal model produced a convergence warning (max|grad| = 0.0026). Refitting it with five other optimizers
+> (allFit; lme4 version …) gave log-likelihoods within 10⁻⁵ of each other and identical fixed effects and variance
+> components to the reported precision; we report the default fit."*
+
+Report every warning that occurred for a model you report, and what you did about it.
+</Reporting>
+
+<References
+  ids={['bates2015', 'brauer2018', 'bates2015parsimonious', 'matuschek2017']}
+  notes={{
+    bates2015: 'How lme4 fits and what its optimizer works on; the background for every warning on this page.',
+    brauer2018: 'A practical sequence of steps for models that do not converge, from rescaling to simplification.',
+    bates2015parsimonious: 'Why maximal models are often overparameterized, which is behind many real convergence problems.',
+    matuschek2017: 'What simplifying the random effects costs and gains, for when simplification is the answer.',
+  }}
+/>

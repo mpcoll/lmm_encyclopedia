@@ -1,0 +1,273 @@
+---
+description: Singular fits in lme4 and pymer4 - "boundary (singular) fit - see help('isSingular')" - what a variance at zero or a correlation at ±1 means, how often it happens with few groups or small variances, what it does and does not imply for your conclusions, and what to do.
+status: draft
+updated: 2026-12-18
+---
+import SingularExplorer from '../../../components/demos/estimation/SingularExplorer.tsx';
+
+<TLDR>
+A fit is <Term id="singular-fit">singular</Term> when the estimated covariance matrix of the random effects is
+degenerate: a variance estimated at exactly zero, a correlation at exactly ±1, or, in larger models, some combination
+of random effects with zero variance. lme4 says `boundary (singular) fit: see help('isSingular')`. It is not an error
+and not a sign that the software failed: it is the maximum-likelihood answer when the data cannot distinguish a
+variance from zero. It happens all the time with few groups, few observations per group or small variances, even when
+the true variance is clearly not zero. Across datasets, tests of the average effect from maximal models keep
+their false-positive rate near the nominal level, singular fits included; but a singular fit means the variance
+components are poorly determined, they should not be interpreted as they stand, and when the true variance is large
+the singular datasets are the ones with too-small standard errors. Decide what to do from the
+purpose of the model, not from the message.
+</TLDR>
+
+## Intuition
+
+A variance cannot be negative, so its estimate lives on the half-line from zero upward, and a correlation lives
+between −1 and +1. When the data push the estimate toward or beyond the edge, as they do when the observed spread of
+the group means is no larger than trial noise alone would produce, the best value allowed is the edge itself. That is
+a **boundary estimate**, and the fitted covariance matrix is then singular.
+
+With a random intercept, the arithmetic is simple. Group means differ for two reasons: true differences between groups
+(variance τ²) and noise in each mean (variance σ²/*n*). If the group means happen to vary *less* than σ²/*n* would
+predict, the estimated τ² would be negative, and it is set to zero. Even when τ² is truly zero, that happens in only
+about half of the datasets; when τ² is positive but small relative to σ²/*n*, it still happens often.
+
+With random slopes and correlations, there are more ways to hit the boundary. The most common one is not a slope SD of
+zero but a **correlation of ±1**: the model has three covariance parameters for two random effects, and the data can
+pin down two combinations of them much better than the third.
+
+<Demo
+  title="The singular-fit explorer"
+  todo="Start with the random intercept, 8 groups and a true SD of 25: count the estimates at 0. Then raise Number of groups to 40, and lower True between-group SD to 0. Then switch to the intercept-and-slope model and look at the correlations."
+  insight="Singular fits are what small variances and few groups look like: a large share of estimates sit exactly on the boundary although the true variance is not zero. A singular fit says the data cannot tell this variance from zero, not that it is zero."
+  caption="Each of 200 simulated datasets: K groups × n observations, residual SD 100. Random intercept: y = group intercept (SD as set) + noise; model y ~ 1 + (1 | g). Intercept and slope: y = group intercept (SD 50) + group slope (SD as set) × c + noise, c = ±0.5 alternating within each group, true correlation 0, true average effect 0; model y ~ c + (1 + c | g). REML fits in your browser; a fit is flagged singular, as lme4's isSingular(), when a bounded covariance parameter is below 1e-4. The dark bar counts SD estimates of exactly 0; the correlation histogram includes only fits with a nonzero slope SD."
+>
+  <SingularExplorer client:visible />
+</Demo>
+
+**How often fits are singular.** We ran the explorer's settings with 2,000 datasets each (10 observations per group,
+residual SD 100; `data/sims/singular-fits.sim.ts`):
+
+| Random intercept: true SD | 5 groups | 10 groups | 20 groups | 40 groups |
+|---|---|---|---|---|
+| 0 | 60% | 55% | 53% | 51% |
+| 10 (ICC 0.01) | 54% | 47% | 43% | 37% |
+| 25 (ICC 0.06) | 35% | 21% | 11% | 4% |
+| 50 (ICC 0.20) | 12% | 2% | 0.1% | 0.1% |
+
+- **A true variance of zero gives a singular fit only about half of the time.** The other half, the estimate is
+  positive by chance. The share follows from the arithmetic above: with true τ² = 0, the REML estimate is zero exactly
+  when the between-group mean square is below the within-group one, which for 5 groups of 10 has probability 0.58
+  (an F distribution); we found 60%.
+- **Small but real variances are often estimated at zero.** With a true SD of 25 (a quarter of the residual SD) and 5
+  or 10 groups, a third or a fifth of the fits are singular. More groups help much more than more observations per
+  group, because the variance is estimated from the groups.
+
+**With a random slope**, singular fits are even more common, and almost all of them are correlations at ±1 rather
+than slope SDs at zero. The model `y ~ c + (1 + c | g)` (intercept SD 50, residual SD 100, 10 observations per
+group, true correlation 0, true effect of `c` 0), 2,000 datasets per setting:
+
+| True slope SD | Groups | Singular fits | of which: correlation at ±1 | False positives for `c`: all fits | singular fits only |
+|---|---|---|---|---|---|
+| 0 | 10 | 69% | 68% | 2.6% | 3.3% |
+| 25 | 10 | 61% | 61% | 3.3% | 4.5% |
+| 50 | 10 | 40% | 40% | 5.1% | 8.2% |
+| 0 | 20 | 63% | 63% | 3.5% | 4.0% |
+| 25 | 20 | 47% | 46% | 4.2% | 6.0% |
+| 50 | 20 | 17% | 17% | 5.7% | 13.1% |
+| 0 | 40 | 58% | 58% | 4.8% | 5.0% |
+| 25 | 40 | 36% | 36% | 4.9% | 7.1% |
+| 50 | 40 | 5% | 5% | 4.5% | 9.1% |
+
+- **The boundary is usually the correlation.** With 10 observations per group split between two conditions, each
+  group's slope is estimated from two noisy means; the correlation is the parameter the data say least about.
+- **The test of the average effect holds up overall**: at or below the nominal 5% when slope variance is absent or
+  moderate, 4.5–5.7% when it is large (Monte Carlo error about ±0.5 points).
+- **But a singular fit is a warning sign when the slope variance is large.** Among the singular fits with a true slope
+  SD of 50, 8% (10 groups), 13% (20 groups) and 9% (40 groups, where only 5% of fits were singular) of the tests
+  were false positives: the datasets in which the slope
+  variance was underestimated are the ones that come out singular, and their standard errors are too small. A singular
+  fit tells you that the variance components are poorly determined; it does not tell you in which direction.
+
+<TheMath>
+**What lme4 checks.** lme4 parameterizes the random-effects covariance through the relative covariance factor
+$\boldsymbol\Lambda_\theta$ ([how lme4 fits](../how-lme4-fits/)); for each random-effects term, θ holds the lower triangle of a
+Cholesky-like factor $\mathbf T$ whose diagonal elements are bounded below by zero. A fit is singular when
+$\mathbf T\mathbf T^\top$ is not of full rank, which happens exactly when a diagonal element of $\mathbf T$ is zero.
+`isSingular(fit, tol = 1e-4)` checks whether any bounded element of θ is below `tol`. A zero first diagonal element
+means the first effect (usually the intercept) has variance zero; a zero second element with a nonzero element below
+the diagonal means the slope is an exact linear function of the intercept: a correlation of ±1.
+
+**Because the tolerance is absolute,** it depends on the units of the predictors. θ is a slope SD divided by the
+residual SD, so a real slope variance for a predictor measured in milliseconds (θ around 10⁻⁵ in our example on the
+[convergence page](../convergence/)) falls below `1e-4` and is flagged as singular. Rescaling the predictor changes
+the verdict, not the model.
+
+**Why the boundary is so common.** For the balanced random-intercept model the REML estimate is
+$\hat\tau^2 = \max\{0, (\text{MSB} - \text{MSW})/n\}$ ([ML vs REML](../ml-reml/)), and
+
+$$
+P(\hat\tau^2 = 0) = P\!\left(F_{K-1,\,K(n-1)} < \frac{\sigma^2}{\sigma^2 + n\tau^2}\right),
+$$
+
+which is about 0.5 to 0.6 when τ² = 0 and stays large unless $n\tau^2$ is large relative to σ² and $K$ is not small.
+
+**Why tests of the fixed effects survive.** A singular fit is still the maximum of the (restricted) likelihood within
+the allowed parameter space; the fixed-effect estimates and standard errors are computed from it in the usual way. A
+variance set to zero (or a correlation set to ±1) where the truth is different changes the standard errors of the
+effects that vary at that level. Averaged over all datasets, the t test of the average effect in our simulations of
+the slope model was close to the nominal 5% (2.6–5.7%); among the singular fits alone it was higher, up to 13% when the true
+slope SD was large (see the table above).
+</TheMath>
+
+## What a singular fit means, and what it does not
+
+- **It does not mean the variance is zero.** It means that, given these data, zero is the most likely value, with an
+  uncertainty that typically extends to substantial values. A profile confidence interval
+  (`confint(fit, method = "profile")` in R) shows how large the variance could be.
+- **It does not mean the model is wrong or the results are invalid.** The fixed effects, their standard errors and
+  their tests are computed as usual, and averaged over datasets the test of the average effect of a within-group
+  predictor kept its false-positive rate near or below 5% in our simulations (see the table above and the
+  [comparison of random-effects structures](../../specification/compare-random-structures/)). Conditional on a
+  singular fit, though, the test was too liberal when the true slope variance was large.
+- **It does mean the random-effects part is overparameterized for these data.** Some parameter is not estimable; the
+  variance components, correlations and [conditional modes](../blups/) of that term should not be interpreted.
+- **It can hide a convergence problem.** lme4 skips its gradient and Hessian checks when a fit is singular, so a
+  singular fit never carries a `max|grad|` warning, even if the optimizer stopped early. On a fit you care about,
+  check with other optimizers ([optimizers](../optimizers/)).
+
+## What to do
+
+Decide by what the model is for, ideally before seeing the data:
+
+1. **Confirmatory test of a fixed effect, structure planned in advance.** Keep the planned model if the test of interest
+   is what you report: across datasets, maximal models protect the false-positive rate, and dropping terms after
+   seeing the data does not. Report the singular fit. If your plan said to simplify, follow it.
+2. **You want to simplify.** Remove the parts the data cannot support, in a principled order: correlations first
+   (`||` or separate terms), then the random slopes with the smallest variance, never the slope of the effect you test
+   unless the evidence for removing it is strong <Cite id="bates2015parsimonious" /> <Cite id="matuschek2017" />. Check
+   with `rePCA()` how many dimensions the random effects actually use.
+3. **The variance components themselves are of interest.** A boundary estimate of zero is an uninformative answer.
+   Add information: more groups if possible, or a prior that keeps the variance away from zero (weakly informative
+   priors in a Bayesian model; penalized likelihood as in blme <Cite id="chung2013" />). See
+   [few groups](../few-groups/) and the [comparison of fixes](../compare-fixes/).
+4. **Rescale predictors with large units** before reading too much into a slope variance flagged as singular.
+
+<Choosing>
+- **Keep the singular model when:** the structure was planned, the test of interest concerns the fixed effects, and
+  power is adequate. Report it as singular.
+- **Simplify when:** you want interpretable variance components, or the fit also fails other checks; follow a
+  predefined order and report each step.
+- **Use priors when:** you need all the random effects (for example, for prediction or because the design requires
+  them) and the data cannot estimate them on their own: Bayesian models with weakly informative priors on SDs
+  <Cite id="gelman2006" /> never return estimates on the boundary.
+- **Do not:** remove random effects until the message disappears without a plan; that is a form of model selection
+  with consequences for the false-positive rate when the removed slopes concern the tested effect.
+</Choosing>
+
+<Pitfalls>
+- **Reporting "the participant SD was 0".** Report it as estimated at the boundary, with its profile interval if
+  possible, and say that the data could not estimate it.
+- **Concluding there are no individual differences.** A singular fit with 10 participants is weak evidence about the
+  variance; see the table above.
+- **Interpreting a correlation of ±1.** It is a property of the estimate, not of people.
+- **Treating the singular message as a convergence failure.** It is a message, not a warning, and the optimizer
+  found the best value. Conversely, a singular fit is not proof that the optimizer converged.
+- **Testing a variance against zero with a naive likelihood-ratio test.** The null value lies on the boundary, so the
+  χ² reference distribution is wrong (too conservative); see [testing random effects](../../inference/testing-random-effects/).
+</Pitfalls>
+
+<Pitfalls title="What the warning means">
+- **`boundary (singular) fit: see help('isSingular')`** — printed by lme4 as a message (not a warning) when a fitted
+  variance is zero or a correlation is ±1 (a bounded element of θ below `1e-4`). In pymer4 it appears after `fit()` as
+  `R messages: boundary (singular) fit: see help('isSingular')`; check it in code with
+  `pymer4.tidystats.is_singular(model.r_model)`. pymer4's `convergence_status` still reports `TRUE` for a singular
+  fit, because it uses a different check (insight's `is_converged()`).
+- **`Random effect variances not available. Returned R2 does not account for random effects.`** — printed by pymer4
+  (from the performance package) for some singular fits: the R² it reports treats the singular variance as absent.
+</Pitfalls>
+
+## Code
+
+Fit a by-participant slope that varies little relative to the trial noise, check for a singular fit, and compare the
+test of the fixed effect with a simpler model. NumPy and R draw different random numbers, so the two tabs give
+different fits; both seeds were chosen to give a singular fit.
+
+<CodeTabs>
+
+```python
+import numpy as np
+import polars as pl
+from pymer4.models import lmer
+from pymer4.tidystats import is_singular
+
+# 10 participants x 10 trials, condition c = -0.5/+0.5; the effect of c varies little between participants (SD 10)
+rng = np.random.default_rng(1)
+n_subj, n_trials = 10, 10
+subj = np.repeat(np.arange(n_subj), n_trials)
+c = np.tile([-0.5, 0.5], n_subj * n_trials // 2)
+u0 = rng.normal(0, 50, n_subj)          # intercept SD 50
+u1 = rng.normal(0, 10, n_subj)          # slope SD 10: small relative to the trial noise
+rt = 500 + u0[subj] + (20 + u1[subj]) * c + rng.normal(0, 100, subj.size)
+df = pl.DataFrame({"rt": rt, "c": c, "subj": [f"s{s}" for s in subj]})
+
+model = lmer("rt ~ c + (1 + c | subj)", data=df)
+model.fit()                              # prints: boundary (singular) fit: see help('isSingular')
+print(is_singular(model.r_model))        # True
+print(model.ranef_var)                   # look for an SD of 0 or a correlation of +-1
+print(model.result_fit)                  # the test of c is still usable
+
+# A simpler model that is not singular, for comparison
+simpler = lmer("rt ~ c + (1 | subj)", data=df)
+simpler.fit()
+print(is_singular(simpler.r_model), simpler.result_fit.filter(pl.col("term") == "c"))
+```
+
+```r
+library(lme4)
+library(lmerTest)
+
+# 10 participants x 10 trials, condition c = -0.5/+0.5; the effect of c varies little between participants (SD 10)
+set.seed(2)
+n_subj <- 10; n_trials <- 10
+d <- data.frame(subj = factor(rep(1:n_subj, each = n_trials)), c = rep(c(-0.5, 0.5), n_subj * n_trials / 2))
+u0 <- rnorm(n_subj, 0, 50)              # intercept SD 50
+u1 <- rnorm(n_subj, 0, 10)              # slope SD 10: small relative to the trial noise
+d$rt <- 500 + u0[d$subj] + (20 + u1[d$subj]) * d$c + rnorm(nrow(d), 0, 100)
+
+fit <- lmer(rt ~ c + (1 + c | subj), data = d)   # message: boundary (singular) fit: see help('isSingular')
+isSingular(fit)                                  # TRUE
+VarCorr(fit)                                     # look for an SD of 0 or a correlation of +-1
+summary(rePCA(fit))                              # variance explained by each principal component: one is 0
+summary(fit)$coefficients                        # the test of c is still usable
+
+# A simpler model that is not singular, for comparison
+simpler <- lmer(rt ~ c + (1 | subj), data = d)
+isSingular(simpler)
+summary(simpler)$coefficients["c", ]
+```
+
+</CodeTabs>
+
+In our Python run, the maximal model estimated an intercept SD of 24.0, a slope SD of 14.1 and a correlation of
+exactly 1.0; the test of `c` gave t = 0.58 (SE 19.0, 37.5 df, p = .57), against t = 0.59 (SE 18.5, 89 df, p = .55)
+for the intercepts-only model. In the R run: intercept SD 41.7, slope SD 12.6, correlation 1.000, `rePCA()` showing
+one component with zero variance, and p = .18 for `c` in the maximal model, .17 in the intercepts-only model.
+
+<Reporting>
+> *"The maximal model (by-participant random intercepts and slopes for condition, with their correlation) produced a
+> singular fit: the intercept–slope correlation was estimated at +1, indicating that the data could not support the
+> full covariance structure. Following our preregistered plan, we removed the correlation; the resulting model was not
+> singular and gave the same conclusion for the effect of condition (…)."*
+
+Always report that a fit was singular, which parameter was on the boundary, and what was done about it.
+</Reporting>
+
+<References
+  ids={['bates2015parsimonious', 'matuschek2017', 'barr2013', 'chung2013', 'bates2015']}
+  notes={{
+    bates2015parsimonious: 'Why maximal models are often degenerate, how to detect it with principal components of the random effects (rePCA), and how to simplify.',
+    matuschek2017: 'Power and false-positive rates of maximal vs simplified models, and lenient selection criteria.',
+    barr2013: 'The argument for maximal random effects in confirmatory tests, the reason singular maximal fits are so common.',
+    chung2013: 'A penalized likelihood (weakly informative prior) that keeps variance estimates off the boundary; the method behind blme.',
+    bates2015: 'The parameterization behind isSingular(): the relative covariance factor and its bounds.',
+  }}
+/>

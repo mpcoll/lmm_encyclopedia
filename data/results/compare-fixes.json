@@ -1,0 +1,373 @@
+{
+ "K10_n10_slope0_effect0": {
+  "spec": {
+   "groups": 10,
+   "perGroup": 10,
+   "tau": 50,
+   "sigma": 100,
+   "effect": 0,
+   "slopeSD": 0
+  },
+  "nsim": 2000,
+  "max": {
+   "reject": 0.0265,
+   "singular": 0.687,
+   "medianSE": 21.39320495466381,
+   "medianSlopeSD": 22.609847028284822
+  },
+  "bfgs": {
+   "reject": 0.0265,
+   "singular": 0.686,
+   "medianSE": 21.393205468125963,
+   "medianSlopeSD": 22.66350442876781
+  },
+  "zcp": {
+   "reject": 0.033,
+   "singular": 0.5635,
+   "medianSE": 20.78492621897054,
+   "medianSlopeSD": 0
+  },
+  "int": {
+   "reject": 0.0465,
+   "singular": 0.0195,
+   "medianSE": 19.891988086473827,
+   "medianSlopeSD": 0
+  },
+  "sel": {
+   "reject": 0.033,
+   "singular": 0.019,
+   "medianSE": 20.764112844970434,
+   "medianSlopeSD": 0
+  },
+  "prior": {
+   "reject": 0.0045,
+   "singular": 0,
+   "medianSE": 25.506335629290703,
+   "medianSlopeSD": 52.18609822246581
+  },
+  "optimizersAgree": 1,
+  "selectionStoppedAt": {
+   "maximal": 0.313,
+   "zeroCorrelation": 0.1235,
+   "interceptsOnly": 0.5635
+  }
+ },
+ "K10_n10_slope20_effect0": {
+  "spec": {
+   "groups": 10,
+   "perGroup": 10,
+   "tau": 50,
+   "sigma": 100,
+   "effect": 0,
+   "slopeSD": 20
+  },
+  "nsim": 2000,
+  "max": {
+   "reject": 0.029,
+   "singular": 0.6445,
+   "medianSE": 21.828860421177552,
+   "medianSlopeSD": 26.277414535150346
+  },
+  "bfgs": {
+   "reject": 0.029,
+   "singular": 0.6425,
+   "medianSE": 21.828863355027842,
+   "medianSlopeSD": 26.277409082446
+  },
+  "zcp": {
+   "reject": 0.0345,
+   "singular": 0.5015,
+   "medianSE": 21.081595591943394,
+   "medianSlopeSD": 7.66966047031274
+  },
+  "int": {
+   "reject": 0.056,
+   "singular": 0.02,
+   "medianSE": 19.97258220733758,
+   "medianSlopeSD": 0
+  },
+  "sel": {
+   "reject": 0.0345,
+   "singular": 0.0195,
+   "medianSE": 21.038857286673306,
+   "medianSlopeSD": 0
+  },
+  "prior": {
+   "reject": 0.0045,
+   "singular": 0,
+   "medianSE": 25.986225200692406,
+   "medianSlopeSD": 55.17512913455234
+  },
+  "optimizersAgree": 1,
+  "selectionStoppedAt": {
+   "maximal": 0.3555,
+   "zeroCorrelation": 0.143,
+   "interceptsOnly": 0.5015
+  }
+ },
+ "K10_n10_slope50_effect0": {
+  "spec": {
+   "groups": 10,
+   "perGroup": 10,
+   "tau": 50,
+   "sigma": 100,
+   "effect": 0,
+   "slopeSD": 50
+  },
+  "nsim": 2000,
+  "max": {
+   "reject": 0.0505,
+   "singular": 0.401,
+   "medianSE": 24.85205844869443,
+   "medianSlopeSD": 46.2926681535899
+  },
+  "bfgs": {
+   "reject": 0.0505,
+   "singular": 0.399,
+   "medianSE": 24.852058258712766,
+   "medianSlopeSD": 46.339820125047424
+  },
+  "zcp": {
+   "reject": 0.053,
+   "singular": 0.2365,
+   "medianSE": 24.342554147991784,
+   "medianSlopeSD": 44.70315508131039
+  },
+  "int": {
+   "reject": 0.1125,
+   "singular": 0.0245,
+   "medianSE": 20.48133797482882,
+   "medianSlopeSD": 0
+  },
+  "sel": {
+   "reject": 0.054,
+   "singular": 0.02,
+   "medianSE": 24.151615805518077,
+   "medianSlopeSD": 43.56801826588822
+  },
+  "prior": {
+   "reject": 0.011,
+   "singular": 0,
+   "medianSE": 29.458467453990668,
+   "medianSlopeSD": 69.93640859287743
+  },
+  "optimizersAgree": 1,
+  "selectionStoppedAt": {
+   "maximal": 0.599,
+   "zeroCorrelation": 0.1645,
+   "interceptsOnly": 0.2365
+  }
+ },
+ "K10_n10_slope20_effect50": {
+  "spec": {
+   "groups": 10,
+   "perGroup": 10,
+   "tau": 50,
+   "sigma": 100,
+   "effect": 50,
+   "slopeSD": 20
+  },
+  "nsim": 2000,
+  "max": {
+   "reject": 0.5385,
+   "singular": 0.6445,
+   "medianSE": 21.828859746754297,
+   "medianSlopeSD": 26.27741453515035
+  },
+  "bfgs": {
+   "reject": 0.5385,
+   "singular": 0.6425,
+   "medianSE": 21.82886335053027,
+   "medianSlopeSD": 26.2774091364203
+  },
+  "zcp": {
+   "reject": 0.5565,
+   "singular": 0.5015,
+   "medianSE": 21.081595573690365,
+   "medianSlopeSD": 7.669655287179495
+  },
+  "int": {
+   "reject": 0.6865,
+   "singular": 0.02,
+   "medianSE": 19.97258220733758,
+   "medianSlopeSD": 0
+  },
+  "sel": {
+   "reject": 0.559,
+   "singular": 0.0195,
+   "medianSE": 21.038857286673306,
+   "medianSlopeSD": 0
+  },
+  "prior": {
+   "reject": 0.3265,
+   "singular": 0,
+   "medianSE": 25.986225273683637,
+   "medianSlopeSD": 55.17512913455234
+  },
+  "optimizersAgree": 1,
+  "selectionStoppedAt": {
+   "maximal": 0.3555,
+   "zeroCorrelation": 0.143,
+   "interceptsOnly": 0.5015
+  }
+ },
+ "K30_n10_slope20_effect0": {
+  "spec": {
+   "groups": 30,
+   "perGroup": 10,
+   "tau": 50,
+   "sigma": 100,
+   "effect": 0,
+   "slopeSD": 20
+  },
+  "nsim": 2000,
+  "max": {
+   "reject": 0.036,
+   "singular": 0.4535,
+   "medianSE": 12.268220360964051,
+   "medianSlopeSD": 21.877790755954393
+  },
+  "bfgs": {
+   "reject": 0.036,
+   "singular": 0.453,
+   "medianSE": 12.26823079878434,
+   "medianSlopeSD": 21.877831261705794
+  },
+  "zcp": {
+   "reject": 0.037,
+   "singular": 0.3905,
+   "medianSE": 12.149200584730583,
+   "medianSlopeSD": 18.76940472277533
+  },
+  "int": {
+   "reject": 0.0565,
+   "singular": 0,
+   "medianSE": 11.5811906256384,
+   "medianSlopeSD": 0
+  },
+  "sel": {
+   "reject": 0.037,
+   "singular": 0,
+   "medianSE": 12.149200640094419,
+   "medianSlopeSD": 18.76940708926341
+  },
+  "prior": {
+   "reject": 0.021,
+   "singular": 0,
+   "medianSE": 13.440253136607678,
+   "medianSlopeSD": 39.37535510184418
+  },
+  "optimizersAgree": 1,
+  "selectionStoppedAt": {
+   "maximal": 0.5465,
+   "zeroCorrelation": 0.064,
+   "interceptsOnly": 0.3895
+  }
+ },
+ "K30_n10_slope50_effect0": {
+  "spec": {
+   "groups": 30,
+   "perGroup": 10,
+   "tau": 50,
+   "sigma": 100,
+   "effect": 0,
+   "slopeSD": 50
+  },
+  "nsim": 2000,
+  "max": {
+   "reject": 0.0445,
+   "singular": 0.097,
+   "medianSE": 14.563858496296803,
+   "medianSlopeSD": 48.981698629607145
+  },
+  "bfgs": {
+   "reject": 0.0445,
+   "singular": 0.096,
+   "medianSE": 14.563851728400074,
+   "medianSlopeSD": 48.98168594496585
+  },
+  "zcp": {
+   "reject": 0.0445,
+   "singular": 0.066,
+   "medianSE": 14.555198483946516,
+   "medianSlopeSD": 48.96443147887804
+  },
+  "int": {
+   "reject": 0.1005,
+   "singular": 0,
+   "medianSE": 11.898895393907525,
+   "medianSlopeSD": 0
+  },
+  "sel": {
+   "reject": 0.0445,
+   "singular": 0,
+   "medianSE": 14.555198376289987,
+   "medianSlopeSD": 48.96443210856809
+  },
+  "prior": {
+   "reject": 0.0265,
+   "singular": 0,
+   "medianSE": 15.477837523651818,
+   "medianSlopeSD": 57.52579147382057
+  },
+  "optimizersAgree": 1,
+  "selectionStoppedAt": {
+   "maximal": 0.903,
+   "zeroCorrelation": 0.031,
+   "interceptsOnly": 0.066
+  }
+ },
+ "K30_n10_slope50_effect30": {
+  "spec": {
+   "groups": 30,
+   "perGroup": 10,
+   "tau": 50,
+   "sigma": 100,
+   "effect": 30,
+   "slopeSD": 50
+  },
+  "nsim": 2000,
+  "max": {
+   "reject": 0.515,
+   "singular": 0.097,
+   "medianSE": 14.563858496296803,
+   "medianSlopeSD": 48.98169139172227
+  },
+  "bfgs": {
+   "reject": 0.515,
+   "singular": 0.096,
+   "medianSE": 14.563851730223192,
+   "medianSlopeSD": 48.98168591954888
+  },
+  "zcp": {
+   "reject": 0.5165,
+   "singular": 0.066,
+   "medianSE": 14.555198483946516,
+   "medianSlopeSD": 48.96443147887804
+  },
+  "int": {
+   "reject": 0.68,
+   "singular": 0,
+   "medianSE": 11.898895393907523,
+   "medianSlopeSD": 0
+  },
+  "sel": {
+   "reject": 0.5165,
+   "singular": 0,
+   "medianSE": 14.55519875732162,
+   "medianSlopeSD": 48.96442867372271
+  },
+  "prior": {
+   "reject": 0.457,
+   "singular": 0,
+   "medianSE": 15.477836926307724,
+   "medianSlopeSD": 57.52579009770003
+  },
+  "optimizersAgree": 1,
+  "selectionStoppedAt": {
+   "maximal": 0.903,
+   "zeroCorrelation": 0.031,
+   "interceptsOnly": 0.066
+  }
+ }
+}

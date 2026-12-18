@@ -1,0 +1,273 @@
+---
+description: How lme4 fits a linear mixed model - the relative covariance factor, penalized least squares, and the profiled deviance or REML criterion minimized over a handful of covariance parameters - explained step by step with a live demo.
+status: draft
+updated: 2026-12-18
+---
+import ProfiledDevianceDemo from '../../../components/demos/estimation/ProfiledDevianceDemo.tsx';
+
+<TLDR>
+lme4 never searches over all the parameters of a mixed model at once. It describes the random effects by a few
+**covariance parameters θ** (one per random-effect SD and correlation, on a relative scale). For any value of θ, the
+fixed effects, the predicted random effects and the residual SD follow in closed form from a **penalized least-squares**
+problem. What is left is a criterion in θ alone, the **profiled deviance** (ML) or **REML criterion**, which an
+optimizer minimizes. Everything the fitting software reports, including convergence warnings and singular fits, is
+about this low-dimensional search.
+</TLDR>
+
+## Intuition
+
+A random-intercept model, `y ~ 1 + (1 | g)`, has three parameters: the intercept β, the between-group SD τ and the
+residual SD σ. lme4 rewrites the SDs as σ and a ratio, θ = τ/σ, and fits the model in three nested steps
+<Cite id="bates2015" />:
+
+1. **Fix θ.** If you knew how much groups differ relative to the noise, estimating everything else would be a
+   regression problem: find the intercept and one deviation per group that fit the data, with a penalty that pulls
+   the deviations toward zero. A small θ makes the penalty strong (groups barely allowed to differ, close to complete
+   pooling), a large θ makes it weak (each group close to its own mean, no pooling). This is **penalized least
+   squares**: a ridge regression with an exact, fast solution. Its group deviations are the
+   [conditional modes](../blups/), the values the [shrinkage](../../foundations/shrinkage/) page shows.
+2. **Profile out σ.** Given that solution, the best residual variance is the penalized residual sum of squares
+   divided by the number of observations (ML) or by the observations minus fixed effects (REML).
+3. **Search over θ.** What remains is one number for each θ: how well the model with that θ explains the data, with
+   the fit term rewarding a larger θ (groups get closer to their own means, residuals shrink) and a complexity term,
+   a log-determinant, penalizing it. An optimizer finds the θ where the sum is smallest.
+
+The demo draws this criterion for one simulated dataset. Every point on the curve is a full penalized least-squares
+fit.
+
+<Demo
+  title="The profiled criterion of a one-parameter model"
+  todo="Move Chosen θ from 0 to 2 and watch the right panel go from complete pooling to nearly no pooling, while the total criterion on the left goes down and up again. Then set True between-group SD τ to 0 and press New dataset a few times."
+  insight="For each θ, the fixed effects and the predicted group effects come from a penalized least-squares fit; the optimizer only has to find the θ where the fit term and the complexity term balance. When the fit gained by letting groups differ never pays for the complexity, the minimum sits at θ = 0: a singular fit."
+  caption="Simulated data: K groups × n observations, y = 500 + group intercept (SD τ) + noise (SD 100). Model y ~ 1 + (1 | g), with θ = τ/σ. Left: the criterion and its components, each drawn as its change from θ = 0; the total is the sum of the dashed curves. Right: the group means and the conditional modes β̂ + b̂ given the chosen θ. All values are computed in your browser by the site's fitter, which follows lme4's formulation and agrees with lme4 to 1e-6 on reference datasets."
+>
+  <ProfiledDevianceDemo client:visible />
+</Demo>
+
+**What to look for.**
+
+- **The two forces.** The complexity term, log|L|², rises as θ grows: each group's deviation becomes a free-er
+  parameter. The fit term falls, steeply at first and then more slowly, as the conditional modes move from the grand
+  mean to the group means. With REML a third term, log|RX|², reflects how precisely the fixed effects are estimated
+  at that θ (it is what [REML adds to ML](../ml-reml/)).
+- **Where the minimum lies.** With few groups, few observations per group or a small τ, the fit term gains little,
+  and the curve rises from θ = 0: the estimate is exactly zero, a [singular fit](../singular-fits/). Nothing has gone
+  wrong numerically; the data simply favour no between-group variance.
+- **Flat curves.** With few groups the curve is shallow around its minimum: many values of θ fit almost equally
+  well. That shallowness is the uncertainty of the variance estimate, and it is also why optimizers can stop in
+  slightly different places on harder models ([optimizers](../optimizers/), [convergence warnings](../convergence/)).
+- **Why fitting time depends on θ, not on n.** A model with by-participant and by-item intercepts and slopes and their
+  correlations has six θ parameters, however many thousands of trials there are. Each evaluation of the criterion is
+  a sparse matrix factorization, which grows with the data; the search itself grows with the number of θ.
+
+<TheMath>
+**The model.** lme4 writes the linear mixed model as
+
+$$
+\mathbf y = \mathbf X\boldsymbol\beta + \mathbf Z\mathbf b + \boldsymbol\varepsilon,
+\qquad \mathbf b = \boldsymbol\Lambda_\theta\,\mathbf u,
+\qquad \mathbf u \sim \mathcal N(\mathbf 0, \sigma^2\mathbf I_q),
+\qquad \boldsymbol\varepsilon \sim \mathcal N(\mathbf 0, \sigma^2\mathbf I_n),
+$$
+
+so $\operatorname{Var}(\mathbf b) = \sigma^2 \boldsymbol\Lambda_\theta \boldsymbol\Lambda_\theta^\top$. The **relative covariance
+factor** $\boldsymbol\Lambda_\theta$ is block diagonal: for a term such as `(1 + c | subj)` it repeats one lower-triangular
+$k \times k$ block $\mathbf T$ for every participant, and θ holds the $k(k+1)/2$ elements of $\mathbf T$ (3 for an
+intercept and a slope). The diagonal elements are bounded below by 0; the others are free. The covariance matrix of
+the term is $\sigma^2 \mathbf T \mathbf T^\top$, so the SDs and correlations that `VarCorr()` reports are functions of θ and
+σ. For `(1 | g)`, θ is simply τ/σ.
+
+**Penalized least squares.** For a given θ, the conditional modes $\tilde{\mathbf u}$ and the estimates
+$\hat{\boldsymbol\beta}$ solve
+
+$$
+\min_{\boldsymbol\beta,\,\mathbf u}\; r^2(\boldsymbol\beta, \mathbf u) =
+\big\lVert \mathbf y - \mathbf X\boldsymbol\beta - \mathbf Z\boldsymbol\Lambda_\theta \mathbf u \big\rVert^2 + \lVert \mathbf u \rVert^2 .
+$$
+
+The penalty $\lVert\mathbf u\rVert^2$ comes from the normal distribution of $\mathbf u$; these are Henderson's mixed-model
+equations in another parametrization. They are solved with the Cholesky factor
+
+$$
+\mathbf L_\theta \mathbf L_\theta^\top = \boldsymbol\Lambda_\theta^\top \mathbf Z^\top \mathbf Z \boldsymbol\Lambda_\theta + \mathbf I_q ,
+$$
+
+then $\mathbf R_{ZX} = \mathbf L_\theta^{-1}\boldsymbol\Lambda_\theta^\top \mathbf Z^\top \mathbf X$ and the Cholesky factor
+$\mathbf R_X \mathbf R_X^\top = \mathbf X^\top\mathbf X - \mathbf R_{ZX}^\top \mathbf R_{ZX}$ for the fixed effects. lme4 stores
+$\mathbf Z$ as a sparse matrix and uses a sparse Cholesky factorization (CHOLMOD) whose fill-reducing ordering is
+computed once, before the optimization. Let $r^2_\theta$ be the minimum, the penalized residual sum of squares.
+
+**The profiled criteria.** Plugging $\hat{\boldsymbol\beta}(\theta)$ and $\hat\sigma^2$ into the log-likelihood leaves a
+function of θ alone. With $n$ observations and $p$ fixed effects,
+
+$$
+d_{\text{ML}}(\theta) = \log|\mathbf L_\theta|^2 + n\Big(1 + \log\frac{2\pi r^2_\theta}{n}\Big),
+\qquad \hat\sigma^2 = \frac{r^2_\theta}{n},
+$$
+
+$$
+d_{\text{REML}}(\theta) = \log|\mathbf L_\theta|^2 + \log|\mathbf R_X|^2 + (n-p)\Big(1 + \log\frac{2\pi r^2_\theta}{n-p}\Big),
+\qquad \hat\sigma^2 = \frac{r^2_\theta}{n-p}.
+$$
+
+$d_{\text{ML}}$ is −2 times the maximized log-likelihood for that θ. At the optimum, `deviance()` returns $d_{\text{ML}}$ of an ML
+fit and `REMLcrit()` returns $d_{\text{REML}}$ of a REML fit (both equal `-2 * logLik()` of their fit). The term $\log|\mathbf L_\theta|^2$ is the complexity penalty of the demo: for `(1 | g)`,
+$\mathbf L_\theta\mathbf L_\theta^\top$ is diagonal with entries $n_j\theta^2 + 1$, so $\log|\mathbf L_\theta|^2 = \sum_j \log(n_j\theta^2 + 1)$,
+which grows with θ and with the size of the groups.
+
+**After the optimizer.** lme4 minimizes $d(\theta)$ with a derivative-free optimizer under the bounds on θ (by default
+`nloptwrap`, NLopt's BOBYQA, for `lmer`; see [optimizers](../optimizers/)). When the result lies on a bound it checks
+whether a small step off the bound lowers the criterion and, if so, restarts the optimizer (`restart_edge`). It then computes the gradient and
+Hessian of $d$ with respect to θ by finite differences (`calc.derivs`) for the [convergence checks](../convergence/),
+flags a [singular fit](../singular-fits/) if a bounded element of θ is below `1e-4`, and computes the standard errors of
+$\hat{\boldsymbol\beta}$ from $\hat\sigma^2 (\mathbf R_X\mathbf R_X^\top)^{-1}$, treating θ as known.
+</TheMath>
+
+<Choosing>
+- **Assumes:** a linear mixed model with normal random effects and residuals, independent residuals with constant
+  variance, and random effects defined by grouping factors. The profiling trick needs the response to be Gaussian;
+  for GLMMs, lme4's `glmer` adds an inner iteration (penalized iteratively reweighted least squares) and the
+  [Laplace approximation](../../beyond-gaussian/glmm-estimation/), and optimizes over β as well.
+- **Use it when:** you fit models with crossed or nested random effects and many observations: the sparse
+  formulation makes lme4 fast where the number of random effects is large.
+- **It struggles when:** there are many θ parameters relative to the information in the data (maximal models with
+  several slopes and few participants or items): the criterion is flat in some directions, and the optimizer may stop
+  short of the minimum or land on a bound.
+- **Alternatives:** nlme (`lme`) combines EM iterations with Newton-type optimization and supports residual correlation
+  structures; glmmTMB integrates out the random effects with automatic differentiation and optimizes all parameters
+  jointly; MixedModels.jl (Julia) uses lme4's formulation; Bayesian samplers (brms, bambi) explore the posterior instead
+  of searching for a minimum. All give the same estimates for well-identified Gaussian models.
+</Choosing>
+
+<Decisions>
+| Decision | Recommended default | Trade-off |
+|---|---|---|
+| Criterion | REML for reporting and t/F tests; ML to compare fixed effects ([ML vs REML](../ml-reml/)) | REML corrects the variance components for the fixed effects; its likelihoods are not comparable across fixed effects |
+| Optimizer | lme4's default (`nloptwrap`); compare several with `allFit()` if a warning appears | Different optimizers stop at slightly different points on flat criteria; see [optimizers](../optimizers/) |
+| Starting values | lme4's default (θ = 1 on the diagonal, 0 off it) | Starting from a previous fit (`start =`) speeds up refits of simulated data, but rarely changes the optimum |
+| Derivative checks | Keep `calc.derivs = TRUE` | Switching them off saves time on very large models, and also removes the gradient-based convergence warnings |
+</Decisions>
+
+<Pitfalls>
+- **Reading θ as an SD.** θ is relative to σ and, for terms with several effects, an element of a Cholesky factor.
+  Report SDs and correlations from `VarCorr()`, not `getME(fit, "theta")`.
+- **Treating the conditional modes as parameters.** They are computed from θ and the data at each step, not estimated
+  as free parameters; that is why a model with 10,000 participants has no more parameters than one with 10. See
+  [conditional modes](../blups/).
+- **Expecting a variance estimate to be "found" by the data alone.** The minimum depends on a balance between fit and
+  complexity; a criterion that is flat in θ means the data say little about that variance, whatever estimate is
+  printed.
+- **Thinking standard errors include the uncertainty of θ.** The fixed-effect standard errors treat θ as known; the
+  Satterthwaite and Kenward–Roger corrections ([p-values](../../inference/satterthwaite-kr/)) adjust the degrees of
+  freedom, and Kenward–Roger also the standard errors, for that uncertainty.
+</Pitfalls>
+
+<Pitfalls title="What the warning means">
+- **`boundary (singular) fit: see help('isSingular')`** — the minimum of the criterion lies on a bound of θ: a
+  variance at zero or a correlation at ±1. See [singular fits](../singular-fits/).
+- **`Model failed to converge with max|grad| = … (tol = 0.002, component 1)`** — the finite-difference gradient of the
+  criterion at the point where the optimizer stopped is not close enough to zero. See
+  [convergence warnings](../convergence/).
+</Pitfalls>
+
+## Code
+
+The demo's computation by hand: the penalized least-squares step and the profiled REML criterion of
+`y ~ 1 + (1 | g)` for any θ, minimized and checked against lme4. In R, lme4 exposes the same steps as functions.
+The random draws differ between NumPy and R, so the two tabs give different numbers.
+
+<CodeTabs>
+
+```python
+import numpy as np
+import polars as pl
+from scipy.optimize import minimize_scalar
+from pymer4.models import lmer
+
+# Simulate: 8 groups x 6 observations, between-group SD 40, residual SD 100
+rng = np.random.default_rng(2)
+n_groups, n_per_group, tau, sigma = 8, 6, 40, 100
+g = np.repeat(np.arange(n_groups), n_per_group)
+y = 500 + rng.normal(0, tau, n_groups)[g] + rng.normal(0, sigma, g.size)
+
+X = np.ones((y.size, 1))                       # fixed effects: intercept
+Z = (g[:, None] == np.arange(n_groups)).astype(float)   # random effects: one column per group
+n, p = X.shape
+q = Z.shape[1]
+
+def reml_criterion(theta):
+    """Profiled REML criterion of y ~ 1 + (1 | g) at theta = tau / sigma (lme4's formulation)."""
+    ZL = Z * theta                              # Z Lambda, with Lambda = theta * I
+    # Penalized least squares: minimize |y - X beta - Z Lambda u|^2 + |u|^2 over beta and u
+    A = np.block([[ZL.T @ ZL + np.eye(q), ZL.T @ X], [X.T @ ZL, X.T @ X]])
+    sol = np.linalg.solve(A, np.concatenate([ZL.T @ y, X.T @ y]))
+    u, beta = sol[:q], sol[q:]
+    pwrss = np.sum((y - X @ beta - ZL @ u) ** 2) + np.sum(u**2)   # penalized residual sum of squares
+    L = np.linalg.cholesky(ZL.T @ ZL + np.eye(q))                  # L L' = Lambda' Z' Z Lambda + I
+    RZX = np.linalg.solve(L, ZL.T @ X)
+    RX = np.linalg.cholesky(X.T @ X - RZX.T @ RZX)                 # RX RX' = X'V⁻¹X (times sigma²)
+    logdet_L = 2 * np.sum(np.log(np.diag(L)))
+    logdet_RX = 2 * np.sum(np.log(np.diag(RX)))
+    return logdet_L + logdet_RX + (n - p) * (1 + np.log(2 * np.pi * pwrss / (n - p)))
+
+grid = np.linspace(0, 2, 11)
+print(np.round([reml_criterion(t) for t in grid], 2))          # the curve of the demo
+opt = minimize_scalar(reml_criterion, bounds=(0, 10), method="bounded")
+print(f"theta-hat = {opt.x:.4f}, REML criterion = {opt.fun:.4f}")
+
+# The same model through lme4: tau-hat / sigma-hat is theta-hat, and the criterion matches
+df = pl.DataFrame({"y": y, "g": [f"g{j}" for j in g]})
+model = lmer("y ~ 1 + (1 | g)", data=df)
+model.fit()
+sds = model.ranef_var["estimate"].to_list()                  # [tau-hat, sigma-hat]
+print(f"lme4: theta-hat = {sds[0] / sds[1]:.4f}, REML criterion = {-2 * model.result_fit_stats['logLik'][0]:.4f}")
+```
+
+```r
+library(lme4)
+
+# Simulate: 8 groups x 6 observations, between-group SD 40, residual SD 100
+set.seed(4)
+n_groups <- 8; n_per_group <- 6; tau <- 40; sigma <- 100
+d <- data.frame(g = factor(rep(1:n_groups, each = n_per_group)))
+d$y <- 500 + rnorm(n_groups, 0, tau)[d$g] + rnorm(nrow(d), 0, sigma)
+
+# lmer() in four steps: model matrices, a deviance function of theta, the optimizer, the result
+lf <- lFormula(y ~ 1 + (1 | g), data = d)          # X, Z, Lambda(theta) and the bounds on theta
+devfun <- do.call(mkLmerDevfun, lf)                # profiled REML criterion as a function of theta
+grid <- seq(0, 2, by = 0.2)
+round(sapply(grid, devfun), 2)                     # the curve of the demo
+opt <- optimizeLmer(devfun)                        # nloptwrap (NLopt's BOBYQA), starting at theta = 1
+c(theta = opt$par, criterion = opt$fval)
+fit <- mkMerMod(environment(devfun), opt, lf$reTrms, fr = lf$fr)
+
+# Identical to the one-step call
+fit2 <- lmer(y ~ 1 + (1 | g), data = d)
+c(theta = getME(fit2, "theta"), criterion = REMLcrit(fit2))
+VarCorr(fit2)
+```
+
+</CodeTabs>
+
+In our runs, the hand-written criterion and lme4 agreed to every printed digit: θ̂ = 0.6176 and a REML criterion of
+576.38 in the Python run, θ̂ = 0.6512 and 568.18 in the R run (where lme4 estimated τ̂ = 58.0 and σ̂ = 89.1, so
+τ̂/σ̂ = θ̂).
+
+<Reporting>
+The fitting algorithm is rarely reported beyond the software, but these details belong in a methods section:
+
+> *"Models were fitted by REML with lme4 (version …; <Cite id="bates2015" />) through pymer4 (version …), with lme4's
+> default optimizer. No convergence warnings or singular fits occurred."*
+
+If the optimizer or its settings were changed, or warnings occurred, say which and what you did about them (see
+[convergence warnings](../convergence/) and [singular fits](../singular-fits/)).
+</Reporting>
+
+<References
+  ids={['bates2015', 'laird1982', 'harville1977']}
+  notes={{
+    bates2015: 'The description of lme4: relative covariance factor, penalized least squares, sparse Cholesky and the profiled deviance and REML criterion. Sections 3 and 5 are the source of this page.',
+    laird1982: 'The general linear mixed model for longitudinal data, in the matrix form that lme4 builds on.',
+    harville1977: 'The classic review of ML and REML estimation of variance components.',
+  }}
+/>

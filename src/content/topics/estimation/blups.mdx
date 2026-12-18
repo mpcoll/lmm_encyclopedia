@@ -1,0 +1,206 @@
+---
+description: Conditional modes (BLUPs) of a mixed model - the predicted random effect of each participant or item - how they are shrunk, how uncertain they are, why their spread is not the variance component, and why they should not be used as data in a second analysis.
+status: draft
+updated: 2026-12-18
+---
+import BlupsDemo from '../../../components/demos/estimation/BlupsDemo.tsx';
+
+<TLDR>
+The <Term id="blup">conditional modes</Term> (often called BLUPs) are a mixed model's best guesses of each participant's
+or item's own deviation, given the data and the estimated variances. They are not parameters of the model and not
+estimates in the usual sense: they are **predictions**, pulled toward zero by [shrinkage](../../foundations/shrinkage/),
+most strongly for the units with the least data, and each comes with a conditional variance. Two consequences: the
+spread of the conditional modes is smaller than the estimated between-unit SD, so never use their variance as the
+variance component; and using them as data in a second analysis (correlating them with a questionnaire score,
+t-testing them between groups) understates uncertainty and biases effects toward zero. Put the second variable in the
+model instead.
+</TLDR>
+
+## Intuition
+
+A mixed model with by-participant intercepts estimates three things from the data: the average, the between-participant
+SD τ and the residual SD σ. Each participant's own deviation $b_j$ is not among them; it is a random variable the
+model integrates over. Once the model is fitted, you can ask what $b_j$ probably is for participant *j*, given their
+data and the estimated τ and σ. The answer, the mode (and, for linear mixed models, the mean) of its conditional
+distribution, is the **conditional mode** $\hat b_j$, and the spread of that distribution is its **conditional variance**.
+
+The conditional mode is a compromise between the participant's own mean and the overall mean, weighted by how much
+each can be trusted (the [partial pooling](../../foundations/pooling/) compromise). A participant with 2 trials gets
+pulled most of the way to the average; one with 40 trials keeps most of their own mean. That is why conditional modes
+predict the true effects better, on average, than the raw means do, and also why they are a biased, shrunken picture
+of how much people differ.
+
+<Demo
+  title="Conditional modes, raw means and the truth"
+  todo="Compare the open circles (raw means) and the filled dots (conditional modes) for participants with few and with many trials. Then compare the SDs in the table, press New sample of participants a few times, and set True between-participant SD to 0."
+  insight="Conditional modes are shrunk toward zero, most for participants with few trials, and their spread is smaller than the estimated between-participant SD, while the raw means are too spread out. Only the variance component estimates how much participants differ; the conditional modes are predictions with their own uncertainty."
+  caption="24 simulated participants with 2 to the chosen maximum number of trials (evenly spaced). True model: RT = 500 + participant intercept (SD as set) + trial noise (SD 100 ms). Model y ~ 1 + (1 | subj), fitted by REML in your browser. Bars are ±1.96 conditional SDs, computed as lme4's condVar: 1 / (n_j / σ̂² + 1 / τ̂²). The last row of the table is the identity that links the two: the variance component is close to the mean squared conditional mode plus the mean conditional variance."
+>
+  <BlupsDemo client:visible />
+</Demo>
+
+**What to look for.**
+
+- **Shrinkage depends on the data per participant.** The dashed lines from raw means to conditional modes are long
+  on the left (2–10 trials) and short on the right. The conditional SDs follow the same pattern.
+- **Three different spreads.** The raw means are too spread out, because each contains trial noise. The conditional
+  modes are too narrow, because they have been shrunk. The variance component τ̂ sits in between, and is the only
+  one of the three that estimates the SD of the true effects. The missing spread of the conditional modes is their
+  conditional variance: τ̂² ≈ mean(b̂²) + mean(conditional variance), the last row of the table.
+- **When τ̂ = 0.** With a true SD of 0 (or a singular fit), every conditional mode is exactly 0: the model has
+  decided that participants do not differ and predicts the average for everyone.
+
+<TheMath>
+For a linear mixed model with $\mathbf b = \boldsymbol\Lambda_\theta\mathbf u$ ([how lme4 fits](../how-lme4-fits/)), the
+conditional distribution of the random effects given the data, at the estimates, is normal:
+
+$$
+\mathbf b \mid \mathbf y \;\sim\; \mathcal N\!\Big(\hat{\mathbf b},\;\; \hat\sigma^2\, \boldsymbol\Lambda_{\hat\theta}\,(\mathbf L_{\hat\theta}\mathbf L_{\hat\theta}^\top)^{-1}\boldsymbol\Lambda_{\hat\theta}^\top\Big),
+\qquad \hat{\mathbf b} = \boldsymbol\Lambda_{\hat\theta}\tilde{\mathbf u},
+$$
+
+where $\tilde{\mathbf u}$ is the solution of the penalized least-squares problem. The mean and mode coincide, hence
+"conditional mode" (lme4's term, which carries over to GLMMs, where they differ). The covariance is what
+`ranef(fit, condVar = TRUE)` returns; it treats $\hat{\boldsymbol\beta}$, $\hat\theta$ and $\hat\sigma$ as known.
+
+**Random intercepts.** With $n_j$ observations in group $j$ and group mean $\bar y_j$,
+
+$$
+\hat b_j = w_j\,(\bar y_j - \hat\beta_0),
+\qquad w_j = \frac{\hat\tau^2}{\hat\tau^2 + \hat\sigma^2/n_j},
+\qquad \operatorname{Var}(b_j \mid \mathbf y) = \Big(\frac{n_j}{\hat\sigma^2} + \frac{1}{\hat\tau^2}\Big)^{-1} = w_j\,\frac{\hat\sigma^2}{n_j}.
+$$
+
+**Why their spread is too small.** By the law of total variance, $\operatorname{Var}(b_j) = \operatorname{Var}(\operatorname E[b_j\mid\mathbf y]) + \operatorname E[\operatorname{Var}(b_j\mid\mathbf y)]$: the
+true variance τ² splits into the variance of the conditional modes and the average conditional variance. In a
+balanced design, $\operatorname{Var}(\hat b_j) = w^2(\tau^2 + \sigma^2/n) = w\,\tau^2$: the conditional modes are less spread out
+than the true effects by the factor $w$. For ML fits the
+identity $\hat\tau^2 = \frac1K\sum_j(\hat b_j^2 + \operatorname{Var}(b_j\mid\mathbf y))$ holds exactly at the optimum (it is the fixed
+point of the EM algorithm); for REML it holds approximately, as the demo's table shows.
+
+**Why "BLUP".** With known variances, $\hat{\mathbf b}$ is the best linear unbiased predictor: among linear functions of
+the data whose expected value equals that of $\mathbf b$, it has the smallest mean squared prediction error
+<Cite id="robinson1991" />. "Unbiased" is in this averaged sense, over the distribution of $\mathbf b$; given a
+particular participant's true effect, $\hat b_j$ is biased toward zero. With estimated variances, the predictors are
+sometimes called empirical BLUPs.
+</TheMath>
+
+<Choosing>
+- **Use conditional modes for:** describing individual participants or items in a plot (a caterpillar plot with
+  conditional SDs), predicting a known participant's future performance, [checking the random effects](../../diagnostics/random-effect-diagnostics/)
+  for outliers or non-normality, and showing [shrinkage](../../foundations/shrinkage/).
+- **Do not use them as:** an estimate of the variance component (use `VarCorr()`), data for a second-stage
+  analysis (correlations, t tests, regressions on the conditional modes), or measurements of individual differences
+  without their uncertainty.
+- **Instead of a second-stage analysis:** add the participant-level variable to the model (as a fixed effect, or as an
+  interaction with the within-participant predictor whose slopes you wanted to correlate); for correlations between
+  two outcomes, fit a [multivariate mixed model](../../beyond-gaussian/multivariate-models/); in a Bayesian model,
+  carry the posterior draws of each $b_j$ into the second analysis <Cite id="hadfield2010" />.
+</Choosing>
+
+<Decisions>
+| Decision | Recommended default | Trade-off |
+|---|---|---|
+| Reporting individual differences | The SD (and correlations) of the random effects from `VarCorr()`, with a confidence interval | Conditional modes alone understate the spread; raw means overstate it |
+| Plotting participants | Conditional modes with ±1.96 conditional SDs, sorted (caterpillar plot) | The conditional SDs treat β̂ and θ̂ as known, so the bars are slightly too narrow |
+| Relating individual effects to a covariate | Put the covariate in the model (main effect or cross-level interaction) | Needs a model per question, but uses the full uncertainty and no shrinkage bias |
+| Conditional modes from a singular fit | Do not interpret them | With an SD at 0, they are all 0 (or perfectly correlated) by construction |
+</Decisions>
+
+<Pitfalls>
+- **Computing "the between-participant SD" as the SD of the conditional modes.** It is too small, by an amount that
+  depends on how much data each participant has; in our two runs of the code below, by 13% and 19%.
+- **Correlating conditional modes with a questionnaire, or t-testing them between groups.** The conditional modes are
+  shrunk by different amounts for different participants, so relationships with other variables are distorted
+  (attenuated toward zero in balanced designs, distorted unpredictably in unbalanced ones), and the second analysis
+  treats them as exact measurements, so its standard errors are too small <Cite id="hadfield2010" />. Model the
+  relationship directly.
+- **Comparing conditional modes from different models or datasets.** Each is shrunk toward its own model's mean by its
+  own model's variances; they are not on a common scale.
+- **Selecting "responders" by their conditional mode.** The participants with the most extreme raw effects are the
+  ones with the least data; conditional modes partly correct this, but a ranking without the conditional SDs is
+  overconfident.
+</Pitfalls>
+
+## Code
+
+Fit a random-intercept model to participants with very different numbers of trials, and compare three spreads: the
+variance component, the conditional modes and the raw means. pymer4 returns the conditional modes in `model.ranef`;
+for this model their conditional SDs follow from the formula above (in R, `as.data.frame(ranef(fit))` gives them
+directly as `condsd`).
+
+<CodeTabs>
+
+```python
+import numpy as np
+import polars as pl
+from pymer4.models import lmer
+
+# 24 participants with 2 to 40 trials each; true between-participant SD 40 ms, trial SD 100 ms
+rng = np.random.default_rng(3)
+n_trials = np.round(np.linspace(2, 40, 24)).astype(int)
+true_u = rng.normal(0, 40, n_trials.size)
+subj = np.repeat(np.arange(n_trials.size), n_trials)
+rt = 500 + true_u[subj] + rng.normal(0, 100, subj.size)
+df = pl.DataFrame({"rt": rt, "subj": [f"p{s:02d}" for s in subj]})
+
+model = lmer("rt ~ 1 + (1 | subj)", data=df)
+model.fit()
+tau = model.ranef_var.filter(pl.col("group") == "subj")["estimate"][0]       # the variance component (SD)
+sigma = model.ranef_var.filter(pl.col("group") == "Residual")["estimate"][0]
+blups = model.ranef["(Intercept)"].to_numpy()                                 # conditional modes, one per participant
+cond_sd = np.sqrt(1 / (n_trials / sigma**2 + 1 / tau**2))                    # their conditional SDs (lme4's condVar)
+raw = df.group_by("subj", maintain_order=True).agg(pl.col("rt").mean())["rt"].to_numpy() - model.result_fit["estimate"][0]
+
+print(f"estimated SD (variance component): {tau:.1f}")
+print(f"SD of the conditional modes:       {blups.std(ddof=1):.1f}   (shrunk: not an estimate of tau)")
+print(f"SD of the raw means:               {raw.std(ddof=1):.1f}   (inflated by trial noise)")
+print(f"SD of the true effects:            {true_u.std(ddof=1):.1f}")
+print(pl.DataFrame({"trials": n_trials, "raw": raw.round(1), "blup": blups.round(1), "cond_sd": cond_sd.round(1)}).head(6))
+```
+
+```r
+library(lme4)
+
+# 24 participants with 2 to 40 trials each; true between-participant SD 40 ms, trial SD 100 ms
+set.seed(3)
+n_trials <- round(seq(2, 40, length.out = 24))
+true_u <- rnorm(24, 0, 40)
+d <- data.frame(subj = factor(rep(sprintf("p%02d", 1:24), times = n_trials)))
+d$rt <- 500 + true_u[d$subj] + rnorm(nrow(d), 0, 100)
+
+fit <- lmer(rt ~ 1 + (1 | subj), data = d)
+re <- as.data.frame(ranef(fit))     # conditional modes (condval) and conditional SDs (condsd)
+raw <- tapply(d$rt, d$subj, mean) - fixef(fit)[1]
+
+c(variance_component_sd = attr(VarCorr(fit)$subj, "stddev"),  # the estimate of tau
+  sd_of_conditional_modes = sd(re$condval),                    # shrunk: not an estimate of tau
+  sd_of_raw_means = sd(raw),                                   # inflated by trial noise
+  sd_of_true_effects = sd(true_u))
+head(data.frame(trials = n_trials, raw = round(raw, 1), blup = round(re$condval, 1), cond_sd = round(re$condsd, 1)))
+```
+
+</CodeTabs>
+
+In our Python run, the variance component was 45.6 ms, the SD of the conditional modes 39.7, the SD of the raw means
+55.0, and the SD of the 24 true effects 48.3; in the R run, 36.9, 30.0, 47.4 and 31.6. The participant with 2 trials
+had a raw deviation of 95.4 ms (Python run) and a conditional mode of 28.8 ms, with a conditional SD of 38.1.
+
+<Reporting>
+Report the variance components, not summaries of the conditional modes, as the estimate of individual differences:
+
+> *"Participants differed in their mean response time with an estimated SD of 46 ms (REML; 95% profile CI …). Figure
+> 3 shows each participant's conditional mode with ±1.96 conditional SDs."*
+
+If conditional modes are used for anything beyond description, say how their uncertainty was taken into account.
+</Reporting>
+
+<References
+  ids={['robinson1991', 'hadfield2010', 'bates2015', 'efron1975']}
+  notes={{
+    robinson1991: 'The classic review of BLUP: what "best", "linear" and "unbiased" mean for predicted random effects, with discussion.',
+    hadfield2010: 'Why using BLUPs as data in a second analysis gives anticonservative and biased results, and what to do instead.',
+    bates2015: 'How lme4 computes conditional modes and their conditional variances.',
+    efron1975: 'Shrinkage estimators predict better than raw means: the same logic as conditional modes, shown on baseball batting averages.',
+  }}
+/>
