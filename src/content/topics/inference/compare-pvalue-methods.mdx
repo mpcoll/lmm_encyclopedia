@@ -1,0 +1,368 @@
+---
+description: Wald z, likelihood-ratio, Satterthwaite, Kenward–Roger and parametric-bootstrap tests of a fixed effect compared on the same simulated experiments - false positives against the nominal 5% and power as the number of participants and items shrinks - and how to choose.
+status: draft
+updated: 2026-12-18
+---
+import PvalueArena from '../../../components/demos/inference/PvalueArena.tsx';
+import DecisionGuide from '../../../components/demos/DecisionGuide.tsx';
+
+<TLDR>
+With few participants or items, the two tests that need no extra work, the **Wald z** test (lme4's t value read
+against the normal distribution) and the **likelihood-ratio test** against χ², reject a true null too often: in our
+simulations of participants × items experiments analysed with the maximal model, up to 7.9% and 6.4% of the time
+instead of 5%, and still 5.8% and 5.3% with 24 participants and 32 items. **Satterthwaite** and **Kenward–Roger**
+t tests from the REML fit stayed at or below about 5% in every design; Kenward–Roger was the more conservative when
+many fits were singular. The **parametric bootstrap**, checked on a smaller design, rejected less often than the χ²
+test on the same experiments. The t tests pay for their protection with some power, and with very few participants
+no test has much. For Gaussian mixed models with fewer than a few dozen participants or
+items, use Satterthwaite or Kenward–Roger <Cite id="luke2017" />.
+</TLDR>
+
+## What differs
+
+All the tests below ask the same question of the same model: is the fixed effect of condition zero? They differ in
+the reference distribution they read the statistic against, and in what they need to compute it.
+
+<div class="compare-table">
+
+| <span class="visually-hidden">Property</span> | Wald z | Likelihood-ratio test | Satterthwaite t | Kenward–Roger t | Parametric bootstrap |
+|---|---|---|---|---|---|
+| **Statistic** | estimate / SE | −2 × difference in log-likelihood | estimate / SE | estimate / adjusted SE | the likelihood-ratio statistic |
+| **Reference distribution** | normal (χ² for several coefficients) | χ² with df = coefficients removed | t (F) with approximate denominator df | t (F) with approximate df, F rescaled | simulated from the fitted null model |
+| **Fits** | one (REML) | two (ML) | one (REML) | one (REML) | two (ML), then two per bootstrap sample |
+| **Small-sample correction** | none | none | df | df and a larger standard error | the whole null distribution |
+| **Several coefficients at once** | yes (Wald χ²) | yes | yes (F) | yes (F) | yes |
+| **Generalized models (GLMMs)** | yes (glmer's default) | yes | no | no | yes |
+| **In R** | `summary()` of lme4 + `pnorm`; `car::Anova()` | `anova(m0, m1)` | lmerTest (its default) | `ddf = "Kenward-Roger"` in lmerTest, or pbkrtest | `pbkrtest::PBmodcomp()` |
+| **In pymer4** | from `t_stat` | `compare(m0, m1)` | `fit()` (its default) | `fit(conf_method="kr")` | – |
+| **Speed** | instant | instant | fast | slow with many observations | minutes to hours |
+| **Main risk** | false positives with few units | false positives with few units | slightly conservative at singular fits | more conservative at singular fits; memory with large data | slow; Monte Carlo error in p |
+
+</div>
+
+Kenward–Roger and Satterthwaite give the same answer in balanced designs when the fit is not singular; they differ
+at singular fits, with unbalanced data and with more complex structures ([Satterthwaite and Kenward–Roger](../satterthwaite-kr/)).
+
+## The arena
+
+<Demo
+  title="Four tests of the same simulated experiments"
+  todo="Run the simulation with the defaults (8 participants, 12 items, no true effect). Then set Participants to 4 and run again; then 24 participants and 32 items. Finally set True effect to 40 ms."
+  insight="With few participants or items, the z and χ² tests reject a true null too often while the t tests with small-sample df do not; all four converge as participants and items are added."
+  caption="Each simulated experiment: K participants × M items, every participant sees every item once, condition counterbalanced (each participant and each item contributes to both conditions). True model: y = 500 + participant intercept (SD 60) + item intercept (SD 40) + (true effect + participant slope (SD 50) + item slope (SD 40)) × c + noise (SD 100), c = ±0.5, uncorrelated random effects. The maximal model y ~ c + (1 + c | subj) + (1 + c | item) is fitted by REML for the Wald, Satterthwaite and Kenward–Roger tests; it and the model without c are fitted by ML for the likelihood-ratio test (χ², 1 df). The parametric bootstrap is too slow to run live and is not shown. The intervals around the rates are 95% Wilson intervals for the Monte Carlo uncertainty."
+>
+  <PvalueArena client:visible />
+</Demo>
+
+**What to look for**
+
+We ran the arena's design for nine combinations of participants and items, 1,000 experiments each without an
+effect (the Monte Carlo uncertainty of a rate near 5% is about ±1.4 points). False-positive rates at α = .05, and the
+share of maximal-model fits that were singular:
+
+| Participants × items | Wald z | LRT (ML, χ²) | Satterthwaite t | Kenward–Roger t | Singular fits |
+|---|---|---|---|---|---|
+| 6 × 8 | 4.2% | 3.2% | 1.9% | 0.4% | 88% |
+| 6 × 16 | **7.7%** | 6.3% | 3.8% | 1.6% | 74% |
+| 6 × 32 | **7.9%** | 6.3% | 4.6% | 3.8% | 52% |
+| 12 × 8 | 6.5% | 5.0% | 3.8% | 2.1% | 71% |
+| 12 × 16 | 5.6% | 4.9% | 3.7% | 3.1% | 45% |
+| 12 × 32 | **7.4%** | 6.4% | 5.1% | 5.1% | 21% |
+| 24 × 8 | 5.9% | 4.5% | 3.7% | 2.4% | 50% |
+| 24 × 16 | 5.5% | 5.1% | 4.0% | 3.8% | 15% |
+| 24 × 32 | 5.8% | 5.3% | 5.0% | 5.0% | 2% |
+
+With a true effect of 40 ms (power; 1,000 experiments each):
+
+| Participants × items | Wald z | LRT (ML, χ²) | Satterthwaite t | Kenward–Roger t |
+|---|---|---|---|---|
+| 6 × 8 | 15% | 11% | 6% | 3% |
+| 12 × 16 | 41% | 38% | 32% | 32% |
+| 24 × 32 | 78% | 78% | 76% | 76% |
+
+Compare power only between tests whose false-positive rates in the same design (first table) are similar.
+
+The parametric bootstrap needs two fits per bootstrap sample and was too slow to run on these designs. We compared it
+on a smaller design: K participants × 2 conditions × 10 trials, with the same participant variances and the model
+y ~ c + (1 + c | subj), 2,000 experiments per setting, and the bootstrap (99 samples each) on the first 500 of them:
+
+| Participants | Wald z | LRT (ML, χ²) | Satterthwaite t | Kenward–Roger t | Parametric bootstrap (first 500) | χ² on the same 500 |
+|---|---|---|---|---|---|---|
+| 4 | **8.3%** | 5.7% | 4.0% | 1.1% | 4.0% | 5.2% |
+| 6 | **7.6%** | 6.7% | 4.4% | 2.6% | 3.8% | 5.2% |
+| 8 | **7.6%** | 6.9% | 5.3% | 4.3% | 7.0% | 9.0% |
+| 12 | 6.7% | 6.0% | 4.6% | 4.0% | 3.8% | 5.6% |
+
+With a true effect of 50 ms (2,000 experiments; the bootstrap on the first 300, with Kenward–Roger on the same 300
+for comparison):
+
+| Participants | Wald z | LRT (ML, χ²) | Satterthwaite t | Kenward–Roger t | Parametric bootstrap | Kenward–Roger, same 300 |
+|---|---|---|---|---|---|---|
+| 4 | 35%\* | 29% | 18% | 10% | 14% | 8% |
+| 6 | 46%\* | 41%\* | 30% | 28% | 28% | 29% |
+| 8 | 55%\* | 51%\* | 42% | 40% | 38% | 42% |
+| 12 | 72%\* | 70%\* | 64% | 64% | 58% | 63% |
+
+\* Not comparable: this test rejected too often without an effect in the same design.
+
+With 2,000 experiments the Monte Carlo uncertainty of a rate near 5% is about ±1 point; with 500, about ±2 points.
+
+- **The Wald z test is the most anticonservative.** It exceeded 5% in every design except the smallest, reaching
+  about 8% with 6 participants, and even with 24 participants and 32 items it was at 5.8%. It was largest with few
+  participants and many items (6 × 32: 7.9%; 12 × 32: 7.4%): the uncertainty of the effect then comes mostly from
+  the few participants, and more items do not help.
+- **The likelihood-ratio test is a little better**, but also above 5% with few participants (6.3% with 6
+  participants and 16 or 32 items). It reads the same kind of statistic against an asymptotic χ² distribution.
+- **Satterthwaite and Kenward–Roger stayed at or below about 5%** in every design. Kenward–Roger was the more
+  conservative of the two whenever many fits were singular (0.4% against 1.9% at 6 × 8), and the two were close
+  once few fits were singular (24 × 16, 12 × 32, 24 × 32). In these balanced designs Kenward–Roger's standard error equals the
+  unadjusted one; the difference comes from its smaller df.
+- **Singular fits make every test cautious.** With 6 participants and 8 items, 88% of the maximal fits were
+  singular, and even the Wald test was below 5%. The fits overstated the uncertainty of the effect on average (the
+  mean standard error, 41.6 ms, was larger than the actual spread of the estimates, 36.6 ms), so all p-values grew
+  ([singular fits](../../estimation/singular-fits/)).
+- **Protection costs power.** Where the Wald and likelihood-ratio tests rejected too often, part of their extra power
+  is the same excess. But in the smallest design (6 × 8), where they stayed below 5%, they also found the 40 ms
+  effect more often (15% and 11%, against 6% and 3%): the df corrections came on top of the caution caused by the
+  singular fits. Either way, no method tests this effect well with so few units. With 24 × 32 everything agrees.
+- **The bootstrap sat between χ² and Kenward–Roger.** On the same experiments it rejected less often than the χ²
+  test in all four settings, by 1.2 to 2.0 points, and was close to 5% except in the 500 experiments with 8
+  participants, where every method rejected more often than over all 2,000. With 4 participants it was less
+  conservative than Kenward–Roger (4.0% against 1.2%) and found the effect more often (14% against 8%); from 6
+  participants on, their false-positive rates were similar and the bootstrap found the effect slightly less often
+  (38% against 42% with 8 participants, 58% against 63% with 12). It needed about 200 model fits per experiment,
+  against three for the other four tests together.
+
+### How the arena was computed
+
+Every experiment is simulated from the model in the caption with its own random participants, items and noise, and
+tested by every method on this page. The models are fitted in your browser by the site's own lme4-style fitter
+(checked against lme4 on reference datasets). Satterthwaite's df are computed as lmerTest computes them; the
+Kenward–Roger adjustment as pbkrtest computes it (it matches pbkrtest to better than 0.2% on our reference datasets,
+balanced and unbalanced); the parametric bootstrap follows pbkrtest's `PBmodcomp`. The numbers on this page come from
+the same code (`data/sims/compare-pvalue-methods.sim.ts`); replicate *r* uses seed *r*, so the arena set to one of
+the table's designs reproduces the first experiments of that cell.
+
+### Why these numbers are not a ranking
+
+- **One kind of design.** A two-condition effect that varies between participants and items, with balanced data. In
+  unbalanced designs Satterthwaite and Kenward–Roger part ways (the [demo on their page](../satterthwaite-kr/) shows
+  one dataset where they do), and the standard-error adjustment of Kenward–Roger starts to matter.
+- **The maximal model was always fitted.** In the smallest designs most fits were singular and the fits overstated
+  the uncertainty of the effect on average, which made every test more cautious. A simpler model
+  would change the numbers ([compare random-effects structures](../../specification/compare-random-structures/)).
+- **The simulations follow the models' assumptions.** Normal random effects and residuals, no outliers, no
+  autocorrelation. Violations affect all methods, and the bootstrap simulates from the same assumptions.
+- **Power is only comparable at equal false-positive rates.** A test that rejects too often under the null also
+  looks "powerful" under the alternative.
+
+## Beyond the arena
+
+- **Several coefficients at once.** A factor with three levels, or an interaction, needs an F test (Satterthwaite or
+  Kenward–Roger), a likelihood-ratio test with several df, or a bootstrap; we simulated only single coefficients.
+  See [ANOVA tables](../anova-tables/).
+- **Generalized models.** For logistic and Poisson GLMMs there is no residual variance and no Satterthwaite or
+  Kenward–Roger: the choice is between Wald z, likelihood-ratio tests and the parametric bootstrap, and with few units
+  the bootstrap is the one calibrated to your design ([estimating GLMMs](../../beyond-gaussian/glmm-estimation/)).
+- **Testing variances, not effects.** A test of whether a random-effect variance is zero is a different problem (the
+  null value is on the boundary of the parameter space); see [testing random effects](../testing-random-effects/).
+- **Intervals.** Every test here has a matching interval: Wald intervals, t intervals with Satterthwaite or
+  Kenward–Roger df, profile-likelihood and bootstrap intervals ([confidence intervals](../confidence-intervals/)).
+  Reporting the interval says more than the p-value.
+- **The number of units is the real fix.** No df correction creates information that is not there. With 6
+  participants every test is either anticonservative or nearly powerless; plan the sample instead
+  ([participants vs items](../../simulation/participants-vs-items/)).
+
+## What the literature says
+
+Luke compared these methods by simulation for linear mixed models fitted with lme4 <Cite id="luke2017" />. He found
+that the two most common approaches, likelihood-ratio tests and reading lme4's t values against the normal
+distribution (t-as-z), are somewhat anticonservative, especially with smaller samples, and that Type I error rates
+were closest to .05 for REML fits tested with Kenward–Roger or Satterthwaite df, both of which were acceptable even
+with smaller samples; parametric bootstrapping was also evaluated. Our simulations agree on the direction, and add
+that with the maximal model in very small crossed designs, where most fits are singular, the two t tests can fall
+well below .05.
+
+The methods themselves go back to Satterthwaite's approximation for the df of a combination of variance estimates
+<Cite id="satterthwaite1946" /> and to Kenward and Roger's adjusted covariance matrix and F test
+<Cite id="kenward1997" />; lmerTest <Cite id="kuznetsova2017" /> and pbkrtest <Cite id="halekoh2014" /> made them,
+and the parametric bootstrap, available for lme4 models, whose authors chose not to print p-values at all
+([why lme4 gives no p-values](../why-no-pvalues/)).
+
+## Decision guide
+
+<Demo title="Which test for a fixed effect?" todo="Answer the questions for the effect you want to test." insight="The choice follows from the model family and the number of independent units, not from which p-value is smallest; decide it before seeing the results.">
+  <DecisionGuide
+    client:visible
+    start="q1"
+    nodes={{
+      q1: {
+        q: 'What kind of model is it?',
+        options: [
+          { label: 'Linear mixed model (continuous outcome, lmer)', to: 'q2' },
+          { label: 'Generalized mixed model (binary, counts; glmer)', to: 'q_glmm' },
+        ],
+      },
+      q2: {
+        q: 'How many levels does the smallest grouping factor that the effect varies over have?',
+        help: 'Count participants, items, schools or sites, not observations. For an effect that varies over both participants and items, take the smaller of the two numbers.',
+        options: [
+          { label: 'Fewer than about 10', to: 'r_few' },
+          { label: 'Between about 10 and 40', to: 'q3' },
+          { label: 'More than about 40', to: 'r_many' },
+        ],
+      },
+      q3: {
+        q: 'Is the design balanced (the same number of observations per group and condition), with no missing cells?',
+        options: [
+          { label: 'Yes, or nearly', to: 'r_sat' },
+          { label: 'No, clearly unbalanced', to: 'r_kr' },
+        ],
+      },
+      q_glmm: {
+        q: 'How many levels does the smallest grouping factor have?',
+        options: [
+          { label: 'Few, or you are not sure', to: 'r_glmm_few' },
+          { label: 'Many (several dozen or more)', to: 'r_glmm_many' },
+        ],
+      },
+      r_few: {
+        result: 'Kenward–Roger t or F, or a parametric bootstrap',
+        href: '../satterthwaite-kr/',
+        body: 'Fit by REML and test with Kenward–Roger, or compare ML fits with a parametric bootstrap (pbkrtest::PBmodcomp, at least 1,000 samples). Expect little power: with this few units, a non-significant result says little.',
+        caveats: ['Avoid Wald z and χ² likelihood-ratio tests here: they reject true nulls too often.', 'If the fit is singular, all tests become conservative; report it.'],
+        alternatives: [{ label: 'Bayesian model with informative priors on the variances', href: '../../bayesian/', why: 'uses outside information when the data have little' }],
+      },
+      r_sat: {
+        result: 'Satterthwaite t or F',
+        href: '../satterthwaite-kr/',
+        body: 'Fit by REML and use lmerTest (or pymer4) as it comes: in balanced designs Satterthwaite and Kenward–Roger give almost the same answer, and Satterthwaite is faster.',
+        alternatives: [{ label: 'Kenward–Roger', href: '../satterthwaite-kr/', why: 'the same answer here; choose it if a reviewer expects it' }],
+      },
+      r_kr: {
+        result: 'Kenward–Roger t or F',
+        href: '../satterthwaite-kr/',
+        body: 'With unbalanced data, Kenward–Roger also corrects the standard error for the uncertainty in the variances, which Satterthwaite does not.',
+        caveats: ['With tens of thousands of observations Kenward–Roger can be too slow or run out of memory; Satterthwaite is then the practical choice.'],
+      },
+      r_many: {
+        result: 'Any of them; the choice hardly matters',
+        body: 'With many participants and items, Satterthwaite, Kenward–Roger, Wald and likelihood-ratio tests agree closely (in our simulations with 24 participants and 32 items: 5.0%, 5.0%, 5.8% and 5.3% false positives). Use Satterthwaite (the lmerTest default) for single coefficients and likelihood-ratio or F tests for factors with several levels.',
+      },
+      r_glmm_few: {
+        result: 'Parametric bootstrap',
+        href: '../parametric-bootstrap/',
+        body: 'Compare the models with and without the effect with pbkrtest::PBmodcomp (or bootMer). Wald z p-values from glmer are anticonservative with few units.',
+        caveats: ['It is slow: each bootstrap sample refits both GLMMs.'],
+      },
+      r_glmm_many: {
+        result: 'Likelihood-ratio test',
+        href: '../wald-lrt/',
+        body: 'Compare the models with and without the effect with anova(m0, m1). It is usually preferred to the Wald z p-values in summary(), which rely on the curvature of the likelihood at one point only.',
+      },
+    }}
+  />
+</Demo>
+
+## Reporting
+
+> *"Fixed effects were tested with t tests using Kenward–Roger's approximation to the denominator degrees of freedom,
+> computed from the REML fit with the lmerTest package <Cite id="kuznetsova2017" /> (which calls pbkrtest
+> <Cite id="halekoh2014" />), because the design had only … participants. The effect of condition was … ms, 95% CI […, …],
+> t(…) = …, p = … ."*
+
+Name the method and the software, give the df with the t or F (they show which approximation was used), and say why
+you chose it if the number of units was small. For a parametric bootstrap, give the number of bootstrap samples and
+how many failed to converge.
+
+## Code
+
+Estimate the false-positive rate of each method on your own design: simulate many experiments without an effect and
+count p &lt; .05. Python calls R through pymer4 for every fit (several fits per experiment), so allow about 15 seconds
+per experiment; R is much faster.
+
+<CodeTabs>
+
+```python
+import numpy as np
+import polars as pl
+from scipy.stats import norm
+from pymer4.models import lmer, compare
+
+def simulate_experiment(rng, n_subj=12, n_item=16, beta1=0, sd_subj=(60, 50), sd_item=(40, 40), sigma=100):
+    subj, item = np.meshgrid(np.arange(n_subj), np.arange(n_item), indexing="ij")
+    subj, item = subj.ravel(), item.ravel()
+    c = np.where((subj + item) % 2 == 0, -0.5, 0.5)            # counterbalanced conditions
+    S = rng.normal(0, sd_subj, size=(n_subj, 2))
+    I = rng.normal(0, sd_item, size=(n_item, 2))
+    y = 500 + S[subj, 0] + I[item, 0] + (beta1 + S[subj, 1] + I[item, 1]) * c + rng.normal(0, sigma, c.size)
+    return pl.DataFrame({"y": y, "c": c, "subj": [f"s{s}" for s in subj], "item": [f"i{i}" for i in item]})
+
+def pvalues(df):
+    full = "y ~ c + (1 + c | subj) + (1 + c | item)"
+    m = lmer(full, data=df)
+    m.fit()                                                    # REML, Satterthwaite
+    row = m.result_fit.filter(pl.col("term") == "c")
+    p_sat, t = row["p_value"][0], row["t_stat"][0]
+    m.fit(conf_method="kr")                                    # REML, Kenward-Roger
+    p_kr = m.result_fit.filter(pl.col("term") == "c")["p_value"][0]
+    m1 = lmer(full, data=df, REML=False)
+    m0 = lmer("y ~ 1 + (1 + c | subj) + (1 + c | item)", data=df, REML=False)
+    m1.fit()
+    m0.fit()
+    p_lrt = compare(m0, m1, test="LRT", as_dataframe=True)["Pr(>Chisq)"][1]
+    return {"wald": 2 * norm.sf(abs(t)), "lrt": p_lrt, "satterthwaite": p_sat, "kenward_roger": p_kr}
+
+rng = np.random.default_rng(1)
+n_sim = 100                                                    # several seconds per experiment through R
+p = pl.DataFrame([pvalues(simulate_experiment(rng, n_subj=8, n_item=12)) for _ in range(n_sim)])
+print(p.select((pl.all() < 0.05).mean()))                      # false-positive rate of each method
+```
+
+```r
+library(lme4)
+library(lmerTest)
+
+simulate_experiment <- function(n_subj = 12, n_item = 16, beta1 = 0, sd_subj = c(60, 50), sd_item = c(40, 40), sigma = 100) {
+  d <- expand.grid(subj = 1:n_subj, item = 1:n_item)
+  d$c <- ifelse((d$subj + d$item) %% 2 == 0, -0.5, 0.5)   # counterbalanced conditions
+  S <- cbind(rnorm(n_subj, 0, sd_subj[1]), rnorm(n_subj, 0, sd_subj[2]))
+  I <- cbind(rnorm(n_item, 0, sd_item[1]), rnorm(n_item, 0, sd_item[2]))
+  d$y <- 500 + S[d$subj, 1] + I[d$item, 1] + (beta1 + S[d$subj, 2] + I[d$item, 2]) * d$c + rnorm(nrow(d), 0, sigma)
+  d$subj <- factor(d$subj); d$item <- factor(d$item)
+  d
+}
+
+pvalues <- function(d) {
+  m <- suppressMessages(lmer(y ~ c + (1 + c | subj) + (1 + c | item), data = d))
+  m0 <- suppressMessages(lmer(y ~ 1 + (1 + c | subj) + (1 + c | item), data = d))
+  t <- coef(summary(m))["c", "t value"]
+  c(wald = 2 * pnorm(-abs(t)),
+    lrt = suppressMessages(anova(m0, m))[2, "Pr(>Chisq)"],
+    satterthwaite = coef(summary(m))["c", "Pr(>|t|)"],
+    kenward_roger = coef(summary(m, ddf = "Kenward-Roger"))["c", "Pr(>|t|)"])
+}
+
+set.seed(1)
+n_sim <- 500
+p <- replicate(n_sim, pvalues(simulate_experiment(n_subj = 8, n_item = 12)))
+rowMeans(p < 0.05)   # false-positive rate of each method (true effect 0)
+```
+
+</CodeTabs>
+
+To estimate power, set `beta1` to the smallest effect you care about. To add the parametric bootstrap in R, call
+`PBmodcomp(m, m0, nsim = 1000)$test["PBtest", "p.value"]` from pbkrtest inside `pvalues()`, and expect the loop to take
+hours rather than minutes.
+
+<References
+  ids={['luke2017', 'kuznetsova2017', 'halekoh2014', 'kenward1997', 'satterthwaite1946', 'bates2015']}
+  notes={{
+    luke2017: 'Simulations of Type I error and power for the methods on this page in small crossed designs.',
+    kuznetsova2017: 'lmerTest: Satterthwaite and Kenward–Roger tests for lme4 models.',
+    halekoh2014: 'pbkrtest: the Kenward–Roger approximation and the parametric bootstrap for lme4 models.',
+    kenward1997: 'The Kenward–Roger adjusted covariance matrix and F test.',
+    satterthwaite1946: 'The original approximation for the df of a linear combination of variance estimates.',
+    bates2015: 'lme4, and why it reports no p-values.',
+  }}
+/>

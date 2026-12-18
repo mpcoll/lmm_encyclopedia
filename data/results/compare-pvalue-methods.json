@@ -1,0 +1,2450 @@
+{
+ "crossed_null_6x8": {
+  "spec": {
+   "nSubj": 6,
+   "nItem": 8,
+   "reps": 1,
+   "layout": "within",
+   "beta": [
+    500,
+    0
+   ],
+   "subj": {
+    "int": 60,
+    "slope": 50,
+    "cor": 0
+   },
+   "item": {
+    "int": 40,
+    "slope": 40,
+    "cor": 0
+   },
+   "sigma": 100
+  },
+  "formulas": {
+   "full": "y ~ c + (1 + c | subj) + (1 + c | item)",
+   "reduced": "y ~ 1 + (1 + c | subj) + (1 + c | item)"
+  },
+  "nsim": 1000,
+  "analytic": {
+   "n": 1000,
+   "notConverged": 0,
+   "rates": [
+    {
+     "method": "wald",
+     "n": 1000,
+     "rejectRate": 0.042,
+     "rejectSE": 0.0063431853196954605
+    },
+    {
+     "method": "lrt",
+     "n": 1000,
+     "rejectRate": 0.032,
+     "rejectSE": 0.005565608681896348
+    },
+    {
+     "method": "satterthwaite",
+     "n": 1000,
+     "rejectRate": 0.019,
+     "rejectSE": 0.004317290817167636
+    },
+    {
+     "method": "kr",
+     "n": 1000,
+     "rejectRate": 0.004,
+     "rejectSE": 0.001995995991979944
+    }
+   ],
+   "rates01": [
+    {
+     "method": "wald",
+     "n": 1000,
+     "rejectRate": 0.013,
+     "rejectSE": 0.003582038525755969
+    },
+    {
+     "method": "lrt",
+     "n": 1000,
+     "rejectRate": 0.004,
+     "rejectSE": 0.001995995991979944
+    },
+    {
+     "method": "satterthwaite",
+     "n": 1000,
+     "rejectRate": 0.002,
+     "rejectSE": 0.0014127986409959489
+    },
+    {
+     "method": "kr",
+     "n": 1000,
+     "rejectRate": 0,
+     "rejectSE": 0
+    }
+   ],
+   "singularRate": 0.881,
+   "medianDfSat": 6.134384698322606,
+   "medianDfKR": 4.437485206829716,
+   "meanSE": 41.636131664130126,
+   "meanSEKR": 41.636131664130126,
+   "sdEstimate": 36.55202832309601,
+   "bias": -1.4569189227249955
+  },
+  "seconds": 224.935
+ },
+ "crossed_null_6x16": {
+  "spec": {
+   "nSubj": 6,
+   "nItem": 16,
+   "reps": 1,
+   "layout": "within",
+   "beta": [
+    500,
+    0
+   ],
+   "subj": {
+    "int": 60,
+    "slope": 50,
+    "cor": 0
+   },
+   "item": {
+    "int": 40,
+    "slope": 40,
+    "cor": 0
+   },
+   "sigma": 100
+  },
+  "formulas": {
+   "full": "y ~ c + (1 + c | subj) + (1 + c | item)",
+   "reduced": "y ~ 1 + (1 + c | subj) + (1 + c | item)"
+  },
+  "nsim": 1000,
+  "analytic": {
+   "n": 1000,
+   "notConverged": 0,
+   "rates": [
+    {
+     "method": "wald",
+     "n": 1000,
+     "rejectRate": 0.077,
+     "rejectSE": 0.00843036179532053
+    },
+    {
+     "method": "lrt",
+     "n": 1000,
+     "rejectRate": 0.063,
+     "rejectSE": 0.007683163410991596
+    },
+    {
+     "method": "satterthwaite",
+     "n": 1000,
+     "rejectRate": 0.038,
+     "rejectSE": 0.006046155803483731
+    },
+    {
+     "method": "kr",
+     "n": 1000,
+     "rejectRate": 0.016,
+     "rejectSE": 0.003967870965643918
+    }
+   ],
+   "rates01": [
+    {
+     "method": "wald",
+     "n": 1000,
+     "rejectRate": 0.022,
+     "rejectSE": 0.0046385342512479085
+    },
+    {
+     "method": "lrt",
+     "n": 1000,
+     "rejectRate": 0.009,
+     "rejectSE": 0.002986469487538756
+    },
+    {
+     "method": "satterthwaite",
+     "n": 1000,
+     "rejectRate": 0.008,
+     "rejectSE": 0.0028170906978654416
+    },
+    {
+     "method": "kr",
+     "n": 1000,
+     "rejectRate": 0.001,
+     "rejectSE": 0.0009994998749374609
+    }
+   ],
+   "singularRate": 0.736,
+   "medianDfSat": 6.267291782018191,
+   "medianDfKR": 5.018136696332107,
+   "meanSE": 31.453161560646652,
+   "meanSEKR": 31.453161560646638,
+   "sdEstimate": 30.780011725835,
+   "bias": -1.0237321446954066
+  },
+  "seconds": 440.649
+ },
+ "crossed_null_6x32": {
+  "spec": {
+   "nSubj": 6,
+   "nItem": 32,
+   "reps": 1,
+   "layout": "within",
+   "beta": [
+    500,
+    0
+   ],
+   "subj": {
+    "int": 60,
+    "slope": 50,
+    "cor": 0
+   },
+   "item": {
+    "int": 40,
+    "slope": 40,
+    "cor": 0
+   },
+   "sigma": 100
+  },
+  "formulas": {
+   "full": "y ~ c + (1 + c | subj) + (1 + c | item)",
+   "reduced": "y ~ 1 + (1 + c | subj) + (1 + c | item)"
+  },
+  "nsim": 1000,
+  "analytic": {
+   "n": 1000,
+   "notConverged": 0,
+   "rates": [
+    {
+     "method": "wald",
+     "n": 1000,
+     "rejectRate": 0.079,
+     "rejectSE": 0.008529888627643388
+    },
+    {
+     "method": "lrt",
+     "n": 1000,
+     "rejectRate": 0.063,
+     "rejectSE": 0.007683163410991596
+    },
+    {
+     "method": "satterthwaite",
+     "n": 1000,
+     "rejectRate": 0.046,
+     "rejectSE": 0.006624499981130651
+    },
+    {
+     "method": "kr",
+     "n": 1000,
+     "rejectRate": 0.038,
+     "rejectSE": 0.006046155803483731
+    }
+   ],
+   "rates01": [
+    {
+     "method": "wald",
+     "n": 1000,
+     "rejectRate": 0.04,
+     "rejectSE": 0.0061967733539318665
+    },
+    {
+     "method": "lrt",
+     "n": 1000,
+     "rejectRate": 0.013,
+     "rejectSE": 0.003582038525755969
+    },
+    {
+     "method": "satterthwaite",
+     "n": 1000,
+     "rejectRate": 0.011,
+     "rejectSE": 0.003298332912245215
+    },
+    {
+     "method": "kr",
+     "n": 1000,
+     "rejectRate": 0.004,
+     "rejectSE": 0.001995995991979944
+    }
+   ],
+   "singularRate": 0.519,
+   "medianDfSat": 5.636815904783443,
+   "medianDfKR": 5.2492383451045965,
+   "meanSE": 25.650962209261277,
+   "meanSEKR": 25.650962209261266,
+   "sdEstimate": 25.869681500193916,
+   "bias": -1.0469661122273672
+  },
+  "seconds": 1426.099
+ },
+ "crossed_null_12x8": {
+  "spec": {
+   "nSubj": 12,
+   "nItem": 8,
+   "reps": 1,
+   "layout": "within",
+   "beta": [
+    500,
+    0
+   ],
+   "subj": {
+    "int": 60,
+    "slope": 50,
+    "cor": 0
+   },
+   "item": {
+    "int": 40,
+    "slope": 40,
+    "cor": 0
+   },
+   "sigma": 100
+  },
+  "formulas": {
+   "full": "y ~ c + (1 + c | subj) + (1 + c | item)",
+   "reduced": "y ~ 1 + (1 + c | subj) + (1 + c | item)"
+  },
+  "nsim": 1000,
+  "analytic": {
+   "n": 1000,
+   "notConverged": 0,
+   "rates": [
+    {
+     "method": "wald",
+     "n": 1000,
+     "rejectRate": 0.065,
+     "rejectSE": 0.007795832219846705
+    },
+    {
+     "method": "lrt",
+     "n": 1000,
+     "rejectRate": 0.05,
+     "rejectSE": 0.006892024376045111
+    },
+    {
+     "method": "satterthwaite",
+     "n": 1000,
+     "rejectRate": 0.038,
+     "rejectSE": 0.006046155803483731
+    },
+    {
+     "method": "kr",
+     "n": 1000,
+     "rejectRate": 0.021,
+     "rejectSE": 0.004534203347888138
+    }
+   ],
+   "rates01": [
+    {
+     "method": "wald",
+     "n": 1000,
+     "rejectRate": 0.018,
+     "rejectSE": 0.004204283529925164
+    },
+    {
+     "method": "lrt",
+     "n": 1000,
+     "rejectRate": 0.004,
+     "rejectSE": 0.001995995991979944
+    },
+    {
+     "method": "satterthwaite",
+     "n": 1000,
+     "rejectRate": 0.002,
+     "rejectSE": 0.0014127986409959489
+    },
+    {
+     "method": "kr",
+     "n": 1000,
+     "rejectRate": 0,
+     "rejectSE": 0
+    }
+   ],
+   "singularRate": 0.709,
+   "medianDfSat": 9.016062888516473,
+   "medianDfKR": 6.611723396595441,
+   "meanSE": 29.866834617347557,
+   "meanSEKR": 29.866834617347557,
+   "sdEstimate": 29.148835774794293,
+   "bias": -1.371787732961678
+  },
+  "seconds": 713.462
+ },
+ "crossed_null_12x16": {
+  "spec": {
+   "nSubj": 12,
+   "nItem": 16,
+   "reps": 1,
+   "layout": "within",
+   "beta": [
+    500,
+    0
+   ],
+   "subj": {
+    "int": 60,
+    "slope": 50,
+    "cor": 0
+   },
+   "item": {
+    "int": 40,
+    "slope": 40,
+    "cor": 0
+   },
+   "sigma": 100
+  },
+  "formulas": {
+   "full": "y ~ c + (1 + c | subj) + (1 + c | item)",
+   "reduced": "y ~ 1 + (1 + c | subj) + (1 + c | item)"
+  },
+  "nsim": 1000,
+  "analytic": {
+   "n": 1000,
+   "notConverged": 0,
+   "rates": [
+    {
+     "method": "wald",
+     "n": 1000,
+     "rejectRate": 0.056,
+     "rejectSE": 0.007270763371201128
+    },
+    {
+     "method": "lrt",
+     "n": 1000,
+     "rejectRate": 0.049,
+     "rejectSE": 0.006826346021115542
+    },
+    {
+     "method": "satterthwaite",
+     "n": 1000,
+     "rejectRate": 0.037,
+     "rejectSE": 0.005969170796685248
+    },
+    {
+     "method": "kr",
+     "n": 1000,
+     "rejectRate": 0.031,
+     "rejectSE": 0.0054807846153630225
+    }
+   ],
+   "rates01": [
+    {
+     "method": "wald",
+     "n": 1000,
+     "rejectRate": 0.011,
+     "rejectSE": 0.003298332912245215
+    },
+    {
+     "method": "lrt",
+     "n": 1000,
+     "rejectRate": 0.006,
+     "rejectSE": 0.002442130217658346
+    },
+    {
+     "method": "satterthwaite",
+     "n": 1000,
+     "rejectRate": 0.006,
+     "rejectSE": 0.002442130217658346
+    },
+    {
+     "method": "kr",
+     "n": 1000,
+     "rejectRate": 0.005,
+     "rejectSE": 0.0022304708023195463
+    }
+   ],
+   "singularRate": 0.449,
+   "medianDfSat": 11.7311863110222,
+   "medianDfKR": 10.573924127871557,
+   "meanSE": 22.725262701596304,
+   "meanSEKR": 22.725262701596296,
+   "sdEstimate": 22.397625932871264,
+   "bias": -1.0323738144676844
+  },
+  "seconds": 1148.652
+ },
+ "crossed_null_12x32": {
+  "spec": {
+   "nSubj": 12,
+   "nItem": 32,
+   "reps": 1,
+   "layout": "within",
+   "beta": [
+    500,
+    0
+   ],
+   "subj": {
+    "int": 60,
+    "slope": 50,
+    "cor": 0
+   },
+   "item": {
+    "int": 40,
+    "slope": 40,
+    "cor": 0
+   },
+   "sigma": 100
+  },
+  "formulas": {
+   "full": "y ~ c + (1 + c | subj) + (1 + c | item)",
+   "reduced": "y ~ 1 + (1 + c | subj) + (1 + c | item)"
+  },
+  "nsim": 1000,
+  "analytic": {
+   "n": 1000,
+   "notConverged": 0,
+   "rates": [
+    {
+     "method": "wald",
+     "n": 1000,
+     "rejectRate": 0.074,
+     "rejectSE": 0.00827792244467173
+    },
+    {
+     "method": "lrt",
+     "n": 1000,
+     "rejectRate": 0.064,
+     "rejectSE": 0.007739767438366608
+    },
+    {
+     "method": "satterthwaite",
+     "n": 1000,
+     "rejectRate": 0.051,
+     "rejectSE": 0.00695693898205238
+    },
+    {
+     "method": "kr",
+     "n": 1000,
+     "rejectRate": 0.051,
+     "rejectSE": 0.00695693898205238
+    }
+   ],
+   "rates01": [
+    {
+     "method": "wald",
+     "n": 1000,
+     "rejectRate": 0.024,
+     "rejectSE": 0.004839834707921336
+    },
+    {
+     "method": "lrt",
+     "n": 1000,
+     "rejectRate": 0.019,
+     "rejectSE": 0.004317290817167636
+    },
+    {
+     "method": "satterthwaite",
+     "n": 1000,
+     "rejectRate": 0.01,
+     "rejectSE": 0.003146426544510455
+    },
+    {
+     "method": "kr",
+     "n": 1000,
+     "rejectRate": 0.008,
+     "rejectSE": 0.0028170906978654416
+    }
+   ],
+   "singularRate": 0.205,
+   "medianDfSat": 12.78049704468183,
+   "medianDfKR": 12.592853288037098,
+   "meanSE": 18.662362154968292,
+   "meanSEKR": 18.662362154968292,
+   "sdEstimate": 18.99806795482746,
+   "bias": -1.2238494824046497
+  },
+  "seconds": 1468.116
+ },
+ "crossed_null_24x8": {
+  "spec": {
+   "nSubj": 24,
+   "nItem": 8,
+   "reps": 1,
+   "layout": "within",
+   "beta": [
+    500,
+    0
+   ],
+   "subj": {
+    "int": 60,
+    "slope": 50,
+    "cor": 0
+   },
+   "item": {
+    "int": 40,
+    "slope": 40,
+    "cor": 0
+   },
+   "sigma": 100
+  },
+  "formulas": {
+   "full": "y ~ c + (1 + c | subj) + (1 + c | item)",
+   "reduced": "y ~ 1 + (1 + c | subj) + (1 + c | item)"
+  },
+  "nsim": 1000,
+  "analytic": {
+   "n": 1000,
+   "notConverged": 0,
+   "rates": [
+    {
+     "method": "wald",
+     "n": 1000,
+     "rejectRate": 0.059,
+     "rejectSE": 0.007451107300260815
+    },
+    {
+     "method": "lrt",
+     "n": 1000,
+     "rejectRate": 0.045,
+     "rejectSE": 0.0065555320150236475
+    },
+    {
+     "method": "satterthwaite",
+     "n": 1000,
+     "rejectRate": 0.037,
+     "rejectSE": 0.005969170796685248
+    },
+    {
+     "method": "kr",
+     "n": 1000,
+     "rejectRate": 0.024,
+     "rejectSE": 0.004839834707921336
+    }
+   ],
+   "rates01": [
+    {
+     "method": "wald",
+     "n": 1000,
+     "rejectRate": 0.015,
+     "rejectSE": 0.003843826218756514
+    },
+    {
+     "method": "lrt",
+     "n": 1000,
+     "rejectRate": 0.007,
+     "rejectSE": 0.0026364749192814255
+    },
+    {
+     "method": "satterthwaite",
+     "n": 1000,
+     "rejectRate": 0.003,
+     "rejectSE": 0.001729450779872038
+    },
+    {
+     "method": "kr",
+     "n": 1000,
+     "rejectRate": 0.001,
+     "rejectSE": 0.0009994998749374609
+    }
+   ],
+   "singularRate": 0.504,
+   "medianDfSat": 9.549825210640387,
+   "medianDfKR": 8.062018580539352,
+   "meanSE": 22.754974445001487,
+   "meanSEKR": 22.754974445001483,
+   "sdEstimate": 21.664825211903423,
+   "bias": 0.11416564361571535
+  },
+  "seconds": 1256.353
+ },
+ "crossed_null_24x16": {
+  "spec": {
+   "nSubj": 24,
+   "nItem": 16,
+   "reps": 1,
+   "layout": "within",
+   "beta": [
+    500,
+    0
+   ],
+   "subj": {
+    "int": 60,
+    "slope": 50,
+    "cor": 0
+   },
+   "item": {
+    "int": 40,
+    "slope": 40,
+    "cor": 0
+   },
+   "sigma": 100
+  },
+  "formulas": {
+   "full": "y ~ c + (1 + c | subj) + (1 + c | item)",
+   "reduced": "y ~ 1 + (1 + c | subj) + (1 + c | item)"
+  },
+  "nsim": 1000,
+  "analytic": {
+   "n": 1000,
+   "notConverged": 0,
+   "rates": [
+    {
+     "method": "wald",
+     "n": 1000,
+     "rejectRate": 0.055,
+     "rejectSE": 0.00720936890441875
+    },
+    {
+     "method": "lrt",
+     "n": 1000,
+     "rejectRate": 0.051,
+     "rejectSE": 0.00695693898205238
+    },
+    {
+     "method": "satterthwaite",
+     "n": 1000,
+     "rejectRate": 0.04,
+     "rejectSE": 0.0061967733539318665
+    },
+    {
+     "method": "kr",
+     "n": 1000,
+     "rejectRate": 0.038,
+     "rejectSE": 0.006046155803483731
+    }
+   ],
+   "rates01": [
+    {
+     "method": "wald",
+     "n": 1000,
+     "rejectRate": 0.015,
+     "rejectSE": 0.003843826218756514
+    },
+    {
+     "method": "lrt",
+     "n": 1000,
+     "rejectRate": 0.009,
+     "rejectSE": 0.002986469487538756
+    },
+    {
+     "method": "satterthwaite",
+     "n": 1000,
+     "rejectRate": 0.007,
+     "rejectSE": 0.0026364749192814255
+    },
+    {
+     "method": "kr",
+     "n": 1000,
+     "rejectRate": 0.007,
+     "rejectSE": 0.0026364749192814255
+    }
+   ],
+   "singularRate": 0.154,
+   "medianDfSat": 18.99314535275917,
+   "medianDfKR": 18.27692075717502,
+   "meanSE": 17.363773839439197,
+   "meanSEKR": 17.363773839439194,
+   "sdEstimate": 17.152655547250205,
+   "bias": -0.5269141160948879
+  },
+  "seconds": 1363.581
+ },
+ "crossed_null_24x32": {
+  "spec": {
+   "nSubj": 24,
+   "nItem": 32,
+   "reps": 1,
+   "layout": "within",
+   "beta": [
+    500,
+    0
+   ],
+   "subj": {
+    "int": 60,
+    "slope": 50,
+    "cor": 0
+   },
+   "item": {
+    "int": 40,
+    "slope": 40,
+    "cor": 0
+   },
+   "sigma": 100
+  },
+  "formulas": {
+   "full": "y ~ c + (1 + c | subj) + (1 + c | item)",
+   "reduced": "y ~ 1 + (1 + c | subj) + (1 + c | item)"
+  },
+  "nsim": 1000,
+  "analytic": {
+   "n": 1000,
+   "notConverged": 0,
+   "rates": [
+    {
+     "method": "wald",
+     "n": 1000,
+     "rejectRate": 0.058,
+     "rejectSE": 0.007391616873188166
+    },
+    {
+     "method": "lrt",
+     "n": 1000,
+     "rejectRate": 0.053,
+     "rejectSE": 0.00708456067798138
+    },
+    {
+     "method": "satterthwaite",
+     "n": 1000,
+     "rejectRate": 0.05,
+     "rejectSE": 0.006892024376045111
+    },
+    {
+     "method": "kr",
+     "n": 1000,
+     "rejectRate": 0.05,
+     "rejectSE": 0.006892024376045111
+    }
+   ],
+   "rates01": [
+    {
+     "method": "wald",
+     "n": 1000,
+     "rejectRate": 0.016,
+     "rejectSE": 0.003967870965643918
+    },
+    {
+     "method": "lrt",
+     "n": 1000,
+     "rejectRate": 0.014,
+     "rejectSE": 0.003715373467095872
+    },
+    {
+     "method": "satterthwaite",
+     "n": 1000,
+     "rejectRate": 0.012,
+     "rejectSE": 0.003443254274665175
+    },
+    {
+     "method": "kr",
+     "n": 1000,
+     "rejectRate": 0.012,
+     "rejectSE": 0.003443254274665175
+    }
+   ],
+   "singularRate": 0.023,
+   "medianDfSat": 28.579966883336283,
+   "medianDfKR": 28.376160393301415,
+   "meanSE": 14.28071576665088,
+   "meanSEKR": 14.280715766650882,
+   "sdEstimate": 14.45916106479844,
+   "bias": -0.36117346489792684
+  },
+  "seconds": 1375.551
+ },
+ "crossed_effect_6x8": {
+  "spec": {
+   "nSubj": 6,
+   "nItem": 8,
+   "reps": 1,
+   "layout": "within",
+   "beta": [
+    500,
+    40
+   ],
+   "subj": {
+    "int": 60,
+    "slope": 50,
+    "cor": 0
+   },
+   "item": {
+    "int": 40,
+    "slope": 40,
+    "cor": 0
+   },
+   "sigma": 100
+  },
+  "formulas": {
+   "full": "y ~ c + (1 + c | subj) + (1 + c | item)",
+   "reduced": "y ~ 1 + (1 + c | subj) + (1 + c | item)"
+  },
+  "nsim": 1000,
+  "analytic": {
+   "n": 1000,
+   "notConverged": 0,
+   "rates": [
+    {
+     "method": "wald",
+     "n": 1000,
+     "rejectRate": 0.146,
+     "rejectSE": 0.011166198995181842
+    },
+    {
+     "method": "lrt",
+     "n": 1000,
+     "rejectRate": 0.107,
+     "rejectSE": 0.009775019181566858
+    },
+    {
+     "method": "satterthwaite",
+     "n": 1000,
+     "rejectRate": 0.063,
+     "rejectSE": 0.007683163410991596
+    },
+    {
+     "method": "kr",
+     "n": 1000,
+     "rejectRate": 0.029,
+     "rejectSE": 0.005306505441436953
+    }
+   ],
+   "rates01": [
+    {
+     "method": "wald",
+     "n": 1000,
+     "rejectRate": 0.047,
+     "rejectSE": 0.006692607862410586
+    },
+    {
+     "method": "lrt",
+     "n": 1000,
+     "rejectRate": 0.024,
+     "rejectSE": 0.004839834707921336
+    },
+    {
+     "method": "satterthwaite",
+     "n": 1000,
+     "rejectRate": 0.015,
+     "rejectSE": 0.003843826218756514
+    },
+    {
+     "method": "kr",
+     "n": 1000,
+     "rejectRate": 0,
+     "rejectSE": 0
+    }
+   ],
+   "singularRate": 0.883,
+   "medianDfSat": 6.134384696127971,
+   "medianDfKR": 4.437485209878982,
+   "meanSE": 41.636131666549375,
+   "meanSEKR": 41.636131666549375,
+   "sdEstimate": 36.552028323095996,
+   "bias": -1.4569189227249737
+  },
+  "seconds": 346.426
+ },
+ "crossed_effect_12x16": {
+  "spec": {
+   "nSubj": 12,
+   "nItem": 16,
+   "reps": 1,
+   "layout": "within",
+   "beta": [
+    500,
+    40
+   ],
+   "subj": {
+    "int": 60,
+    "slope": 50,
+    "cor": 0
+   },
+   "item": {
+    "int": 40,
+    "slope": 40,
+    "cor": 0
+   },
+   "sigma": 100
+  },
+  "formulas": {
+   "full": "y ~ c + (1 + c | subj) + (1 + c | item)",
+   "reduced": "y ~ 1 + (1 + c | subj) + (1 + c | item)"
+  },
+  "nsim": 1000,
+  "analytic": {
+   "n": 1000,
+   "notConverged": 0,
+   "rates": [
+    {
+     "method": "wald",
+     "n": 1000,
+     "rejectRate": 0.406,
+     "rejectSE": 0.015529455882290275
+    },
+    {
+     "method": "lrt",
+     "n": 1000,
+     "rejectRate": 0.377,
+     "rejectSE": 0.01532550162311172
+    },
+    {
+     "method": "satterthwaite",
+     "n": 1000,
+     "rejectRate": 0.323,
+     "rejectSE": 0.014787528529135625
+    },
+    {
+     "method": "kr",
+     "n": 1000,
+     "rejectRate": 0.315,
+     "rejectSE": 0.01468928180681411
+    }
+   ],
+   "rates01": [
+    {
+     "method": "wald",
+     "n": 1000,
+     "rejectRate": 0.203,
+     "rejectSE": 0.012719709116170857
+    },
+    {
+     "method": "lrt",
+     "n": 1000,
+     "rejectRate": 0.142,
+     "rejectSE": 0.011037934589405754
+    },
+    {
+     "method": "satterthwaite",
+     "n": 1000,
+     "rejectRate": 0.122,
+     "rejectSE": 0.010349685985574635
+    },
+    {
+     "method": "kr",
+     "n": 1000,
+     "rejectRate": 0.103,
+     "rejectSE": 0.009612023720320296
+    }
+   ],
+   "singularRate": 0.448,
+   "medianDfSat": 11.73118632563696,
+   "medianDfKR": 10.57392412731718,
+   "meanSE": 22.72526256897722,
+   "meanSEKR": 22.72526256897722,
+   "sdEstimate": 22.397625932871232,
+   "bias": -1.032373814467789
+  },
+  "seconds": 585.625
+ },
+ "crossed_effect_24x32": {
+  "spec": {
+   "nSubj": 24,
+   "nItem": 32,
+   "reps": 1,
+   "layout": "within",
+   "beta": [
+    500,
+    40
+   ],
+   "subj": {
+    "int": 60,
+    "slope": 50,
+    "cor": 0
+   },
+   "item": {
+    "int": 40,
+    "slope": 40,
+    "cor": 0
+   },
+   "sigma": 100
+  },
+  "formulas": {
+   "full": "y ~ c + (1 + c | subj) + (1 + c | item)",
+   "reduced": "y ~ 1 + (1 + c | subj) + (1 + c | item)"
+  },
+  "nsim": 1000,
+  "analytic": {
+   "n": 1000,
+   "notConverged": 0,
+   "rates": [
+    {
+     "method": "wald",
+     "n": 1000,
+     "rejectRate": 0.783,
+     "rejectSE": 0.013034991369387246
+    },
+    {
+     "method": "lrt",
+     "n": 1000,
+     "rejectRate": 0.776,
+     "rejectSE": 0.013184233007649704
+    },
+    {
+     "method": "satterthwaite",
+     "n": 1000,
+     "rejectRate": 0.76,
+     "rejectSE": 0.013505554412907307
+    },
+    {
+     "method": "kr",
+     "n": 1000,
+     "rejectRate": 0.76,
+     "rejectSE": 0.013505554412907307
+    }
+   ],
+   "rates01": [
+    {
+     "method": "wald",
+     "n": 1000,
+     "rejectRate": 0.568,
+     "rejectSE": 0.01566448211719749
+    },
+    {
+     "method": "lrt",
+     "n": 1000,
+     "rejectRate": 0.534,
+     "rejectSE": 0.01577479001445027
+    },
+    {
+     "method": "satterthwaite",
+     "n": 1000,
+     "rejectRate": 0.491,
+     "rejectSE": 0.015808826648426505
+    },
+    {
+     "method": "kr",
+     "n": 1000,
+     "rejectRate": 0.492,
+     "rejectSE": 0.015809364313595912
+    }
+   ],
+   "singularRate": 0.023,
+   "medianDfSat": 28.57996693447001,
+   "medianDfKR": 28.376160355212065,
+   "meanSE": 14.280715768360716,
+   "meanSEKR": 14.280715768360718,
+   "sdEstimate": 14.459161064798437,
+   "bias": -0.3611734648978384
+  },
+  "seconds": 851.541
+ },
+ "subj_null_4": {
+  "spec": {
+   "nSubj": 4,
+   "nItem": 0,
+   "reps": 10,
+   "layout": "within",
+   "beta": [
+    500,
+    0
+   ],
+   "subj": {
+    "int": 60,
+    "slope": 50,
+    "cor": 0
+   },
+   "item": {
+    "int": 0,
+    "slope": 0,
+    "cor": 0
+   },
+   "sigma": 100
+  },
+  "formulas": {
+   "full": "y ~ c + (1 + c | subj)",
+   "reduced": "y ~ 1 + (1 + c | subj)"
+  },
+  "nsim": 2000,
+  "analytic": {
+   "n": 2000,
+   "notConverged": 0,
+   "rates": [
+    {
+     "method": "wald",
+     "n": 2000,
+     "rejectRate": 0.083,
+     "rejectSE": 0.006168914004912048
+    },
+    {
+     "method": "lrt",
+     "n": 2000,
+     "rejectRate": 0.057,
+     "rejectSE": 0.00518415856238985
+    },
+    {
+     "method": "satterthwaite",
+     "n": 2000,
+     "rejectRate": 0.0395,
+     "rejectSE": 0.00435544199823623
+    },
+    {
+     "method": "kr",
+     "n": 2000,
+     "rejectRate": 0.0105,
+     "rejectSE": 0.002279226842593778
+    }
+   ],
+   "rates01": [
+    {
+     "method": "wald",
+     "n": 2000,
+     "rejectRate": 0.0295,
+     "rejectSE": 0.003783500363420096
+    },
+    {
+     "method": "lrt",
+     "n": 2000,
+     "rejectRate": 0.0085,
+     "rejectSE": 0.0020527725154044713
+    },
+    {
+     "method": "satterthwaite",
+     "n": 2000,
+     "rejectRate": 0.015,
+     "rejectSE": 0.0027179955849853765
+    },
+    {
+     "method": "kr",
+     "n": 2000,
+     "rejectRate": 0,
+     "rejectSE": 0
+    }
+   ],
+   "singularRate": 0.554,
+   "medianDfSat": 3.071029143346533,
+   "medianDfKR": 3.0000000000000004,
+   "meanSE": 33.76876248573856,
+   "meanSEKR": 33.768762485738584,
+   "sdEstimate": 33.49489135503529,
+   "bias": 0.1749936132718496
+  },
+  "pb": {
+   "samples": 99,
+   "n": 500,
+   "notConverged": 0,
+   "rates": [
+    {
+     "method": "wald",
+     "n": 500,
+     "rejectRate": 0.09,
+     "rejectSE": 0.012798437404620925
+    },
+    {
+     "method": "lrt",
+     "n": 500,
+     "rejectRate": 0.052,
+     "rejectSE": 0.00992935043192655
+    },
+    {
+     "method": "satterthwaite",
+     "n": 500,
+     "rejectRate": 0.042,
+     "rejectSE": 0.008970618707759236
+    },
+    {
+     "method": "kr",
+     "n": 500,
+     "rejectRate": 0.012,
+     "rejectSE": 0.004869496893930624
+    },
+    {
+     "method": "pb",
+     "n": 500,
+     "rejectRate": 0.04,
+     "rejectSE": 0.008763560920082658
+    }
+   ],
+   "rates01": [
+    {
+     "method": "wald",
+     "n": 500,
+     "rejectRate": 0.032,
+     "rejectSE": 0.007870959280799261
+    },
+    {
+     "method": "lrt",
+     "n": 500,
+     "rejectRate": 0.012,
+     "rejectSE": 0.004869496893930624
+    },
+    {
+     "method": "satterthwaite",
+     "n": 500,
+     "rejectRate": 0.02,
+     "rejectSE": 0.006260990336999411
+    },
+    {
+     "method": "kr",
+     "n": 500,
+     "rejectRate": 0,
+     "rejectSE": 0
+    },
+    {
+     "method": "pb",
+     "n": 500,
+     "rejectRate": 0,
+     "rejectSE": 0
+    }
+   ],
+   "singularRate": 0.578,
+   "medianDfSat": 3.1423078010390264,
+   "medianDfKR": 2.9999999999999996,
+   "meanSE": 33.75920443511718,
+   "meanSEKR": 33.75920443511718,
+   "sdEstimate": 34.39669495088757,
+   "bias": -0.7975009950435521
+  },
+  "seconds": 391.628
+ },
+ "subj_effect_4": {
+  "spec": {
+   "nSubj": 4,
+   "nItem": 0,
+   "reps": 10,
+   "layout": "within",
+   "beta": [
+    500,
+    50
+   ],
+   "subj": {
+    "int": 60,
+    "slope": 50,
+    "cor": 0
+   },
+   "item": {
+    "int": 0,
+    "slope": 0,
+    "cor": 0
+   },
+   "sigma": 100
+  },
+  "formulas": {
+   "full": "y ~ c + (1 + c | subj)",
+   "reduced": "y ~ 1 + (1 + c | subj)"
+  },
+  "nsim": 2000,
+  "analytic": {
+   "n": 2000,
+   "notConverged": 0,
+   "rates": [
+    {
+     "method": "wald",
+     "n": 2000,
+     "rejectRate": 0.3485,
+     "rejectSE": 0.010654758326682027
+    },
+    {
+     "method": "lrt",
+     "n": 2000,
+     "rejectRate": 0.2865,
+     "rejectSE": 0.010109840503192916
+    },
+    {
+     "method": "satterthwaite",
+     "n": 2000,
+     "rejectRate": 0.1815,
+     "rejectSE": 0.008618519304381698
+    },
+    {
+     "method": "kr",
+     "n": 2000,
+     "rejectRate": 0.1,
+     "rejectSE": 0.00670820393249937
+    }
+   ],
+   "rates01": [
+    {
+     "method": "wald",
+     "n": 2000,
+     "rejectRate": 0.1905,
+     "rejectSE": 0.008780938161722813
+    },
+    {
+     "method": "lrt",
+     "n": 2000,
+     "rejectRate": 0.0735,
+     "rejectSE": 0.005835141386461857
+    },
+    {
+     "method": "satterthwaite",
+     "n": 2000,
+     "rejectRate": 0.072,
+     "rejectSE": 0.005779965397820302
+    },
+    {
+     "method": "kr",
+     "n": 2000,
+     "rejectRate": 0.0025,
+     "rejectSE": 0.001116635571706365
+    }
+   ],
+   "singularRate": 0.556,
+   "medianDfSat": 3.071029145605297,
+   "medianDfKR": 3.0000000000000004,
+   "meanSE": 33.76876108307032,
+   "meanSEKR": 33.76876108307031,
+   "sdEstimate": 33.49489135503527,
+   "bias": 0.17499361327174512
+  },
+  "pb": {
+   "samples": 99,
+   "n": 300,
+   "notConverged": 0,
+   "rates": [
+    {
+     "method": "wald",
+     "n": 300,
+     "rejectRate": 0.33,
+     "rejectSE": 0.027147743920996455
+    },
+    {
+     "method": "lrt",
+     "n": 300,
+     "rejectRate": 0.2733333333333333,
+     "rejectSE": 0.025730800105594736
+    },
+    {
+     "method": "satterthwaite",
+     "n": 300,
+     "rejectRate": 0.16333333333333333,
+     "rejectSE": 0.02134287980846349
+    },
+    {
+     "method": "kr",
+     "n": 300,
+     "rejectRate": 0.08,
+     "rejectSE": 0.015663120165960973
+    },
+    {
+     "method": "pb",
+     "n": 300,
+     "rejectRate": 0.14,
+     "rejectSE": 0.020033305601755626
+    }
+   ],
+   "rates01": [
+    {
+     "method": "wald",
+     "n": 300,
+     "rejectRate": 0.17666666666666667,
+     "rejectSE": 0.0220193517582115
+    },
+    {
+     "method": "lrt",
+     "n": 300,
+     "rejectRate": 0.06333333333333334,
+     "rejectSE": 0.014062031885212775
+    },
+    {
+     "method": "satterthwaite",
+     "n": 300,
+     "rejectRate": 0.06666666666666667,
+     "rejectSE": 0.01440164599646191
+    },
+    {
+     "method": "kr",
+     "n": 300,
+     "rejectRate": 0.0033333333333333335,
+     "rejectSE": 0.003327773140415986
+    },
+    {
+     "method": "pb",
+     "n": 300,
+     "rejectRate": 0,
+     "rejectSE": 0
+    }
+   ],
+   "singularRate": 0.5866666666666667,
+   "medianDfSat": 3.1525284210366715,
+   "medianDfKR": 3.000000000000001,
+   "meanSE": 34.03380101966908,
+   "meanSEKR": 34.033801019669085,
+   "sdEstimate": 35.107694551716975,
+   "bias": -1.3444638939398672
+  },
+  "seconds": 364.302
+ },
+ "subj_null_6": {
+  "spec": {
+   "nSubj": 6,
+   "nItem": 0,
+   "reps": 10,
+   "layout": "within",
+   "beta": [
+    500,
+    0
+   ],
+   "subj": {
+    "int": 60,
+    "slope": 50,
+    "cor": 0
+   },
+   "item": {
+    "int": 0,
+    "slope": 0,
+    "cor": 0
+   },
+   "sigma": 100
+  },
+  "formulas": {
+   "full": "y ~ c + (1 + c | subj)",
+   "reduced": "y ~ 1 + (1 + c | subj)"
+  },
+  "nsim": 2000,
+  "analytic": {
+   "n": 2000,
+   "notConverged": 0,
+   "rates": [
+    {
+     "method": "wald",
+     "n": 2000,
+     "rejectRate": 0.0765,
+     "rejectSE": 0.005943389184631947
+    },
+    {
+     "method": "lrt",
+     "n": 2000,
+     "rejectRate": 0.067,
+     "rejectSE": 0.005590661857061291
+    },
+    {
+     "method": "satterthwaite",
+     "n": 2000,
+     "rejectRate": 0.044,
+     "rejectSE": 0.0045860658521220555
+    },
+    {
+     "method": "kr",
+     "n": 2000,
+     "rejectRate": 0.0265,
+     "rejectSE": 0.0035915003828483716
+    }
+   ],
+   "rates01": [
+    {
+     "method": "wald",
+     "n": 2000,
+     "rejectRate": 0.026,
+     "rejectSE": 0.003558370413546066
+    },
+    {
+     "method": "lrt",
+     "n": 2000,
+     "rejectRate": 0.008,
+     "rejectSE": 0.0019919839356781974
+    },
+    {
+     "method": "satterthwaite",
+     "n": 2000,
+     "rejectRate": 0.007,
+     "rejectSE": 0.0018642692938521516
+    },
+    {
+     "method": "kr",
+     "n": 2000,
+     "rejectRate": 0.0015,
+     "rejectSE": 0.0008653756409791069
+    }
+   ],
+   "singularRate": 0.341,
+   "medianDfSat": 5.000037579639374,
+   "medianDfKR": 5,
+   "meanSE": 27.430686292880797,
+   "meanSEKR": 27.430686292880807,
+   "sdEstimate": 27.3337093910355,
+   "bias": -0.24760490792499446
+  },
+  "pb": {
+   "samples": 99,
+   "n": 500,
+   "notConverged": 0,
+   "rates": [
+    {
+     "method": "wald",
+     "n": 500,
+     "rejectRate": 0.056,
+     "rejectSE": 0.010282412168358162
+    },
+    {
+     "method": "lrt",
+     "n": 500,
+     "rejectRate": 0.052,
+     "rejectSE": 0.00992935043192655
+    },
+    {
+     "method": "satterthwaite",
+     "n": 500,
+     "rejectRate": 0.024,
+     "rejectSE": 0.00684455988358638
+    },
+    {
+     "method": "kr",
+     "n": 500,
+     "rejectRate": 0.016,
+     "rejectSE": 0.005611416933360059
+    },
+    {
+     "method": "pb",
+     "n": 500,
+     "rejectRate": 0.038,
+     "rejectSE": 0.00855055553750749
+    }
+   ],
+   "rates01": [
+    {
+     "method": "wald",
+     "n": 500,
+     "rejectRate": 0.016,
+     "rejectSE": 0.005611416933360059
+    },
+    {
+     "method": "lrt",
+     "n": 500,
+     "rejectRate": 0,
+     "rejectSE": 0
+    },
+    {
+     "method": "satterthwaite",
+     "n": 500,
+     "rejectRate": 0,
+     "rejectSE": 0
+    },
+    {
+     "method": "kr",
+     "n": 500,
+     "rejectRate": 0,
+     "rejectSE": 0
+    },
+    {
+     "method": "pb",
+     "n": 500,
+     "rejectRate": 0,
+     "rejectSE": 0
+    }
+   ],
+   "singularRate": 0.336,
+   "medianDfSat": 5.000037714027254,
+   "medianDfKR": 5,
+   "meanSE": 27.289056530603023,
+   "meanSEKR": 27.28905653060303,
+   "sdEstimate": 26.814492504421924,
+   "bias": -1.9395040876338967
+  },
+  "seconds": 463.915
+ },
+ "subj_effect_6": {
+  "spec": {
+   "nSubj": 6,
+   "nItem": 0,
+   "reps": 10,
+   "layout": "within",
+   "beta": [
+    500,
+    50
+   ],
+   "subj": {
+    "int": 60,
+    "slope": 50,
+    "cor": 0
+   },
+   "item": {
+    "int": 0,
+    "slope": 0,
+    "cor": 0
+   },
+   "sigma": 100
+  },
+  "formulas": {
+   "full": "y ~ c + (1 + c | subj)",
+   "reduced": "y ~ 1 + (1 + c | subj)"
+  },
+  "nsim": 2000,
+  "analytic": {
+   "n": 2000,
+   "notConverged": 0,
+   "rates": [
+    {
+     "method": "wald",
+     "n": 2000,
+     "rejectRate": 0.46,
+     "rejectSE": 0.011144505372604026
+    },
+    {
+     "method": "lrt",
+     "n": 2000,
+     "rejectRate": 0.413,
+     "rejectSE": 0.011009791097019052
+    },
+    {
+     "method": "satterthwaite",
+     "n": 2000,
+     "rejectRate": 0.304,
+     "rejectSE": 0.010285523807760107
+    },
+    {
+     "method": "kr",
+     "n": 2000,
+     "rejectRate": 0.279,
+     "rejectSE": 0.010028933143659899
+    }
+   ],
+   "rates01": [
+    {
+     "method": "wald",
+     "n": 2000,
+     "rejectRate": 0.2775,
+     "rejectSE": 0.010012336140981284
+    },
+    {
+     "method": "lrt",
+     "n": 2000,
+     "rejectRate": 0.1535,
+     "rejectSE": 0.00806032722660811
+    },
+    {
+     "method": "satterthwaite",
+     "n": 2000,
+     "rejectRate": 0.1025,
+     "rejectSE": 0.006782099601155972
+    },
+    {
+     "method": "kr",
+     "n": 2000,
+     "rejectRate": 0.047,
+     "rejectSE": 0.00473238840333293
+    }
+   ],
+   "singularRate": 0.341,
+   "medianDfSat": 5.000037577251503,
+   "medianDfKR": 5,
+   "meanSE": 27.430686308079256,
+   "meanSEKR": 27.430686308079252,
+   "sdEstimate": 27.333709391035473,
+   "bias": -0.2476049079250373
+  },
+  "pb": {
+   "samples": 99,
+   "n": 300,
+   "notConverged": 0,
+   "rates": [
+    {
+     "method": "wald",
+     "n": 300,
+     "rejectRate": 0.42,
+     "rejectSE": 0.028495613697550014
+    },
+    {
+     "method": "lrt",
+     "n": 300,
+     "rejectRate": 0.36,
+     "rejectSE": 0.027712812921102038
+    },
+    {
+     "method": "satterthwaite",
+     "n": 300,
+     "rejectRate": 0.31666666666666665,
+     "rejectSE": 0.026856959922826266
+    },
+    {
+     "method": "kr",
+     "n": 300,
+     "rejectRate": 0.2866666666666667,
+     "rejectSE": 0.02610803764417444
+    },
+    {
+     "method": "pb",
+     "n": 300,
+     "rejectRate": 0.27666666666666667,
+     "rejectSE": 0.02582777718027771
+    }
+   ],
+   "rates01": [
+    {
+     "method": "wald",
+     "n": 300,
+     "rejectRate": 0.2866666666666667,
+     "rejectSE": 0.02610803764417444
+    },
+    {
+     "method": "lrt",
+     "n": 300,
+     "rejectRate": 0.14333333333333334,
+     "rejectSE": 0.02023107254438816
+    },
+    {
+     "method": "satterthwaite",
+     "n": 300,
+     "rejectRate": 0.08333333333333333,
+     "rejectSE": 0.015957118462605634
+    },
+    {
+     "method": "kr",
+     "n": 300,
+     "rejectRate": 0.04666666666666667,
+     "rejectSE": 0.012177696674506895
+    },
+    {
+     "method": "pb",
+     "n": 300,
+     "rejectRate": 0,
+     "rejectSE": 0
+    }
+   ],
+   "singularRate": 0.3433333333333333,
+   "medianDfSat": 5.000037040002722,
+   "medianDfKR": 5.000000000000001,
+   "meanSE": 27.271025068650744,
+   "meanSEKR": 27.271025068650733,
+   "sdEstimate": 27.282734092912158,
+   "bias": -1.3101128642983895
+  },
+  "seconds": 302.69
+ },
+ "subj_null_8": {
+  "spec": {
+   "nSubj": 8,
+   "nItem": 0,
+   "reps": 10,
+   "layout": "within",
+   "beta": [
+    500,
+    0
+   ],
+   "subj": {
+    "int": 60,
+    "slope": 50,
+    "cor": 0
+   },
+   "item": {
+    "int": 0,
+    "slope": 0,
+    "cor": 0
+   },
+   "sigma": 100
+  },
+  "formulas": {
+   "full": "y ~ c + (1 + c | subj)",
+   "reduced": "y ~ 1 + (1 + c | subj)"
+  },
+  "nsim": 2000,
+  "analytic": {
+   "n": 2000,
+   "notConverged": 0,
+   "rates": [
+    {
+     "method": "wald",
+     "n": 2000,
+     "rejectRate": 0.0765,
+     "rejectSE": 0.005943389184631947
+    },
+    {
+     "method": "lrt",
+     "n": 2000,
+     "rejectRate": 0.0685,
+     "rejectSE": 0.0056483515294287415
+    },
+    {
+     "method": "satterthwaite",
+     "n": 2000,
+     "rejectRate": 0.0525,
+     "rejectSE": 0.004987171041783107
+    },
+    {
+     "method": "kr",
+     "n": 2000,
+     "rejectRate": 0.0425,
+     "rejectSE": 0.0045107510461119445
+    }
+   ],
+   "rates01": [
+    {
+     "method": "wald",
+     "n": 2000,
+     "rejectRate": 0.0275,
+     "rejectSE": 0.0036567574434189644
+    },
+    {
+     "method": "lrt",
+     "n": 2000,
+     "rejectRate": 0.017,
+     "rejectSE": 0.002890588175441116
+    },
+    {
+     "method": "satterthwaite",
+     "n": 2000,
+     "rejectRate": 0.014,
+     "rejectSE": 0.002627165773224065
+    },
+    {
+     "method": "kr",
+     "n": 2000,
+     "rejectRate": 0.007,
+     "rejectSE": 0.0018642692938521516
+    }
+   ],
+   "singularRate": 0.239,
+   "medianDfSat": 7.000049533818764,
+   "medianDfKR": 7.000000000000002,
+   "meanSE": 23.47113666196793,
+   "meanSEKR": 23.47113666196793,
+   "sdEstimate": 24.379875856736916,
+   "bias": -0.8770126171664466
+  },
+  "pb": {
+   "samples": 99,
+   "n": 500,
+   "notConverged": 0,
+   "rates": [
+    {
+     "method": "wald",
+     "n": 500,
+     "rejectRate": 0.096,
+     "rejectSE": 0.013174520864152897
+    },
+    {
+     "method": "lrt",
+     "n": 500,
+     "rejectRate": 0.09,
+     "rejectSE": 0.012798437404620925
+    },
+    {
+     "method": "satterthwaite",
+     "n": 500,
+     "rejectRate": 0.072,
+     "rejectSE": 0.011559930795640603
+    },
+    {
+     "method": "kr",
+     "n": 500,
+     "rejectRate": 0.058,
+     "rejectSE": 0.010453324829928513
+    },
+    {
+     "method": "pb",
+     "n": 500,
+     "rejectRate": 0.07,
+     "rejectSE": 0.011410521460476731
+    }
+   ],
+   "rates01": [
+    {
+     "method": "wald",
+     "n": 500,
+     "rejectRate": 0.04,
+     "rejectSE": 0.008763560920082658
+    },
+    {
+     "method": "lrt",
+     "n": 500,
+     "rejectRate": 0.024,
+     "rejectSE": 0.00684455988358638
+    },
+    {
+     "method": "satterthwaite",
+     "n": 500,
+     "rejectRate": 0.02,
+     "rejectSE": 0.006260990336999411
+    },
+    {
+     "method": "kr",
+     "n": 500,
+     "rejectRate": 0.018,
+     "rejectSE": 0.005945754788081997
+    },
+    {
+     "method": "pb",
+     "n": 500,
+     "rejectRate": 0,
+     "rejectSE": 0
+    }
+   ],
+   "singularRate": 0.25,
+   "medianDfSat": 7.000048949169631,
+   "medianDfKR": 7.000000000000002,
+   "meanSE": 23.164118977177004,
+   "meanSEKR": 23.164118977177008,
+   "sdEstimate": 25.652765971735526,
+   "bias": -1.3111343533164845
+  },
+  "seconds": 737.566
+ },
+ "subj_effect_8": {
+  "spec": {
+   "nSubj": 8,
+   "nItem": 0,
+   "reps": 10,
+   "layout": "within",
+   "beta": [
+    500,
+    50
+   ],
+   "subj": {
+    "int": 60,
+    "slope": 50,
+    "cor": 0
+   },
+   "item": {
+    "int": 0,
+    "slope": 0,
+    "cor": 0
+   },
+   "sigma": 100
+  },
+  "formulas": {
+   "full": "y ~ c + (1 + c | subj)",
+   "reduced": "y ~ 1 + (1 + c | subj)"
+  },
+  "nsim": 2000,
+  "analytic": {
+   "n": 2000,
+   "notConverged": 0,
+   "rates": [
+    {
+     "method": "wald",
+     "n": 2000,
+     "rejectRate": 0.5515,
+     "rejectSE": 0.01112087563998447
+    },
+    {
+     "method": "lrt",
+     "n": 2000,
+     "rejectRate": 0.513,
+     "rejectSE": 0.011176560293757645
+    },
+    {
+     "method": "satterthwaite",
+     "n": 2000,
+     "rejectRate": 0.419,
+     "rejectSE": 0.011032656071862296
+    },
+    {
+     "method": "kr",
+     "n": 2000,
+     "rejectRate": 0.4035,
+     "rejectSE": 0.010970135596244926
+    }
+   ],
+   "rates01": [
+    {
+     "method": "wald",
+     "n": 2000,
+     "rejectRate": 0.329,
+     "rejectSE": 0.010506164856882839
+    },
+    {
+     "method": "lrt",
+     "n": 2000,
+     "rejectRate": 0.2285,
+     "rejectSE": 0.00938849695105665
+    },
+    {
+     "method": "satterthwaite",
+     "n": 2000,
+     "rejectRate": 0.1675,
+     "rejectSE": 0.008349962574766428
+    },
+    {
+     "method": "kr",
+     "n": 2000,
+     "rejectRate": 0.14,
+     "rejectSE": 0.00775886589650833
+    }
+   ],
+   "singularRate": 0.2395,
+   "medianDfSat": 7.000049535322106,
+   "medianDfKR": 7.000000000000002,
+   "meanSE": 23.47113670202766,
+   "meanSEKR": 23.471136702027657,
+   "sdEstimate": 24.379875856736902,
+   "bias": -0.8770126171664785
+  },
+  "pb": {
+   "samples": 99,
+   "n": 300,
+   "notConverged": 0,
+   "rates": [
+    {
+     "method": "wald",
+     "n": 300,
+     "rejectRate": 0.56,
+     "rejectSE": 0.0286589136802729
+    },
+    {
+     "method": "lrt",
+     "n": 300,
+     "rejectRate": 0.51,
+     "rejectSE": 0.028861739379323625
+    },
+    {
+     "method": "satterthwaite",
+     "n": 300,
+     "rejectRate": 0.43,
+     "rejectSE": 0.028583211855912904
+    },
+    {
+     "method": "kr",
+     "n": 300,
+     "rejectRate": 0.4166666666666667,
+     "rejectSE": 0.02846375212766555
+    },
+    {
+     "method": "pb",
+     "n": 300,
+     "rejectRate": 0.38333333333333336,
+     "rejectSE": 0.02807067799257729
+    }
+   ],
+   "rates01": [
+    {
+     "method": "wald",
+     "n": 300,
+     "rejectRate": 0.3433333333333333,
+     "rejectSE": 0.027413838084414933
+    },
+    {
+     "method": "lrt",
+     "n": 300,
+     "rejectRate": 0.24666666666666667,
+     "rejectSE": 0.024887896805624362
+    },
+    {
+     "method": "satterthwaite",
+     "n": 300,
+     "rejectRate": 0.20666666666666667,
+     "rejectSE": 0.023377735530168836
+    },
+    {
+     "method": "kr",
+     "n": 300,
+     "rejectRate": 0.17333333333333334,
+     "rejectSE": 0.02185473929447866
+    },
+    {
+     "method": "pb",
+     "n": 300,
+     "rejectRate": 0,
+     "rejectSE": 0
+    }
+   ],
+   "singularRate": 0.26,
+   "medianDfSat": 7.000051542387756,
+   "medianDfKR": 7.000000000000002,
+   "meanSE": 23.05155057240463,
+   "meanSEKR": 23.05155057240463,
+   "sdEstimate": 26.817461271458274,
+   "bias": -0.6611447180444543
+  },
+  "seconds": 291.545
+ },
+ "subj_null_12": {
+  "spec": {
+   "nSubj": 12,
+   "nItem": 0,
+   "reps": 10,
+   "layout": "within",
+   "beta": [
+    500,
+    0
+   ],
+   "subj": {
+    "int": 60,
+    "slope": 50,
+    "cor": 0
+   },
+   "item": {
+    "int": 0,
+    "slope": 0,
+    "cor": 0
+   },
+   "sigma": 100
+  },
+  "formulas": {
+   "full": "y ~ c + (1 + c | subj)",
+   "reduced": "y ~ 1 + (1 + c | subj)"
+  },
+  "nsim": 2000,
+  "analytic": {
+   "n": 2000,
+   "notConverged": 0,
+   "rates": [
+    {
+     "method": "wald",
+     "n": 2000,
+     "rejectRate": 0.0665,
+     "rejectSE": 0.005571254347092763
+    },
+    {
+     "method": "lrt",
+     "n": 2000,
+     "rejectRate": 0.0605,
+     "rejectSE": 0.005331029450303197
+    },
+    {
+     "method": "satterthwaite",
+     "n": 2000,
+     "rejectRate": 0.046,
+     "rejectSE": 0.00468422885862764
+    },
+    {
+     "method": "kr",
+     "n": 2000,
+     "rejectRate": 0.0405,
+     "rejectSE": 0.004407933189148856
+    }
+   ],
+   "rates01": [
+    {
+     "method": "wald",
+     "n": 2000,
+     "rejectRate": 0.022,
+     "rejectSE": 0.003279939023823461
+    },
+    {
+     "method": "lrt",
+     "n": 2000,
+     "rejectRate": 0.0105,
+     "rejectSE": 0.002279226842593778
+    },
+    {
+     "method": "satterthwaite",
+     "n": 2000,
+     "rejectRate": 0.008,
+     "rejectSE": 0.0019919839356781974
+    },
+    {
+     "method": "kr",
+     "n": 2000,
+     "rejectRate": 0.006,
+     "rejectSE": 0.0017268468374467957
+    }
+   ],
+   "singularRate": 0.1315,
+   "medianDfSat": 11.000060532466705,
+   "medianDfKR": 11.000000000000004,
+   "meanSE": 18.90307697925236,
+   "meanSEKR": 18.903076979252365,
+   "sdEstimate": 19.051538633253514,
+   "bias": -0.4896162555932727
+  },
+  "pb": {
+   "samples": 99,
+   "n": 500,
+   "notConverged": 0,
+   "rates": [
+    {
+     "method": "wald",
+     "n": 500,
+     "rejectRate": 0.058,
+     "rejectSE": 0.010453324829928513
+    },
+    {
+     "method": "lrt",
+     "n": 500,
+     "rejectRate": 0.056,
+     "rejectSE": 0.010282412168358162
+    },
+    {
+     "method": "satterthwaite",
+     "n": 500,
+     "rejectRate": 0.046,
+     "rejectSE": 0.00936845771725528
+    },
+    {
+     "method": "kr",
+     "n": 500,
+     "rejectRate": 0.04,
+     "rejectSE": 0.008763560920082658
+    },
+    {
+     "method": "pb",
+     "n": 500,
+     "rejectRate": 0.038,
+     "rejectSE": 0.00855055553750749
+    }
+   ],
+   "rates01": [
+    {
+     "method": "wald",
+     "n": 500,
+     "rejectRate": 0.022,
+     "rejectSE": 0.006559878047646922
+    },
+    {
+     "method": "lrt",
+     "n": 500,
+     "rejectRate": 0.014,
+     "rejectSE": 0.00525433154644813
+    },
+    {
+     "method": "satterthwaite",
+     "n": 500,
+     "rejectRate": 0.012,
+     "rejectSE": 0.004869496893930624
+    },
+    {
+     "method": "kr",
+     "n": 500,
+     "rejectRate": 0.008,
+     "rejectSE": 0.003983967871356395
+    },
+    {
+     "method": "pb",
+     "n": 500,
+     "rejectRate": 0,
+     "rejectSE": 0
+    }
+   ],
+   "singularRate": 0.126,
+   "medianDfSat": 11.000055255400655,
+   "medianDfKR": 11.000000000000004,
+   "meanSE": 18.865428950387276,
+   "meanSEKR": 18.865428950387276,
+   "sdEstimate": 18.970356458053434,
+   "bias": 0.074743647239109
+  },
+  "seconds": 831.784
+ },
+ "subj_effect_12": {
+  "spec": {
+   "nSubj": 12,
+   "nItem": 0,
+   "reps": 10,
+   "layout": "within",
+   "beta": [
+    500,
+    50
+   ],
+   "subj": {
+    "int": 60,
+    "slope": 50,
+    "cor": 0
+   },
+   "item": {
+    "int": 0,
+    "slope": 0,
+    "cor": 0
+   },
+   "sigma": 100
+  },
+  "formulas": {
+   "full": "y ~ c + (1 + c | subj)",
+   "reduced": "y ~ 1 + (1 + c | subj)"
+  },
+  "nsim": 2000,
+  "analytic": {
+   "n": 2000,
+   "notConverged": 0,
+   "rates": [
+    {
+     "method": "wald",
+     "n": 2000,
+     "rejectRate": 0.7235,
+     "rejectSE": 0.010001193678756551
+    },
+    {
+     "method": "lrt",
+     "n": 2000,
+     "rejectRate": 0.6955,
+     "rejectSE": 0.0102902806084188
+    },
+    {
+     "method": "satterthwaite",
+     "n": 2000,
+     "rejectRate": 0.644,
+     "rejectSE": 0.010706633457814833
+    },
+    {
+     "method": "kr",
+     "n": 2000,
+     "rejectRate": 0.64,
+     "rejectSE": 0.01073312629199899
+    }
+   ],
+   "rates01": [
+    {
+     "method": "wald",
+     "n": 2000,
+     "rejectRate": 0.505,
+     "rejectSE": 0.01117978085652845
+    },
+    {
+     "method": "lrt",
+     "n": 2000,
+     "rejectRate": 0.4295,
+     "rejectSE": 0.011068643774193837
+    },
+    {
+     "method": "satterthwaite",
+     "n": 2000,
+     "rejectRate": 0.3535,
+     "rejectSE": 0.010689662062011128
+    },
+    {
+     "method": "kr",
+     "n": 2000,
+     "rejectRate": 0.3435,
+     "rejectSE": 0.010618562755853544
+    }
+   ],
+   "singularRate": 0.1315,
+   "medianDfSat": 11.00006052582494,
+   "medianDfKR": 11.000000000000004,
+   "meanSE": 18.90307697740341,
+   "meanSEKR": 18.90307697740341,
+   "sdEstimate": 19.051538633253507,
+   "bias": -0.4896162555933543
+  },
+  "pb": {
+   "samples": 99,
+   "n": 300,
+   "notConverged": 0,
+   "rates": [
+    {
+     "method": "wald",
+     "n": 300,
+     "rejectRate": 0.7266666666666667,
+     "rejectSE": 0.025730800105594736
+    },
+    {
+     "method": "lrt",
+     "n": 300,
+     "rejectRate": 0.69,
+     "rejectSE": 0.026702059845637376
+    },
+    {
+     "method": "satterthwaite",
+     "n": 300,
+     "rejectRate": 0.6333333333333333,
+     "rejectSE": 0.02782218672344203
+    },
+    {
+     "method": "kr",
+     "n": 300,
+     "rejectRate": 0.6333333333333333,
+     "rejectSE": 0.02782218672344203
+    },
+    {
+     "method": "pb",
+     "n": 300,
+     "rejectRate": 0.5766666666666667,
+     "rejectSE": 0.028526141357371502
+    }
+   ],
+   "rates01": [
+    {
+     "method": "wald",
+     "n": 300,
+     "rejectRate": 0.4866666666666667,
+     "rejectSE": 0.02885724762933466
+    },
+    {
+     "method": "lrt",
+     "n": 300,
+     "rejectRate": 0.4,
+     "rejectSE": 0.0282842712474619
+    },
+    {
+     "method": "satterthwaite",
+     "n": 300,
+     "rejectRate": 0.33666666666666667,
+     "rejectSE": 0.02728383051199753
+    },
+    {
+     "method": "kr",
+     "n": 300,
+     "rejectRate": 0.33,
+     "rejectSE": 0.027147743920996455
+    },
+    {
+     "method": "pb",
+     "n": 300,
+     "rejectRate": 0,
+     "rejectSE": 0
+    }
+   ],
+   "singularRate": 0.13666666666666666,
+   "medianDfSat": 11.000057544032831,
+   "medianDfKR": 11.000000000000004,
+   "meanSE": 18.90781852305904,
+   "meanSEKR": 18.907818523059035,
+   "sdEstimate": 19.164647440147842,
+   "bias": -1.1754853234055318
+  },
+  "seconds": 399.724
+ }
+}

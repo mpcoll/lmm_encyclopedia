@@ -1,0 +1,265 @@
+---
+description: Satterthwaite and Kenward-Roger approximations for t and F tests of fixed effects in linear mixed models (lmerTest, pbkrtest) - how each chooses the denominator degrees of freedom, how Kenward-Roger also corrects the standard errors, when the two agree, and multi-df F tests.
+status: draft
+updated: 2026-12-18
+---
+import KRvsSatDemo from '../../../components/demos/inference/KRvsSatDemo.tsx';
+
+<TLDR>
+Both methods keep the t (or F) statistic and replace the unknown reference distribution by a t (or F) with
+**approximate denominator degrees of freedom**, chosen so that the variance estimate behind the test behaves like a
+χ² with that many df. <Term id="satterthwaite">Satterthwaite</Term> (lmerTest's default) does only that.
+<Term id="kenward-roger">Kenward–Roger</Term> also **inflates the covariance matrix of the fixed effects**, which is
+too small when the variances are estimated, and rescales F statistics with several df. In balanced designs both give
+the classical ANOVA df, unless the fit is singular, where Kenward–Roger's df are usually smaller. For one
+coefficient their df differ only through a detail of the computation (expected or observed information). With few,
+unequal groups the two diverge, Kenward–Roger's standard error is larger, and either can give the smaller p-value
+on a given dataset. Both need REML fits of Gaussian models; Kenward–Roger is slower on large datasets.
+</TLDR>
+
+## Intuition
+
+The t statistic of a mixed model divides an estimate by a standard error that is computed from several estimated
+variances (between participants, between items, residual). [There is no exact t distribution for it](../why-no-pvalues/),
+but if the squared standard error behaved like a variance estimated from ν independent pieces of information, the
+statistic would follow a t distribution with ν df. **Satterthwaite's** idea (from 1946, for combinations of mean
+squares) is to find the ν that makes the mean and variance match <Cite id="satterthwaite1946" />. lmerTest computes
+it for any contrast of an lmer fit from two ingredients: how the squared standard error changes when each variance
+parameter changes (a gradient), and how uncertain the variance parameters are (the inverse of the curvature of the
+REML likelihood) <Cite id="kuznetsova2017" />. When the standard error depends mostly on a variance estimated from K
+participants, ν is close to K − 1; when it depends mostly on the residual variance, ν is large.
+
+**Kenward and Roger** started from a second problem. The standard error itself is too small on average: it is
+computed as if the estimated variances were the true ones, and plugging in estimates both adds uncertainty about β̂
+that the formula ignores and biases the plug-in formula downward <Cite id="kenward1997" />. Their method inflates the
+covariance matrix of the fixed effects to correct for both, then chooses the df (and, for F tests with several
+numerator df, a scaling of the statistic) so that the corrected statistic matches an F distribution in its first two
+moments. They derived it for REML fits, and later refined the covariance correction for nonlinear covariance
+structures <Cite id="kenward2009" />; pbkrtest implements the method for lme4 <Cite id="halekoh2014" />, and lmerTest
+and pymer4 call pbkrtest.
+
+**When do they agree?** In balanced designs where a classical repeated-measures or split-plot ANOVA has an exact
+F test, both reproduce its df, and Kenward–Roger's correction of the covariance vanishes. With unbalanced data,
+missing cells, or few groups of very unequal size, they part: Kenward–Roger's standard errors are larger, and its
+df can be larger or smaller than Satterthwaite's. Near a singular fit they can differ a lot, because Satterthwaite (as
+lmerTest computes it) uses the observed curvature of the likelihood, which behaves erratically at the boundary,
+while Kenward–Roger uses the expected information.
+
+<Demo
+  title="Wald, Satterthwaite and Kenward–Roger on one dataset"
+  todo="Start with 5 sites of unequal size and compare the three intervals. Press New dataset a few times. Then switch Site sizes to Equal, and finally raise Number of sites to 12."
+  insight="With few sites of unequal size, Kenward–Roger's standard error is larger than the plug-in one and its df differ from Satterthwaite's, so the intervals and p-values differ; with equal sites they nearly coincide, and the Wald interval is always the narrowest."
+  caption="One simulated dataset: K sites, each with half its observations in each condition (c = ±0.5), y = 500 + site intercept (SD 50) + (30 + site deviation of the effect (SD as set)) × c + noise (SD 100). Unequal sites have 4, 30, 8, 20, 6, 14, 24, 10, 5, 16, 12 and 28 observations (the first K of them); equal sites have 14. The model y ~ c + (1 + c | site) is fitted by REML in your browser; Satterthwaite's df are computed as lmerTest computes them, Kenward–Roger's SE and df as pbkrtest computes them."
+>
+  <KRvsSatDemo client:visible />
+</Demo>
+
+**How much do they differ?** On the reference datasets we use to test this site's implementation against
+pbkrtest and lmerTest (`src/lib/lmm/__tests__/fixtures/kr/`), the df of the two methods were identical for balanced
+designs (17 and 17 for a random-slope model with 18 participants; 23 and 23 for a maximal 2 × 2 within-participant
+design with 24 participants), within 1% for a large crossed design with 30 participants and 20 items and some missing
+data (21.54 and 21.53), and far apart for six sites of unequal size (4.63 for Kenward–Roger, 2.97 for Satterthwaite;
+standard errors 3.88 and 3.77; p = .088 and .114). How the two behave over many datasets is in the
+[comparison of p-value methods](../compare-pvalue-methods/): in our simulations both kept false positives near or below
+5% (at most 5.3%, within Monte Carlo error of 5%), Kenward–Roger more conservatively when many fits were singular.
+
+<TheMath>
+Write the marginal covariance as a linear function of the variance parameters,
+$\mathbf V = \sum_r \gamma_r \mathbf G_r$ (one $\mathbf G_r$ per variance and covariance of the random effects, and
+$\mathbf I$ for the residual), and let $\boldsymbol\Phi = (\mathbf X'\mathbf V^{-1}\mathbf X)^{-1}$ be the usual
+covariance of $\hat{\boldsymbol\beta}$, evaluated at the REML estimates.
+
+**Satterthwaite (one contrast).** For $v = \mathbf l'\boldsymbol\Phi\mathbf l$,
+
+$$
+\nu = \frac{2\,v^2}{\mathbf g'\mathbf A\,\mathbf g},
+\qquad g_r = \frac{\partial v}{\partial \gamma_r},
+$$
+
+with $\mathbf A$ the asymptotic covariance of the variance parameters. lmerTest parametrizes the variances by lme4's
+(θ, σ), takes $\mathbf A = 2\mathbf H^{-1}$ from the numerical Hessian $\mathbf H$ of the REML deviance, and computes
+the gradient numerically <Cite id="kuznetsova2017" />. For an F test of q contrasts, lmerTest decomposes
+$\mathbf L\boldsymbol\Phi\mathbf L'$ into q independent directions, computes ν for each and combines them into one
+denominator df.
+
+**Kenward–Roger.** With
+$\mathbf P_r = -\mathbf X'\mathbf V^{-1}\mathbf G_r\mathbf V^{-1}\mathbf X$,
+$\mathbf Q_{rs} = \mathbf X'\mathbf V^{-1}\mathbf G_r\mathbf V^{-1}\mathbf G_s\mathbf V^{-1}\mathbf X$ and
+$\mathbf W$ the inverse of the expected REML information of $\boldsymbol\gamma$, the adjusted covariance is
+
+$$
+\boldsymbol\Phi_A = \boldsymbol\Phi + 2\,\boldsymbol\Phi\Big[\sum_{r,s} W_{rs}\big(\mathbf Q_{rs} - \mathbf P_r\boldsymbol\Phi\mathbf P_s\big)\Big]\boldsymbol\Phi
+$$
+
+(the term with second derivatives of $\mathbf V$ is zero because $\mathbf V$ is linear in $\boldsymbol\gamma$). For
+$H_0\!: \mathbf L\boldsymbol\beta = \mathbf 0$ with q rows, the statistic is
+
+$$
+F^* = \frac{\lambda}{q}\,(\mathbf L\hat{\boldsymbol\beta})'\big(\mathbf L\boldsymbol\Phi_A\mathbf L'\big)^{-1}\mathbf L\hat{\boldsymbol\beta}
+\;\approx\; F_{q,\,m},
+$$
+
+where m and the scale λ are chosen to match the first two moments of $F^*$ with those of $F_{q,m}$. They depend on
+$A_1 = \sum_{rs} W_{rs}\operatorname{tr}(\boldsymbol\Theta\boldsymbol\Phi\mathbf P_r\boldsymbol\Phi)\operatorname{tr}(\boldsymbol\Theta\boldsymbol\Phi\mathbf P_s\boldsymbol\Phi)$
+and
+$A_2 = \sum_{rs} W_{rs}\operatorname{tr}(\boldsymbol\Theta\boldsymbol\Phi\mathbf P_r\boldsymbol\Phi\boldsymbol\Theta\boldsymbol\Phi\mathbf P_s\boldsymbol\Phi)$,
+with $\boldsymbol\Theta = \mathbf L'(\mathbf L\boldsymbol\Phi\mathbf L')^{-1}\mathbf L$ <Cite id="kenward1997" />
+<Cite id="halekoh2014" />.
+
+**One contrast.** For q = 1, $A_1 = A_2$, the scale is λ = 1 and
+
+$$
+m = \frac{2}{A_2} = \frac{2\,(\mathbf l'\boldsymbol\Phi\mathbf l)^2}{\mathbf g'\mathbf W\mathbf g}:
+$$
+
+Satterthwaite's formula, with the expected instead of the observed information. So for a single coefficient the
+methods differ in (1) Kenward–Roger's larger standard error $\sqrt{\mathbf l'\boldsymbol\Phi_A\mathbf l}$ and (2)
+expected vs observed information in the df, which coincide at an interior optimum in balanced designs and can
+differ markedly at a singular fit.
+
+**This site's implementation** (`src/lib/lmm/kenwardroger.ts`) computes all of this in the space of the random
+effects, using $\mathbf V^{-1} = \sigma^{-2}(\mathbf I - \mathbf Z\mathbf S\mathbf Z')$ with
+$\mathbf S = \boldsymbol\Lambda(\boldsymbol\Lambda'\mathbf Z'\mathbf Z\boldsymbol\Lambda + \mathbf I)^{-1}\boldsymbol\Lambda'$,
+and matches pbkrtest's adjusted covariance, df and F statistics to better than 0.2% on our reference datasets.
+</TheMath>
+
+<Choosing>
+- **Assumes:** a Gaussian linear mixed model fitted by REML; the random-effects structure is right; enough data that
+  the variance estimates are not all on the boundary. Both are approximations, not exact tests.
+- **Use it when:** you test fixed effects of an LMM with fewer than a few dozen participants or items, which is most
+  experiments. Satterthwaite is the faster default (lmerTest, pymer4); Kenward–Roger, which also corrects the
+  standard error, is the choice with few groups and unbalanced data. Reviews of small-sample multilevel models point to REML with small-sample df
+  as the safe combination <Cite id="mcneish2016" /> <Cite id="elff2021" />.
+- **It fails when:** fits are singular (both become erratic; Satterthwaite can return very large df); the model is a
+  GLMM (neither applies; use likelihood-ratio tests or a [parametric bootstrap](../parametric-bootstrap/)); the
+  dataset is large (Kenward–Roger in pbkrtest works with n × n matrices: slow and memory-hungry beyond a few thousand
+  observations, where it no longer matters).
+- **Alternatives:** [Wald and likelihood-ratio tests](../wald-lrt/) with many units;
+  [parametric bootstrap](../parametric-bootstrap/) with few; see the [comparison](../compare-pvalue-methods/).
+</Choosing>
+
+<Decisions>
+| Decision | Recommended default | Trade-off |
+|---|---|---|
+| Satterthwaite or Kenward–Roger | Satterthwaite by default; Kenward–Roger with few groups (below about 10 to 15) or very unbalanced data | Kenward–Roger also corrects the standard error and is slower; it was the more conservative in our (balanced) simulations; the two agree in balanced designs without singular fits |
+| Estimation method | REML (required by Kenward–Roger; lmerTest's Satterthwaite works with ML fits too) | ML fits underestimate the variances and give liberal tests with few groups |
+| Several coefficients at once | F test of the term (`anova(m, ddf = …)`, `KRmodcomp`) | One test per term controls the error rate for the omnibus question; follow-up contrasts go to [emmeans](../emmeans-contrasts/) |
+| Large datasets | Satterthwaite, or a Wald test when units number in the hundreds | Kenward–Roger's cost grows with the cube of the number of observations in pbkrtest |
+| Software defaults | State the method explicitly | emmeans switches df methods off above 3000 observations unless told otherwise |
+</Decisions>
+
+<Pitfalls>
+- **Mixing methods across tables.** `summary()` with Satterthwaite and `anova()` with Kenward–Roger (or emmeans with
+  its own default) give slightly different p-values for the same effect. Pick one method and pass it everywhere.
+- **Reporting the df as a sample size.** A df of 2.97 does not mean three participants were used; it is a moment
+  match, and it changes from dataset to dataset.
+- **Trusting either at a singular fit.** With a variance estimated at 0 or a correlation at ±1, Satterthwaite's df can
+  jump to values close to the number of observations. Check `isSingular()`; consider Kenward–Roger, a
+  [parametric bootstrap](../parametric-bootstrap/), or the simplification steps in
+  [singular fits](../../estimation/singular-fits/).
+- **Expecting either method to fix a misspecified model.** If the random slope of the tested effect is missing, the
+  standard error is wrong and no df method repairs it ([random slopes](../../specification/random-slopes/)).
+- **Kenward–Roger on ML fits.** lmerTest refuses; pbkrtest silently refits with REML. Fit with REML from the start.
+</Pitfalls>
+
+<Pitfalls title="What the warning means">
+- **`Model may not have converged with 1 eigenvalue close to zero: …`** — from lmerTest, when the Hessian of the
+  deviance it uses for Satterthwaite's df is nearly singular, typically at a singular fit. The fit may be fine; the
+  Satterthwaite df are then unreliable. Check the variance estimates; compare with Kenward–Roger.
+- **`Model failed to converge with 1 negative eigenvalue: …`** — from lmerTest: the deviance curves the wrong way
+  at the reported optimum. Treat it as a convergence problem ([convergence warnings](../../estimation/convergence/)).
+- **`Unable to compute Kenward-Roger t-test: using Satterthwaite instead`** — lmerTest could not run pbkrtest (not
+  installed, or it failed); the table you see uses Satterthwaite's method.
+- **`Note: D.f. calculations have been disabled because the number of observations exceeds 3000.`** — from emmeans:
+  above 3000 observations it uses asymptotic (z) intervals and tests unless you set `pbkrtest.limit` or
+  `lmerTest.limit`. With that many observations and many participants the difference is usually negligible; with
+  many observations from few participants, raise the limit.
+</Pitfalls>
+
+## Code
+
+Three conditions within six sites of unequal size, tested both ways, coefficient by coefficient and as one F test
+of the factor.
+
+<CodeTabs>
+
+```python
+import numpy as np
+import polars as pl
+from pymer4.models import lmer
+
+# Six sites of unequal size, three conditions within each site; the condition effects vary between sites.
+rng = np.random.default_rng(4)
+sizes = [6, 9, 12, 18, 24, 36]
+site = np.repeat(np.arange(6), sizes)
+cond = np.concatenate([np.resize([0, 1, 2], n) for n in sizes])
+site_int = rng.normal(0, 40, 6)
+site_cond = rng.normal(0, 25, (6, 3))                      # site x condition deviations
+y = 500 + np.array([0, 20, 40])[cond] + site_int[site] + site_cond[site, cond] + rng.normal(0, 60, site.size)
+df = pl.DataFrame({"y": y, "cond": np.array(["A", "B", "C"])[cond], "site": [f"s{s}" for s in site]})
+
+m = lmer("y ~ cond + (1 | site) + (1 | site:cond)", data=df)
+m.set_factors("cond")
+m.fit()                                    # Satterthwaite (default)
+print(m.result_fit.select("term", "estimate", "std_error", "df", "p_value"))
+m.fit(conf_method="kr")                    # Kenward-Roger: adjusted SEs and df
+print(m.result_fit.select("term", "estimate", "std_error", "df", "p_value"))
+# F test of cond (emmeans::joint_tests), Satterthwaite and Kenward-Roger
+m.anova()
+print(m.result_anova)
+m.anova(jointtest_kwargs={"mode": "kenward-roger", "lmer_df": "kenward-roger"})
+print(m.result_anova)
+```
+
+```r
+library(lme4)
+library(lmerTest)   # Satterthwaite and Kenward-Roger t and F tests
+library(pbkrtest)   # KRmodcomp, vcovAdj
+
+# Six sites of unequal size, three conditions within each site; the condition effects vary between sites.
+set.seed(4)
+sizes <- c(6, 9, 12, 18, 24, 36)
+d <- data.frame(site = factor(rep(1:6, sizes)))
+d$cond <- factor(unlist(lapply(sizes, function(n) rep(c("A", "B", "C"), length.out = n))))
+site_int <- rnorm(6, 0, 40)
+site_cond <- matrix(rnorm(18, 0, 25), 6, 3)                         # site x condition deviations
+d$y <- 500 + c(A = 0, B = 20, C = 40)[as.character(d$cond)] + site_int[d$site] +
+  site_cond[cbind(as.integer(d$site), as.integer(d$cond))] + rnorm(nrow(d), 0, 60)
+
+m <- lmer(y ~ cond + (1 | site) + (1 | site:cond), data = d)
+summary(m)$coefficients                                   # Satterthwaite (default)
+summary(m, ddf = "Kenward-Roger")$coefficients            # adjusted SEs and KR df
+anova(m)                                                  # F test of cond, Satterthwaite
+anova(m, ddf = "Kenward-Roger")                           # F test of cond, Kenward-Roger
+m0 <- update(m, . ~ . - cond)
+KRmodcomp(m, m0)                                          # the same KR test from two nested models
+sqrt(diag(as.matrix(vcovAdj(m))))                         # KR-adjusted SEs
+```
+
+</CodeTabs>
+
+In the R run, the standard error of each condition contrast was 23.8 with Satterthwaite (8.4 df) and 24.0 with
+Kenward–Roger (9.4 df); the F test of the factor gave F(2, 8.4) = 2.27, p = .163 and F(2, 9.4) = 2.23, p = .161. Here
+Kenward–Roger's larger standard error and larger df nearly cancel. In the Python run (different random numbers) the
+df were 10.3 and 8.9.
+
+<Reporting>
+> *"Fixed effects were tested with F and t tests using the Kenward–Roger approximation for the denominator degrees of
+> freedom and the adjusted covariance matrix of the fixed effects (pbkrtest, version …, through lmerTest, version …),
+> on the REML fit."*
+
+Report the df with the test (t(9.4) = 2.10), and use the same method for every test and interval in the paper.
+</Reporting>
+
+<References
+  ids={['kenward1997', 'kenward2009', 'satterthwaite1946', 'kuznetsova2017', 'halekoh2014', 'luke2017', 'mcneish2016']}
+  notes={{
+    kenward1997: 'The original method: the bias of the plug-in covariance of the fixed effects, its correction, and the scaled F test.',
+    kenward2009: 'An improved version of the covariance adjustment for covariance structures that are nonlinear in their parameters.',
+    satterthwaite1946: 'The approximation for the df of a linear combination of mean squares that the mixed-model version generalizes.',
+    kuznetsova2017: 'How lmerTest computes Satterthwaite df for lmer fits, and its F tests.',
+    halekoh2014: 'pbkrtest, the implementation of Kenward–Roger used by lmerTest, afex and pymer4.',
+    luke2017: 'Simulations comparing the two (and other methods) in typical psychology designs.',
+    mcneish2016: 'A review of what goes wrong in two-level models with few clusters, and which estimation and inference choices help.',
+  }}
+/>

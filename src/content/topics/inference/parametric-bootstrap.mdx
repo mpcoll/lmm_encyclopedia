@@ -1,0 +1,228 @@
+---
+description: The parametric bootstrap for fixed effects in mixed models - simulating the null distribution of the likelihood-ratio statistic from the fitted model (pbkrtest::PBmodcomp, lme4 simulate and refit), how many simulations are needed, and when it is worth the time.
+status: draft
+updated: 2026-12-18
+---
+import BootstrapDemo from '../../../components/demos/inference/BootstrapDemo.tsx';
+
+<TLDR>
+Instead of trusting that the likelihood-ratio statistic follows a χ² distribution, **simulate its distribution**:
+take the fitted model *without* the effect, generate many new datasets from it with the same design, fit both
+models to each, and see how often the simulated statistic is as large as the observed one. The result is calibrated
+to your design, your number of participants and items, and your variance estimates, which makes it the
+likelihood-based test to use with few units. It costs two model fits per simulation (a thousand simulations means two
+thousand fits), and it is only as good as the fitted null model it simulates from. In our simulations with 4 to 12
+participants it rejected a true null in 3.8% to 7.0% of experiments, 1 to 2 points less often than the χ² version of
+the same test on the same experiments.
+</TLDR>
+
+## Intuition
+
+A likelihood-ratio test asks how much better the model with the effect fits than the model without it. To turn the
+answer into a p-value you need to know how large that improvement tends to be when the effect is truly zero. The χ²
+distribution is the answer in the limit of infinitely many participants and items
+([Wald and LRT](../wald-lrt/)). With six participants it is not, and you do not have to guess how far off it is:
+you can **simulate** the situation.
+
+The fitted null model is a complete description of a world in which the effect is zero: it has estimates of the
+intercept, of every variance and correlation, and of the residual noise. Simulating from it creates new datasets that
+look like yours (same participants, same items, same design, same amount of noise) but where the null hypothesis
+holds by construction. Fitting both models to each simulated dataset gives one draw of the likelihood-ratio statistic
+under the null. A thousand such draws are the reference distribution; the p-value is the proportion of them at least
+as large as the statistic from your real data.
+
+The idea is general: the same loop works for any statistic (a t value, an F value, a difference in AIC), for GLMMs,
+and for tests of variance components, where the χ² reference is also wrong ([testing random
+effects](../testing-random-effects/)). What it does **not** fix is the model: the bootstrap simulates from the
+fitted model, so it inherits a missing random slope or a wrong distribution, and with very few groups it simulates
+from variance estimates that are themselves uncertain.
+
+<Demo
+  title="A parametric bootstrap in your browser"
+  todo="Press Run the bootstrap and watch the histogram fill. Compare the bootstrap p with the χ² p. Then press New dataset, set True effect to 0, and run again; try 3 participants."
+  insight="With few participants, the simulated null distribution of the likelihood-ratio statistic has a heavier tail than χ² with 1 df, so the bootstrap p-value is larger than the χ² one. It is calibrated to this design, at the cost of two model fits per simulated dataset."
+  caption="The dataset: K participants × 2 conditions × 10 trials, y = 500 + participant intercept (SD 60) + (true effect + participant deviation of the effect (SD 40)) × c + noise (SD 100), c = ±0.5. Both models, y ~ c + (1 + c | subj) and y ~ 1 + (1 + c | subj), are fitted by ML in your browser. Each bootstrap sample simulates new random effects and noise from the fitted null model (as lme4's simulate()), refits both models and records the likelihood-ratio statistic. p (bootstrap) = (1 + number of samples above the observed statistic) / (1 + number of samples above 0), as pbkrtest computes it. Satterthwaite and Kenward–Roger p-values are from the REML fit, for comparison."
+>
+  <BootstrapDemo client:visible />
+</Demo>
+
+In our simulations (`data/sims/compare-pvalue-methods.sim.ts`; the demo's design with a between-participant SD of
+the effect of 50 instead of 40; 500 experiments per setting, each with 99 bootstrap samples), the false-positive rates
+of the parametric bootstrap and of the χ² test of the same statistic were:
+
+| Participants | Parametric bootstrap | LRT with χ² | Kenward–Roger t (same experiments) |
+|---|---|---|---|
+| 4 | 4.0% | 5.2% | 1.2% |
+| 6 | 3.8% | 5.2% | 1.6% |
+| 8 | 7.0% | 9.0% | 5.8% |
+| 12 | 3.8% | 5.6% | 4.0% |
+
+With 500 experiments the Monte Carlo uncertainty of a rate near 5% is about ±2 points. The 500 experiments with 8
+participants happened to produce more rejections for every method (χ² 9.0%, against 6.9% over all 2,000 experiments
+of that setting), but because the methods were applied to the same experiments, their order is informative: the
+bootstrap rejected less often than χ² in every setting. Kenward–Roger was more conservative still with 4 and 6
+participants, where many fits were singular. The [comparison of p-value methods](../compare-pvalue-methods/) adds power.
+
+<TheMath>
+**The algorithm** (pbkrtest's `PBmodcomp` <Cite id="halekoh2014" />). Let $\hat{\boldsymbol\psi}_0$ be the ML
+estimates of the null model $M_0$ (fixed effects, variances, residual SD), and
+$\Lambda_{\text{obs}} = -2(\ell_0 - \ell_1)$ the observed likelihood-ratio statistic of $M_0$ against $M_1$. For
+$b = 1, \dots, B$:
+
+1. simulate $\mathbf y^{*}_b = \mathbf X_0\hat{\boldsymbol\beta}_0 + \mathbf Z\mathbf b^{*} + \boldsymbol\varepsilon^{*}$,
+   with $\mathbf b^{*} \sim \mathcal N(\mathbf 0, \hat{\mathbf G}_0)$ and $\boldsymbol\varepsilon^{*} \sim \mathcal N(\mathbf 0, \hat\sigma_0^2\mathbf I)$;
+2. fit $M_0$ and $M_1$ to $\mathbf y^{*}_b$ by ML and record $\Lambda^{*}_b$.
+
+Then
+
+$$
+p_{\text{PB}} = \frac{1 + \#\{b : \Lambda^{*}_b > \Lambda_{\text{obs}}\}}{1 + \#\{b : \Lambda^{*}_b > 0\}}.
+$$
+
+The +1 in numerator and denominator counts the observed dataset as one of the samples, so that the p-value is never
+0; pbkrtest also leaves out samples where the statistic is exactly 0 (both models fit equally well).
+
+**How many samples.** $p_{\text{PB}}$ is itself an estimate, with Monte Carlo standard error
+$\sqrt{p(1-p)/B}$: ±0.007 at p = .05 with B = 1000 (a 95% band of about .036 to .064), ±0.022 with B = 100. Near the
+decision threshold, use 1000 or more.
+
+**Corrections from the same samples.** The mean of the $\Lambda^{*}_b$ estimates the mean of the null distribution;
+dividing $\Lambda_{\text{obs}}$ by $\bar\Lambda^{*}/q$ and referring it to $\chi^2_q$ is a Bartlett-type correction,
+and matching a Gamma distribution to the mean and variance of the $\Lambda^{*}_b$ is another. `summary(PBmodcomp(...))`
+prints both; they are smoother than the raw bootstrap p-value when B is small.
+
+**Why it is not exact.** The bootstrap uses $\hat{\boldsymbol\psi}_0$ in place of the true parameters. If the
+distribution of Λ depends on the variances (it does, through the number of effective units), an error in
+$\hat{\boldsymbol\psi}_0$ becomes an error in the reference distribution. ML variance estimates with very few groups
+are biased downward ([ML vs REML](../../estimation/ml-reml/)), which makes the simulated world slightly too tidy.
+</TheMath>
+
+<Choosing>
+- **Assumes:** the null model is correctly specified (including its random effects); its estimates are close
+  enough to the truth that data simulated from them behave like your data; enough time for B × 2 fits.
+- **Use it when:** units are few and you want a likelihood-ratio test (several coefficients at once, nonstandard
+  hypotheses, GLMMs, where no small-sample df method exists); or to check a borderline p-value from another method.
+- **It fails when:** the model is wrong (the bootstrap reproduces its assumptions); the fits are slow or unstable
+  (singular and non-converged refits are common with small samples: count them); B is small and the p-value is near
+  your threshold.
+- **Alternatives:** [Kenward–Roger or Satterthwaite](../satterthwaite-kr/) t and F tests for LMMs (fast; in our
+  simulations they also stayed near or below 5%, Kenward–Roger more conservatively with very few participants); a Bayesian model; the [comparison of p-value methods](../compare-pvalue-methods/).
+</Choosing>
+
+<Decisions>
+| Decision | Recommended default | Trade-off |
+|---|---|---|
+| Number of bootstrap samples B | 1000 (at least 500 when p is near your α) | Monte Carlo error ±0.007 at p = .05 with 1000; time grows linearly |
+| What to simulate from | The ML fit of the null model | Simulating from the full model gives the distribution under the alternative, not the null |
+| Fits | ML for both models (PBmodcomp refits REML fits with ML) | REML likelihoods of models with different fixed effects are not comparable |
+| Statistic | The likelihood-ratio statistic | Any statistic works; the LRT is the one pbkrtest implements |
+| Failed or singular refits | Keep them in, report how many | Dropping them changes the reference distribution |
+| Seed | Set it and report it | Without a seed the p-value changes slightly at every run |
+</Decisions>
+
+<Pitfalls>
+- **Too few samples.** With B = 100, a bootstrap p of .04 (4 samples of 100) is compatible with a true p anywhere from about .01 to .10.
+- **Simulating under the alternative.** The datasets must come from the model *without* the effect; simulating
+  from the full model and counting how often the statistic exceeds the observed one answers a different question.
+- **Assuming it fixes a misspecified model.** A bootstrap from a random-intercept model, when slopes vary, simulates
+  data without slope variance and reproduces the intercept model's false positives.
+- **Ignoring refit problems.** Convergence warnings and singular fits in many bootstrap refits are normal with small
+  samples; they deserve a count in the report, not silence.
+- **Reusing the random numbers of one run for a decision you then tune.** Rerunning with new seeds until p drops
+  below .05 is p-hacking by Monte Carlo error.
+</Pitfalls>
+
+<Pitfalls title="What the warning means">
+- **`There were 25 warnings (use warnings() to see them)`** after `PBmodcomp`, with `Model failed to converge…` or
+  `unable to evaluate scaled gradient` inside — some bootstrap refits produced convergence warnings (25 warnings over the
+  2000 refits of the R example below). Usually harmless for the p-value; if a large share of refits fail, the model is too
+  complex for the data.
+- **`boundary (singular) fit: see help('isSingular')`**, printed many times — singular refits of simulated datasets.
+  Expected with few participants; the statistic of a singular fit is still a valid draw.
+</Pitfalls>
+
+## Code
+
+pbkrtest does the whole loop in R. In Python, pymer4's `simulate()` draws the datasets and the refits are a loop;
+every fit goes through R, so 200 samples take several minutes.
+
+<CodeTabs>
+
+```python
+import numpy as np
+import polars as pl
+from pymer4.models import lmer
+
+# Six participants, two conditions, 10 trials each (as in the demo); true effect 30 ms.
+rng = np.random.default_rng(11)
+subj = np.repeat(np.arange(6), 20)
+c = np.tile(np.repeat([-0.5, 0.5], 10), 6)
+u0, u1 = rng.normal(0, 60, 6), rng.normal(0, 40, 6)
+y = 500 + u0[subj] + (30 + u1[subj]) * c + rng.normal(0, 100, subj.size)
+df = pl.DataFrame({"y": y, "c": c, "subj": [f"s{s}" for s in subj]})
+
+def lrt(data):
+    """ML fits with and without c; returns the likelihood-ratio statistic and the null fit."""
+    full = lmer("y ~ c + (1 + c | subj)", data=data, REML=False)
+    null = lmer("y ~ 1 + (1 + c | subj)", data=data, REML=False)
+    full.fit()
+    null.fit()
+    stat = 2 * (full.result_fit_stats["logLik"][0] - null.result_fit_stats["logLik"][0])
+    return max(stat, 0.0), null
+
+observed, null = lrt(df)
+n_boot = 200                                    # bootstrap samples; each one refits both models
+sims = null.simulate(nsim=n_boot)               # datasets simulated from the ML fit of the null model
+boot = np.array([lrt(df.with_columns(y=sims[:, k]))[0] for k in range(n_boot)])
+
+p_pb = (1 + np.sum(boot[boot > 0] > observed)) / (1 + np.sum(boot > 0))   # as pbkrtest::PBmodcomp
+print(f"LRT = {observed:.2f}; parametric bootstrap p = {p_pb:.3f}")
+```
+
+```r
+library(lme4)
+library(pbkrtest)
+
+# Six participants, two conditions, 10 trials each (as in the demo); true effect 30 ms.
+set.seed(11)
+d <- data.frame(subj = factor(rep(1:6, each = 20)), c = rep(rep(c(-0.5, 0.5), each = 10), 6))
+u0 <- rnorm(6, 0, 60); u1 <- rnorm(6, 0, 40)
+d$y <- 500 + u0[d$subj] + (30 + u1[d$subj]) * d$c + rnorm(nrow(d), 0, 100)
+
+full <- lmer(y ~ c + (1 + c | subj), data = d, REML = FALSE)
+null <- lmer(y ~ 1 + (1 + c | subj), data = d, REML = FALSE)
+pb <- PBmodcomp(full, null, nsim = 1000, seed = 1)   # simulate from null, refit both, 1000 times
+summary(pb)   # LRT (chi-square), parametric bootstrap, and Bartlett, Gamma and F approximations
+
+# The same by hand with lme4's simulate() and refit()
+obs <- 2 * as.numeric(logLik(full) - logLik(null))
+boot <- replicate(200, {
+  ysim <- simulate(null)[[1]]
+  2 * as.numeric(logLik(refit(full, ysim)) - logLik(refit(null, ysim)))
+})
+mean(c(boot, obs) >= obs)   # bootstrap p-value (200 samples)
+```
+
+</CodeTabs>
+
+In the R run, the likelihood-ratio statistic was 2.05: p = .153 against χ²(1), p = .174 by the parametric bootstrap
+(1000 samples, 41 seconds), .165 with the Bartlett correction. The bootstrap is usually the more cautious of the two
+with few participants, as here.
+
+<Reporting>
+> *"The effect of condition was tested with a parametric bootstrap likelihood-ratio test (pbkrtest, version …; 1000
+> samples simulated from the maximum-likelihood fit of the model without the effect; seed 1): LRT = 2.05,
+> p = .17. … of the 2000 refits produced convergence warnings."*
+
+Report B, the seed, the software, and how many refits failed or were singular.
+</Reporting>
+
+<References
+  ids={['halekoh2014', 'luke2017', 'bates2015', 'pinheiro2000']}
+  notes={{
+    halekoh2014: 'pbkrtest: the parametric bootstrap for lme4 models, with Bartlett and Gamma corrections, next to Kenward–Roger.',
+    luke2017: 'Includes the parametric bootstrap among the methods compared by simulation for typical psychology designs.',
+    bates2015: 'lme4, whose simulate() and refit() make a hand-written bootstrap a few lines of code.',
+    pinheiro2000: 'Simulation-based checks of likelihood-ratio tests in mixed models, in the standard text on the subject.',
+  }}
+/>

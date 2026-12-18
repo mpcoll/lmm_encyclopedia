@@ -1,0 +1,264 @@
+---
+description: Wald z tests and likelihood-ratio tests for the fixed effects of a mixed model - how each works, why both are asymptotic and give too many false positives with few participants or items, and why likelihood-ratio tests of fixed effects need ML, not REML, fits.
+status: draft
+updated: 2026-12-18
+---
+import WaldLrtDemo from '../../../components/demos/inference/WaldLrtDemo.tsx';
+
+<TLDR>
+The **Wald z test** divides an estimate by its standard error and reads the ratio against the normal distribution;
+the **likelihood-ratio test** (LRT) compares the fit of the model with and without the effect and reads twice the
+difference in log-likelihood against a χ² distribution. Both are what you get with no extra work (the t value of
+lme4's `summary()`, and `anova(m0, m1)`), and both are justified only as the number of participants and items grows.
+With few of them, both give too many false positives: in our simulations with 6 participants, 7.6% (Wald) and 6.7%
+(LRT) instead of 5%. Use them with many units; with few, use [Satterthwaite or Kenward–Roger](../satterthwaite-kr/)
+t tests or a [parametric bootstrap](../parametric-bootstrap/). LRTs of fixed effects must compare **ML** fits, never
+REML fits.
+</TLDR>
+
+## Intuition
+
+**Wald.** A fixed-effect estimate divided by its standard error is a z statistic if the standard error is known.
+It is not: it is computed from estimated variances, and with few participants those estimates are noisy. Sometimes
+the standard error comes out too small, sometimes too large, and the ratio has heavier tails than a normal
+distribution. Reading it against ±1.96 ignores that extra uncertainty, so the test rejects too often. This is the
+"t-as-z" approach: treating lme4's t value as if it were a z value. It is also what glmer's p-values do for
+generalized models, and what some other software does by default.
+
+**Likelihood ratio.** Fit the model twice, with and without the effect, and ask how much worse the smaller model
+fits: $\chi^2 = -2(\log L_0 - \log L_1)$. If the effect is zero, this statistic follows, approximately, a χ²
+distribution with as many df as parameters removed (1 for a single coefficient). "Approximately" means: as the
+amount of independent information grows. For a mixed model, that information is counted in participants and items,
+not trials, so 2,000 trials from 6 participants is a small sample for this purpose.
+
+Both tests are **asymptotic**: they become exact as the number of units goes to infinity, and they have no
+correction for being far from that limit. The same reason makes them anticonservative with few groups: neither
+accounts for the fact that the variances behind the test were estimated from those few groups.
+
+<Demo
+  title="Wald and likelihood-ratio tests with few participants"
+  todo="Start with 6 participants and no true effect, and compare the three false-positive rates. Then move Number of participants to 3 and to 30, and set Between-participant SD of the effect to 0. Finally set True effect to 40."
+  insight="With few participants, the Wald z test and the likelihood-ratio test reject a true null too often; the excess fades as participants are added. A t test with small-sample df stays near 5%, at the price of less power."
+  caption="Each of 400 simulated experiments: K participants × 2 conditions × 10 trials; y = 500 + participant intercept (SD 60) + (true effect + participant deviation (SD as set)) × c + noise (SD 100), c = ±0.5. The full model y ~ c + (1 + c | subj) is fitted by REML for the Wald and Satterthwaite tests; the full and the reduced model y ~ 1 + (1 + c | subj) are fitted by ML for the likelihood-ratio test (χ², 1 df). Lines are 95% Monte Carlo intervals."
+>
+  <WaldLrtDemo client:visible />
+</Demo>
+
+In our longer runs (2,000 experiments per setting with the demo's design and a between-participant SD of 50;
+`data/sims/compare-pvalue-methods.sim.ts`), the false-positive rates were:
+
+| Participants | Wald z | LRT (ML) | Satterthwaite t | Kenward–Roger t |
+|---|---|---|---|---|
+| 4 | 8.3% | 5.7% | 4.0% | 1.1% |
+| 6 | 7.6% | 6.7% | 4.4% | 2.6% |
+| 8 | 7.6% | 6.9% | 5.3% | 4.3% |
+| 12 | 6.7% | 6.0% | 4.6% | 4.0% |
+
+With 2,000 experiments the Monte Carlo uncertainty of a rate near 5% is about ±1 point. The excess shrinks as
+participants are added, but it shrinks slowly: with 12 participants the Wald test was still at 6.7%. The two t tests
+stayed near or below 5%; Kenward–Roger was very conservative with 4 participants, where more than half of the fits
+were singular. The [comparison of p-value methods](../compare-pvalue-methods/) extends this to designs with participants
+and items.
+
+## ML or REML for a likelihood-ratio test?
+
+<Term id="reml">REML</Term> estimates the variances from the part of the data that the fixed effects cannot explain,
+so the REML likelihood depends on which fixed effects are in the model: two models with different fixed effects have
+REML likelihoods of different data, and their difference means nothing ([ML vs REML](../../estimation/ml-reml/)).
+A likelihood-ratio test of a **fixed effect** must therefore compare **ML** fits. lme4's `anova(m0, m1)` does this
+for you: it refits REML models with ML and says so ("refitting model(s) with ML (instead of REML)"). If you compute an
+LRT by hand from `logLik()` of two REML fits with different fixed effects, the result is wrong.
+
+For models that differ only in their **random effects** and have the same fixed effects, comparing REML fits is
+valid and usually better (`anova(m0, m1, refit = FALSE)`); that test has its own problem, the boundary of the
+parameter space, covered in [testing random effects](../testing-random-effects/).
+
+The Wald test needs no refit: it uses the REML fit's estimate and standard error. The two tests often give similar
+p-values with many groups and can differ noticeably with few (in the code example below, p = .002 for Wald and
+p = .011 for the LRT on the same data, and .026 for the Satterthwaite t test).
+
+<TheMath>
+**Wald.** For a contrast $\mathbf L\boldsymbol\beta = \mathbf 0$ with q rows,
+
+$$
+W = (\mathbf L\hat{\boldsymbol\beta})'\big(\mathbf L\,\widehat{\operatorname{Var}}(\hat{\boldsymbol\beta})\,\mathbf L'\big)^{-1}\mathbf L\hat{\boldsymbol\beta}
+\;\xrightarrow{d}\; \chi^2_q,
+\qquad
+\widehat{\operatorname{Var}}(\hat{\boldsymbol\beta}) = (\mathbf X'\mathbf V(\hat{\boldsymbol\gamma})^{-1}\mathbf X)^{-1}.
+$$
+
+For one coefficient, $\sqrt W = |z|$ with $z = \hat\beta/\widehat{\text{SE}}$ compared with the standard normal. The
+convergence holds as the number of independent units grows; the plug-in $\hat{\boldsymbol\gamma}$ makes
+$\widehat{\operatorname{Var}}(\hat{\boldsymbol\beta})$ both noisy and, on average, too small in finite samples
+<Cite id="kenward1997" />.
+
+**Likelihood ratio.** With $\ell_0$ and $\ell_1$ the maximized ML log-likelihoods of the models without and with the
+q parameters,
+
+$$
+\Lambda = -2(\ell_0 - \ell_1) \;\xrightarrow{d}\; \chi^2_q
+$$
+
+under $H_0$ (Wilks's theorem), again as the number of units grows, and provided the null value is not on the boundary
+of the parameter space (true for fixed effects, not for variances). The REML criterion is the likelihood of
+$\mathbf K'\mathbf y$, where $\mathbf K$ spans the space orthogonal to the columns of $\mathbf X$; models with
+different $\mathbf X$ use different $\mathbf K$, so their REML criteria are not comparable.
+
+**Why ML makes the LRT liberal.** ML estimates of the variances are biased downward with few groups (by roughly a
+factor (K − p)/K, [ML vs REML](../../estimation/ml-reml/)), which makes both models look more certain than they are;
+the χ² reference has no small-sample correction either. Bartlett-type corrections rescale Λ so that its mean matches
+the reference; pbkrtest's `PBmodcomp` estimates that rescaling by simulation and reports it next to the bootstrap
+p-value <Cite id="halekoh2014" />.
+</TheMath>
+
+<ClassicResult cite="luke2017" title="Likelihood-ratio and t-as-z tests are anticonservative with small samples">
+#### The study
+Luke ran simulations of linear mixed models fitted with lme4 and compared the Type I error rates of the common ways of turning lme4 output into p-values: likelihood-ratio tests,
+treating the t value as a z value, parametric bootstrapping, and t tests with Kenward–Roger and Satterthwaite
+degrees of freedom, across sample sizes.
+
+#### What they found
+The two most common methods, likelihood-ratio tests and t-as-z, were somewhat anticonservative, especially with
+smaller samples. Type I error rates were closest to .05 for REML fits tested with Kenward–Roger or Satterthwaite
+degrees of freedom, which kept acceptable rates even for the smaller samples.
+
+#### Why it matters for this method
+The paper gave psychologists a clear, citable reason not to read lme4's t values against 1.96, and not to rely on
+likelihood-ratio tests of fixed effects in small samples, and a reason to prefer lmerTest's Satterthwaite or
+Kenward–Roger t tests. The demo above and our [comparison](../compare-pvalue-methods/) reproduce the pattern with our own
+simulations.
+
+#### Later critique
+Like any simulation study, it speaks for the designs and models it simulated: Gaussian linear mixed models. It
+does not tell you what happens when slopes that exist are left out of the model
+([random slopes](../../specification/random-slopes/)), and for GLMMs, where small-sample df methods are not
+available in the same form, Wald and LRT remain the usual tools. Our
+simulations add a nuance: in very small crossed designs with the maximal model, every method can turn conservative,
+because many fits are [singular](../../estimation/singular-fits/).
+</ClassicResult>
+
+<Choosing>
+- **Assumes:** enough independent units (participants, items) for the estimated variances to be close to the truth;
+  for the LRT, ML fits of nested models with the same random effects and the same data.
+- **Use it when:** there are many participants and many items (with 24 participants and 32 items, the largest
+  design in our simulations, the Wald test gave 5.8% and the LRT 5.3% false positives), or for GLMMs, where Wald
+  and LRT are the standard tools; LRTs also test several coefficients at once (a whole factor) and compare models in
+  a single step.
+- **It fails when:** units are few: false positives exceed the nominal rate, more so the fewer the units and the more
+  of the effect's uncertainty comes from between-unit variation.
+- **Alternatives:** [Satterthwaite or Kenward–Roger](../satterthwaite-kr/) t and F tests (REML fits);
+  [parametric bootstrap](../parametric-bootstrap/) of the LRT; the
+  [comparison of p-value methods](../compare-pvalue-methods/).
+</Choosing>
+
+<Decisions>
+| Decision | Recommended default | Trade-off |
+|---|---|---|
+| Test for a fixed effect in an LMM | Satterthwaite or Kenward–Roger t test on the REML fit; Wald or LRT only with many units | Wald and LRT are simpler and agree with each other with many units; with few they are liberal |
+| Fits for an LRT of fixed effects | ML (lme4's `anova()` refits automatically) | REML likelihoods of models with different fixed effects are not comparable |
+| Fits for an LRT of random effects | REML, same fixed effects (`refit = FALSE`) | Valid, but the χ² reference is conservative at the boundary; see [testing random effects](../testing-random-effects/) |
+| Wald or LRT, when both are available | LRT for several coefficients at once; either for one coefficient with many units | Wald depends on the parametrization (e.g. log or raw scale in GLMMs); LRT needs two fits |
+| Few units and you want a likelihood-based test | [Parametric bootstrap](../parametric-bootstrap/) of the LRT | Slow, but calibrated to your design |
+</Decisions>
+
+<Pitfalls>
+- **Reading |t| > 1.96 (or 2) as significant with few participants or items.** That is a Wald z test. With 6
+  participants it gave 7.6% false positives in our simulations.
+- **LRTs on REML fits with different fixed effects.** Computing `2 * (logLik(m1) - logLik(m0))` by hand from REML fits
+  gives a meaningless number. Use `anova()`, which refits with ML, or fit with `REML = FALSE`.
+- **Comparing models fitted to different rows.** If the larger model has a predictor with missing values, the two
+  models are fitted to different data and the LRT is invalid; fit both to the same complete rows.
+- **Forgetting that the LRT tests the whole term.** For a factor with several levels, `anova(m0, m1)` tests all its
+  coefficients at once (q df), which is what you want for an omnibus test, not for a specific contrast.
+- **Assuming pymer4's `compare()` prints the likelihoods it tests.** It calls R's `anova()`, which tests on ML
+  refits, but in pymer4 0.9.3 its AIC, BIC and logLik columns come from the fits you passed. Fit both models with
+  `REML=False`, as in the code below, so the columns and the test refer to the same fits.
+</Pitfalls>
+
+<Pitfalls title="What the warning means">
+- **`refitting model(s) with ML (instead of REML)`** — a message printed by lme4's `anova()` when you compare REML fits. Not a
+  problem: it is doing the right thing for a test of fixed effects. If the models differ only in random effects, add
+  `refit = FALSE` to compare the REML fits instead.
+- **`Error: models were not all fitted to the same size of dataset`** — an error, not a warning: the two models used
+  different rows, usually because of missing values in a variable only one of them uses. Drop the incomplete rows
+  before fitting both models.
+</Pitfalls>
+
+## Code
+
+The same data tested three ways. The Wald p-value is computed from the t value by hand, since neither lme4 nor
+pymer4 prints it for an LMM.
+
+<CodeTabs>
+
+```python
+import numpy as np
+import polars as pl
+from scipy.stats import norm
+from pymer4.models import lmer, compare
+
+# Six participants, two conditions, 10 trials each; the effect varies between participants (SD 50).
+rng = np.random.default_rng(7)
+subj = np.repeat(np.arange(6), 20)
+c = np.tile(np.repeat([-0.5, 0.5], 10), 6)
+u0, u1 = rng.normal(0, 60, 6), rng.normal(0, 50, 6)
+y = 500 + u0[subj] + (30 + u1[subj]) * c + rng.normal(0, 100, subj.size)
+df = pl.DataFrame({"y": y, "c": c, "subj": [f"s{s}" for s in subj]})
+
+# Wald z: the t value of the REML fit read against a standard normal distribution
+full = lmer("y ~ c + (1 + c | subj)", data=df)
+full.fit()
+t = full.result_fit.filter(pl.col("term") == "c")["t_stat"][0]
+print(f"Wald z: z = {t:.2f}, p = {2 * norm.sf(abs(t)):.4f}")
+print(full.result_fit.filter(pl.col("term") == "c").select("t_stat", "df", "p_value"))  # Satterthwaite, for comparison
+
+# Likelihood-ratio test: ML fits of the models with and without c
+full_ml = lmer("y ~ c + (1 + c | subj)", data=df, REML=False)
+null_ml = lmer("y ~ 1 + (1 + c | subj)", data=df, REML=False)
+full_ml.fit()
+null_ml.fit()
+print(compare(null_ml, full_ml, test="LRT", as_dataframe=True))
+```
+
+```r
+library(lme4)
+library(lmerTest)
+
+set.seed(7)
+d <- data.frame(subj = factor(rep(1:6, each = 20)), c = rep(rep(c(-0.5, 0.5), each = 10), 6))
+u0 <- rnorm(6, 0, 60); u1 <- rnorm(6, 0, 50)
+d$y <- 500 + u0[d$subj] + (30 + u1[d$subj]) * d$c + rnorm(nrow(d), 0, 100)
+
+full <- lmer(y ~ c + (1 + c | subj), data = d)          # REML
+t <- coef(summary(full))["c", "t value"]
+2 * pnorm(-abs(t))                                       # Wald z p-value
+coef(summary(full))["c", c("t value", "df", "Pr(>|t|)")] # Satterthwaite, for comparison
+
+null <- lmer(y ~ 1 + (1 + c | subj), data = d)
+anova(null, full)   # likelihood-ratio test; refits both models with ML first
+```
+
+</CodeTabs>
+
+In the R run, the three p-values for the same data were .002 (Wald z), .011 (LRT) and .026 (Satterthwaite t with 5
+df); in the Python run (different random numbers), .140, .140 and .200.
+
+<Reporting>
+State the test and its reference distribution, and for an LRT, that the models were fitted by ML:
+
+> *"The effect of condition was tested with a likelihood-ratio test comparing maximum-likelihood fits of the models
+> with and without it (χ²(1) = …, p = …)."*
+
+With fewer than a few dozen participants or items, add why an asymptotic test is adequate, or use a small-sample
+method and report that instead.
+</Reporting>
+
+<References
+  ids={['luke2017', 'halekoh2014', 'kenward1997', 'pinheiro2000']}
+  notes={{
+    luke2017: 'Simulations showing that likelihood-ratio and t-as-z tests are anticonservative with small samples, and that Satterthwaite and Kenward–Roger t tests are not.',
+    halekoh2014: 'pbkrtest: the parametric bootstrap and Bartlett-corrected likelihood-ratio tests for lme4 models.',
+    kenward1997: 'Why the plug-in covariance of the fixed effects is too small in small samples, and a correction.',
+    pinheiro2000: 'The standard text on likelihood-based inference for linear mixed models, including ML and REML likelihood-ratio tests.',
+  }}
+/>

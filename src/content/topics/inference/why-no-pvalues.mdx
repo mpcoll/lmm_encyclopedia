@@ -1,0 +1,210 @@
+---
+description: Why lme4 prints t values without p-values - the denominator degrees of freedom of a mixed model are not defined in general, the null distribution of t is not exactly a t distribution, and the approximations (Satterthwaite, Kenward-Roger, likelihood-ratio tests, parametric bootstrap) each fill the gap differently.
+status: draft
+updated: 2026-12-18
+---
+import NullTDemo from '../../../components/demos/inference/NullTDemo.tsx';
+
+<TLDR>
+In ordinary regression, an estimate divided by its standard error follows a t distribution with N − p degrees of
+freedom, exactly. In a mixed model the standard error is built from several variance components, each estimated from
+a different amount of information (the number of participants, of items, of observations), so the ratio does not
+follow any t distribution exactly, except in a few balanced designs. lme4 therefore reports t values and leaves the
+p-value to you. The usual answers are approximations: a normal reference (Wald z), a likelihood-ratio test against
+χ², a t with an approximate df (<Term id="satterthwaite">Satterthwaite</Term>,
+<Term id="kenward-roger">Kenward–Roger</Term>), or a simulated reference distribution (parametric bootstrap). With
+many participants and items they agree; with few, they do not.
+</TLDR>
+
+## Where the t distribution comes from
+
+In a regression with N observations and p coefficients, the t statistic of a coefficient is
+$\hat\beta / \widehat{\text{SE}}$, and the only estimated quantity in the standard error is the residual variance
+$\hat\sigma^2$. Because $\hat\sigma^2$ is a sum of squares with a known number of degrees of freedom (N − p), the
+ratio follows a t distribution with N − p df when the null hypothesis is true. That is where the df in a regression
+table come from: they count the independent pieces of information behind the one variance the SE depends on.
+
+In a mixed model, the standard error of a fixed effect depends on **all** the variance components. Take a
+within-participant condition with a random slope. Its SE has two sources: how much the effect varies between
+participants, estimated from K participants, and the trial-to-trial noise, estimated from hundreds of trials. The
+first has about K − 1 pieces of information, the second about N. Which count should the t distribution use? If the
+between-participant variation dominates, K − 1 is close to right; if it is negligible, something close to N is; in
+between, neither is. With crossed participants and items, a third source enters, with its own count.
+
+There are designs where the answer is exact. In a balanced design with one within-participant factor and a random
+slope, the mixed model's test of the condition effect reproduces the paired t test on one difference per
+participant, with K − 1 df, as long as the fit is not singular. This is the "error stratum" logic of classical
+repeated-measures ANOVA <Cite id="pinheiro2000" />. As soon as the design is unbalanced, has missing cells, crossed
+random factors or continuous predictors, there is no stratum to read the df from.
+
+<Demo
+  title="The null distribution of t is not a t distribution"
+  todo="Start with 6 participants: compare the histogram with the two curves and read the table. Then set Between-participant SD of the effect to 0, and finally raise Number of participants to 20 or more."
+  insight="With few participants, the t statistic has heavier tails than the normal distribution, so a Wald z test gives too many false positives, but it does not follow any fixed t distribution either. Each approximation picks a reference distribution, and they disagree most when participants are few."
+  caption="Each of 500 simulated datasets: K participants, two conditions with the chosen number of trials each, no true effect. y = 500 + participant intercept (SD 60) + participant deviation of the effect (SD as set) × c + noise (SD 100), c = ±0.5. Each dataset is fitted in your browser with y ~ c + (1 + c | g) by REML; the histogram shows the t statistic of c (estimate / SE). The table gives the share of datasets in which |t| exceeds each reference's critical value, or in which the Satterthwaite or Kenward–Roger p is below .05. The design is balanced, so Kenward–Roger's df equal K − 1 here."
+>
+  <NullTDemo client:visible />
+</Demo>
+
+With 6 participants, 10 trials per condition and a between-participant SD of the effect of 40, we ran 500 datasets
+with the demo's code: referring t to the normal distribution (or to a t with N − 2 df, which is almost the same) gave
+8.4% false positives; a t with K − 1 = 5 df gave 2.0%; Satterthwaite's df gave 4.2%. The fit was singular in 48% of
+the datasets, and Satterthwaite's df changed from dataset to dataset: 5 in most of them (as K − 1), but above 36 in
+one dataset out of ten. With 20 participants, all the references were between 4.6% and 6.6%.
+
+## Bates's position
+
+Douglas Bates, the author of lme4, explained in a 2006 message to the R-help mailing list ("lmer, p-values and all
+that") why lmer did not print p-values. His argument: the F ratios of a model fitted by REML are not built from
+error strata, as in classical ANOVA; they all share the same denominator, and he disagreed with the premise of most
+of the literature, that each F statistic has an F distribution whose denominator df only needs to be found. "The
+denominator doesn't change. Why should the degrees of freedom for the denominator change?" He preferred to leave
+the p-value out rather than print one he could not justify.
+
+lme4 has kept that position. Its help page `?pvalues` lists the alternatives (likelihood-ratio tests, profile
+confidence intervals, parametric bootstrap with `bootMer` or pbkrtest's `PBmodcomp`, Kenward–Roger F tests with
+pbkrtest, and lmerTest's Satterthwaite t and F tests) and marks the ones that correct for a small number of groups.
+In practice, most readers meet p-values for lmer models through lmerTest, which adds Satterthwaite (default) or
+Kenward–Roger df to `summary()` and `anova()` <Cite id="kuznetsova2017" />, or through pymer4, which calls lmerTest.
+
+## The menu
+
+| Method | Reference distribution | Small-sample correction | Where | Page |
+|---|---|---|---|---|
+| Wald z ("t-as-z") | standard normal | none | t value of `summary(lmer)` read against 1.96; GLMMs in lme4 | [Wald and LRT](../wald-lrt/) |
+| Likelihood-ratio test | χ² (difference in −2 log-likelihood of ML fits) | none | `anova(m0, m1)` | [Wald and LRT](../wald-lrt/) |
+| Satterthwaite t / F | t or F with approximate df | df | lmerTest (default), pymer4 | [Satterthwaite and Kenward–Roger](../satterthwaite-kr/) |
+| Kenward–Roger t / F | t or F with approximate df, adjusted SE | df and SE | pbkrtest, lmerTest `ddf = "Kenward-Roger"`, pymer4 `conf_method="kr"` | [Satterthwaite and Kenward–Roger](../satterthwaite-kr/) |
+| Parametric bootstrap | simulated from the fitted null model | exact in the limit of many simulations, if the model is right | pbkrtest `PBmodcomp`, lme4 `bootMer` | [Parametric bootstrap](../parametric-bootstrap/) |
+| Bayesian posterior | none: a posterior probability or interval | priors | brms, bambi | [Bayesian inference](../../bayesian/) |
+
+How these perform as participants and items become few is the subject of the
+[comparison of p-value methods](../compare-pvalue-methods/). Two further routes avoid the question: aggregating to
+one value per participant and condition and using a classical test, which is exact for simple balanced designs but
+ignores items ([aggregation](../../foundations/aggregation/)); and reporting confidence intervals
+([confidence intervals](../confidence-intervals/)), which need the same choice of reference distribution.
+
+<TheMath>
+**Regression.** With $\mathbf y = \mathbf X\boldsymbol\beta + \boldsymbol\varepsilon$, $\boldsymbol\varepsilon \sim
+\mathcal N(\mathbf 0, \sigma^2\mathbf I)$, the statistic for a contrast $\mathbf l'\boldsymbol\beta$ is
+
+$$
+t = \frac{\mathbf l'\hat{\boldsymbol\beta}}{\hat\sigma\sqrt{\mathbf l'(\mathbf X'\mathbf X)^{-1}\mathbf l}},
+\qquad (N-p)\,\hat\sigma^2/\sigma^2 \sim \chi^2_{N-p},
+$$
+
+so $t \sim t_{N-p}$ under $H_0$ exactly: a standard normal divided by the square root of an independent χ² over its
+df.
+
+**Mixed model.** With $\mathbf V(\boldsymbol\gamma) = \mathbf Z\mathbf G\mathbf Z' + \sigma^2\mathbf I$ depending on
+the variance parameters $\boldsymbol\gamma$, the variance of the contrast is
+$v(\boldsymbol\gamma) = \mathbf l'(\mathbf X'\mathbf V^{-1}\mathbf X)^{-1}\mathbf l$, and
+
+$$
+t = \frac{\mathbf l'\hat{\boldsymbol\beta}}{\sqrt{v(\hat{\boldsymbol\gamma})}}.
+$$
+
+$v(\hat{\boldsymbol\gamma})$ is a nonlinear function of several estimated variances. It is not a scaled χ² variable,
+so $t$ is not exactly t-distributed. Satterthwaite's idea <Cite id="satterthwaite1946" /> is to pretend that it is:
+choose the df ν so that a scaled $\chi^2_\nu$ variable has the same mean and variance as $v(\hat{\boldsymbol\gamma})$,
+
+$$
+\nu = \frac{2\,v(\hat{\boldsymbol\gamma})^2}{\operatorname{Var}\!\big[v(\hat{\boldsymbol\gamma})\big]},
+\qquad
+\operatorname{Var}\!\big[v(\hat{\boldsymbol\gamma})\big] \approx \nabla v'\,\mathbf W\,\nabla v,
+$$
+
+with $\mathbf W$ the asymptotic covariance of $\hat{\boldsymbol\gamma}$. When $v$ depends mostly on a variance estimated
+from K participants, ν is close to K − 1; when it depends mostly on the residual variance, ν is large. Kenward and
+Roger <Cite id="kenward1997" /> also correct $v$ itself, which is biased downward when $\boldsymbol\gamma$ is
+estimated; see [Satterthwaite and Kenward–Roger](../satterthwaite-kr/).
+
+**The balanced exception.** With K participants, n trials per condition and a random slope, the estimate is the mean
+of the K per-participant differences $d_k$, and REML gives
+$v(\hat{\boldsymbol\gamma}) = s_d^2/K$ when the fit is not singular, where $s_d^2$ is their sample variance. Then
+$(K-1)\,s_d^2/\operatorname{Var}(d_k) \sim \chi^2_{K-1}$ and $t \sim t_{K-1}$ exactly. At a singular fit the REML
+variance estimates no longer reproduce $s_d^2$, and the exactness is lost.
+</TheMath>
+
+<Pitfalls>
+- **Reading |t| > 2 as significant.** That is a Wald z test with a rounded critical value. It is close to right with
+  40 or more participants and items; with 6 participants, the 5% critical value of the t statistic can be well above
+  2.5.
+- **Using N − p df.** A t with the number of observations minus the number of coefficients, as a regression would
+  use, counts trials as independent pieces of information about between-participant variation. It is almost a
+  Wald z test (the critical value is 1.97 with 200 df).
+- **Treating the df as a property of the design.** Satterthwaite and Kenward–Roger df are estimated from the data and
+  change from dataset to dataset (in the demo, from 5 to more than 36 for the same design). Report them, but do not
+  read them as counts of anything.
+- **Thinking the choice does not matter.** With fewer than about 20 participants or items, the p-value methods
+  disagree by more than rounding; decide which one you will use before seeing the data and report it. The
+  [comparison](../compare-pvalue-methods/) shows by how much they differ.
+</Pitfalls>
+
+## Code
+
+The same fit with and without p-values. In R, loading lmerTest replaces lme4's `lmer()` with a version whose
+`summary()` and `anova()` add df and p-values; pymer4 always reports them.
+
+<CodeTabs>
+
+```python
+import numpy as np
+import polars as pl
+from pymer4.models import lmer
+
+# Six participants, two conditions, 10 trials each; the effect varies between participants (SD 40).
+rng = np.random.default_rng(3)
+subj = np.repeat(np.arange(6), 20)
+c = np.tile(np.repeat([-0.5, 0.5], 10), 6)
+u0 = rng.normal(0, 60, 6)
+u1 = rng.normal(0, 40, 6)
+y = 500 + u0[subj] + u1[subj] * c + rng.normal(0, 100, subj.size)   # no true effect
+df = pl.DataFrame({"y": y, "c": c, "subj": [f"s{s}" for s in subj]})
+
+model = lmer("y ~ c + (1 + c | subj)", data=df)
+model.fit()                       # REML; Satterthwaite df and p-values (lmerTest)
+print(model.result_fit.select("term", "estimate", "std_error", "t_stat", "df", "p_value"))
+model.fit(conf_method="kr")       # Kenward-Roger df (and intervals)
+print(model.result_fit.select("term", "estimate", "std_error", "t_stat", "df", "p_value"))
+```
+
+```r
+library(lme4)
+
+set.seed(3)
+d <- data.frame(subj = factor(rep(1:6, each = 20)), c = rep(rep(c(-0.5, 0.5), each = 10), 6))
+u0 <- rnorm(6, 0, 60); u1 <- rnorm(6, 0, 40)
+d$y <- 500 + u0[d$subj] + u1[d$subj] * d$c + rnorm(nrow(d), 0, 100)   # no true effect
+
+m <- lme4::lmer(y ~ c + (1 + c | subj), data = d)
+summary(m)$coefficients            # estimate, SE and t value: no df, no p
+
+library(lmerTest)                  # masks lme4::lmer
+m <- lmer(y ~ c + (1 + c | subj), data = d)
+summary(m)                         # Satterthwaite df and p-values
+summary(m, ddf = "Kenward-Roger")  # Kenward-Roger (needs pbkrtest)
+```
+
+</CodeTabs>
+
+<Reporting>
+Name the method behind every p-value, with the software that computed it:
+
+> *"Fixed effects were tested with t tests using Satterthwaite's approximation for the denominator degrees of freedom
+> (lmerTest, version …), on the REML fit."*
+
+If you use a Wald z or a likelihood-ratio test, say so, and say why it is adequate for the number of participants
+and items you have.
+</Reporting>
+
+<References
+  ids={['kuznetsova2017', 'luke2017', 'satterthwaite1946', 'kenward1997', 'halekoh2014']}
+  notes={{
+    kuznetsova2017: 'lmerTest: how Satterthwaite df are computed for lmer fits, and how summary() and anova() use them.',
+    luke2017: 'A simulation study of the common p-value methods for lmer models, written for experimental psychologists.',
+    satterthwaite1946: 'The original moment-matching approximation for the df of a combination of variance estimates.',
+    kenward1997: 'The Kenward–Roger adjustment of the covariance of the fixed effects and of the df.',
+    halekoh2014: 'pbkrtest: Kenward–Roger F tests and parametric bootstrap tests for lme4 models.',
+  }}
+/>
