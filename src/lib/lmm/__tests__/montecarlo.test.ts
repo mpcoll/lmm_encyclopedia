@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { MonteCarloRunner, simLayout, summarize, wilson, type Analysis, type SimSpec } from '../montecarlo';
+import { MonteCarloRunner, layoutData, simLayout, simulateY, summarize, wilson, type Analysis, type SimSpec } from '../montecarlo';
 import { lmer } from '../fit';
 import { coefTable, lrt } from '../inference';
 import { pT2 } from '../distributions';
@@ -138,6 +138,23 @@ describe('selection of the random effects', () => {
     const one = new MonteCarloRunner(base, [{ id: 'm', label: 'm', kind: 'lmer', formula: formulas[0] }]);
     const both = new MonteCarloRunner(base, [sel, { id: 'm', label: 'm', kind: 'lmer', formula: formulas[0] }]);
     expect(both.replicate(5)[1]).toEqual(one.replicate(5)[0]);
+  });
+});
+
+describe('quasi-Newton fits near a zero variance', () => {
+  it('does not stop at θ = 0 when lme4 (Nelder–Mead) finds a positive variance', () => {
+    // Small ICC, few participants: the profiled deviance is flat at θ = 0, where a bounded search used to stop.
+    const spec: SimSpec = { ...base, nSubj: 12, nItem: 0, reps: 25, layout: 'between-subjects', subj: { int: 22.9, slope: 0, cor: 0 }, sigma: 100 };
+    const lay = simLayout(spec);
+    let worse = 0;
+    for (let s = 1; s <= 60; s++) {
+      const d = layoutData(spec, lay, simulateY(spec, lay, s));
+      const nm = lmer('y ~ c + (1 | subj)', d);
+      const bf = lmer('y ~ c + (1 | subj)', d, { optimizer: { method: 'bfgs' } });
+      if (bf.objective > nm.objective + 1e-6) worse++;
+      expect(bf.singular).toBe(nm.singular);
+    }
+    expect(worse).toBe(0);
   });
 });
 

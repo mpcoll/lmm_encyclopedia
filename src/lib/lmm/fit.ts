@@ -315,11 +315,40 @@ export class LmerModel {
   /** Minimize the profiled criterion and collect the results. */
   fit(formula: string, start?: number[], optimizer: MinimizeOptions = {}): LmerFit {
     const lay = this.layout;
-    const opt = minimize((th) => this.evaluate(th)?.objective ?? Infinity, start ?? lay.start, { lower: lay.lower, ...optimizer });
+    const f = (th: number[]) => this.evaluate(th)?.objective ?? Infinity;
+    let opt: ReturnType<typeof minimize>;
+    if (optimizer.method === 'bfgs') {
+      // The likelihood depends on Λ only through ΛΛ', which does not change when a column of a term's T block changes
+      // sign. So the quasi-Newton search runs without the bounds θ_jj ≥ 0 and the signs are normalized afterwards.
+      // With the bounds, a search that reaches θ_jj = 0 stops there, because the deviance is flat in θ_jj at 0
+      // (it depends on θ_jj²) even when the optimum is inside. A variance that ends near zero is checked by restarting
+      // from a point away from zero, keeping the better fit.
+      const diag = lay.index.flatMap((tab) => tab.map((_, j) => tab[j][j]));
+      const offZero = (x: number[]) => x.map((v, i) => (diag.includes(i) && Math.abs(v) < 1e-3 ? 0.3 : v));
+      const x0 = offZero(start ?? lay.start);
+      const free = { ...optimizer, lower: undefined, upper: undefined };
+      opt = minimize(f, x0, free);
+      if (diag.some((i) => Math.abs(opt.x[i]) < 1e-3)) {
+        const again = minimize(f, offZero(opt.x), free);
+        opt = again.value < opt.value ? { ...again, evals: opt.evals + again.evals } : { ...opt, evals: opt.evals + again.evals };
+      }
+      opt = { ...opt, x: this.canonicalTheta(opt.x) };
+    } else {
+      opt = minimize(f, start ?? lay.start, { lower: lay.lower, ...optimizer });
+    }
     const theta = opt.x;
     const s = this.evaluate(theta);
     if (!s) throw new Error('Model could not be evaluated at the optimum');
     return this.summarize(formula, theta, s, opt.converged, opt.evals);
+  }
+
+  /** θ with each column of every T block signed so that its diagonal entry is non-negative (as lme4 reports it). */
+  canonicalTheta(theta: number[]): number[] {
+    const out = [...theta];
+    for (const tab of this.layout.index)
+      for (let j = 0; j < tab.length; j++)
+        if (out[tab[j][j]] < 0) for (let i = j; i < tab.length; i++) out[tab[i][j]] = -out[tab[i][j]];
+    return out;
   }
 
   summarize(formula: string, theta: number[], s: PlsState, converged: boolean, evals: number): LmerFit {
