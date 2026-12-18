@@ -1,0 +1,246 @@
+---
+description: Showing that an effect is too small to matter - two one-sided tests (TOST) on a mixed-model coefficient with Satterthwaite df, choosing the smallest effect size of interest, and Bayes factors for "no effect" with their dependence on the prior.
+status: draft
+updated: 2026-12-18
+---
+import EquivalenceDemo from '../../../components/demos/inference/EquivalenceDemo.tsx';
+
+<TLDR>
+A non-significant effect is not evidence that there is no effect. To claim that an effect is negligible, first say
+how small an effect would not matter (the **smallest effect size of interest**, ±Δ), then show that the effect lies
+inside ±Δ. The frequentist way is the **two one-sided tests** procedure (<Term id="tost">TOST</Term>): test whether the
+effect is above −Δ and whether it is below +Δ; if both one-sided tests reject at α = .05, the 90% confidence interval
+lies inside the bounds and the effect is declared equivalent to zero. With a mixed model, use the coefficient's
+estimate, standard error and [Satterthwaite or Kenward–Roger](../satterthwaite-kr/) df. The Bayesian way is a **Bayes
+factor** for the null; it depends strongly on the prior for the effect, so the prior must be stated and defended.
+</TLDR>
+
+## Intuition
+
+A p-value above .05 says that the data are compatible with no effect. They are usually also compatible with a
+sizeable effect: with few participants the confidence interval is wide. Equivalence testing turns the question around.
+The null hypotheses are now "the effect is at most −Δ" and "the effect is at least +Δ", and rejecting both means the
+effect is somewhere in between, too small to matter <Cite id="schuirmann1987" /> <Cite id="lakens2017" />.
+
+Everything rests on Δ, which must be chosen before seeing the data: the smallest difference that would change a
+theory or a decision (a 20 ms priming effect that no model would bother to explain; a reaction-time difference below
+what a participant could notice). <Cite id="lakens2018" narrative /> discuss ways to justify it. A Δ chosen after the
+fact, wide enough to make the test succeed, makes the test meaningless.
+
+Each one-sided test at α = .05 corresponds to one end of a 90% confidence interval, so the procedure is easy to see:
+the effect is declared equivalent when the **90%** CI lies entirely inside (−Δ, +Δ). The two tests and the usual test
+of zero are separate questions, so all four outcomes are possible.
+
+<Demo
+  title="Two one-sided tests on a condition effect"
+  todo="Start with a true effect of 0 and 24 participants. Is the effect shown to be equivalent with bounds of ±20 ms? Increase the number of participants, then narrow the bounds. Then set the true effect to 16 ms with 60 participants and a bound of 40 ms, and draw a few datasets."
+  insight="With few participants the 90% CI is wider than the equivalence region, so a true null effect cannot be shown to be negligible: the result is inconclusive, not evidence for no effect. With many participants a small effect can be both significantly different from zero and significantly smaller than Δ."
+  caption="Simulated within-participant experiment: participants × 2 conditions × 10 trials, with participant intercepts (SD 50 ms), participant condition slopes (SD 25 ms) and noise (SD 100 ms). The model y ~ c + (1 + c | subj) is fitted in your browser; the dot is the estimated effect, the thick bar its 90% CI (the TOST interval), the thin bar its 95% CI (the usual test of zero), and the shaded region the equivalence bounds. p-values use Satterthwaite df."
+>
+  <EquivalenceDemo client:visible />
+</Demo>
+
+With 24 participants the 90% CI reaches about 18 ms either side of the estimate, so even with a true effect of zero it
+fits inside ±20 ms only when the estimate happens to land within a few ms of zero: usually the honest conclusion is
+"inconclusive". Showing that an effect is negligible needs more data than showing
+that it exists, and the narrower the bounds, the more data. Plan the sample size for the equivalence test itself, by
+[simulation](../../simulation/power-simulation/) with the true effect set to zero.
+
+<TheMath>
+**TOST.** For a coefficient (or contrast) with estimate $\hat\beta$, standard error $\widehat{\mathrm{SE}}$ and
+denominator df $\nu$, and bounds $(-\Delta_L, \Delta_U)$,
+
+$$
+t_L = \frac{\hat\beta + \Delta_L}{\widehat{\mathrm{SE}}}, \quad p_L = P(T_\nu > t_L);
+\qquad
+t_U = \frac{\hat\beta - \Delta_U}{\widehat{\mathrm{SE}}}, \quad p_U = P(T_\nu < t_U);
+\qquad
+p_{\text{TOST}} = \max(p_L, p_U).
+$$
+
+Equivalence is declared if $p_{\text{TOST}} < \alpha$, which is the same as the $100(1 - 2\alpha)\%$ CI lying inside
+the bounds. No multiplicity correction is needed for the two tests: both must reject, so the error rate cannot exceed
+α <Cite id="schuirmann1987" />. In a mixed model, $\nu$ comes from the [Satterthwaite or Kenward–Roger](../satterthwaite-kr/)
+approximation <Cite id="kuznetsova2017" />, as for any other t test of a fixed effect. Δ is on the scale of the
+coefficient; if it was set as a standardized effect size, convert it with a stated
+[standardizer](../effect-sizes/) first.
+
+**Bayes factors.** The Bayes factor $\mathrm{BF}_{01} = p(\text{data} \mid H_0) / p(\text{data} \mid H_1)$ compares
+how well a model with the effect fixed at zero and a model with a prior distribution on the effect predict the data.
+Values above 1 favour $H_0$. Three routes:
+
+- **BIC approximation.** $\mathrm{BF}_{01} \approx \exp\{(\mathrm{BIC}_1 - \mathrm{BIC}_0)/2\}$ for ML fits
+  <Cite id="wagenmakers2007" />. It corresponds to a "unit-information" prior, roughly as wide as the information in
+  one observation, which is very wide for an effect estimated from hundreds of trials. Wide priors spread $H_1$'s
+  predictions thin, so this approximation leans towards the null; and with clustered data it is not clear what $n$
+  in BIC should be.
+- **Savage–Dickey density ratio.** For a point null nested in $H_1$, $\mathrm{BF}_{01}$ equals the posterior density
+  of the effect at zero divided by its prior density at zero <Cite id="wagenmakers2010" />. It needs a proper prior,
+  and with MCMC output the posterior density at zero is estimated by smoothing the draws, so it is approximate.
+- **Bridge sampling.** The marginal likelihoods of the two models are estimated directly (R: brms with
+  `save_pars = save_pars(all = TRUE)` and `bayes_factor()`, which calls bridgesampling) <Cite id="gronau2017" />. It
+  needs many posterior draws for a stable estimate.
+
+Whatever the route, the prior on the effect under $H_1$ determines the answer. Default priors for ANOVA-type designs
+exist <Cite id="rouder2012" />, but a check of how the Bayes factor changes with the prior width belongs in any report
+<Cite id="schad2023" />. A Bayesian alternative that avoids point nulls is to report the posterior probability that
+the effect lies inside (−Δ, +Δ), a region of practical equivalence (see
+[inference from posteriors](../../bayesian/bayesian-inference/)).
+</TheMath>
+
+<Choosing>
+- **Assumes:** a Δ fixed before seeing the data and justified on substantive grounds; for TOST, a well-calibrated
+  standard error and df, so a correct random-effects structure (a missing random slope makes the CI too narrow and
+  equivalence too easy to claim); for Bayes factors, a prior on the effect that you are willing to defend.
+- **Use it when:** the claim is that an effect is absent or negligible: a manipulation check that should not differ, a
+  failed replication, a control condition, a moderator said not to matter.
+- **It fails when:** Δ is chosen after the analysis; the sample is so small that the CI cannot fit inside the bounds
+  (then the result is inconclusive whatever the truth); the model ignores a source of variation and the CI is too
+  narrow.
+- **Alternatives:** report the 95% CI and let readers judge which effects it excludes; a minimal-effect test (is the
+  effect larger than Δ?) when the claim is that the effect is meaningful; a Bayesian posterior probability of the
+  region (−Δ, +Δ).
+</Choosing>
+
+<Decisions>
+| Decision | Recommended default | Trade-off |
+|---|---|---|
+| Δ | Set and justified in advance (theory, a previous effect the study should be able to rule out, a practical threshold) <Cite id="lakens2018" /> | A wide Δ makes equivalence easy to claim and uninformative; a narrow one needs a large sample |
+| Symmetric or asymmetric bounds | Symmetric unless the two directions matter differently | Asymmetric bounds are fine if stated in advance |
+| df for the t tests | Satterthwaite or Kenward–Roger from the mixed model | Residual df (n − p) make the CI too narrow and equivalence too easy |
+| Bayes factor or TOST | TOST when Δ is the natural statement of the question; a Bayes factor when you can state a prior for plausible effects | TOST says nothing about how likely a zero effect is; a Bayes factor answers for a point null and depends on the prior |
+| Which Bayes factor | Bridge sampling or Savage–Dickey with an explicit prior, plus a prior-sensitivity check <Cite id="schad2023" /> | The BIC approximation needs no prior choice from you, but implies a very wide one |
+
+</Decisions>
+
+<Pitfalls>
+- **"Not significant, so no effect".** Absence of evidence is not evidence of absence; a non-significant effect with a
+  wide CI is compatible with large effects.
+- **Using the 95% CI for TOST.** The TOST at α = .05 corresponds to the 90% CI. Checking the 95% CI against the bounds
+  gives a test at α = .025.
+- **Choosing Δ after the analysis.** Any estimate can be made "equivalent" with wide enough bounds.
+- **Wrong df or a missing random slope.** Both make the CI too narrow; with a missing slope, the standard error of a
+  within-participant effect ignores how much the effect varies across participants.
+- **Bayes factors from default priors.** Software defaults, and the BIC approximation, imply a prior for the effect.
+  A very wide prior makes $H_1$ predict implausibly large effects and favours the null almost automatically.
+- **Equivalence of variances.** TOST as described is for fixed effects. Whether a random-effect variance is negligible
+  is a different, boundary problem (see [testing random effects](../testing-random-effects/)).
+</Pitfalls>
+
+## Code
+
+A simulated within-participant experiment with 40 participants, 10 trials per condition and a true effect of zero,
+tested for equivalence with bounds of ±20 ms. The TOST uses the coefficient's Satterthwaite df; the Bayes factors use
+the BIC approximation and, in Python, bambi with an explicit Normal(0, 50 ms) prior on the effect. The two languages
+draw different random numbers, so the data differ.
+
+In our Python run the estimate was −5.7 ms with 90% CI [−20.7, 9.3] (df 39.0): the CI just crosses −20 and the TOST
+p-value is .058, so equivalence is not shown. The BIC approximation gave BF₀₁ = 22.9, the bambi model BF₀₁ = 4.9:
+the same data, two priors, a Bayes factor nearly five times larger with the implicitly wider one. In the R run the
+estimate was −16.4 ms, 90% CI [−31.3, −1.5], TOST p = .34; the BIC approximation still gave BF₀₁ = 5.2 in favour of
+no effect, although zero lies outside the 90% CI: another sign of how much the unit-information prior favours the
+null.
+
+<CodeTabs>
+
+```python
+import numpy as np
+import polars as pl
+from scipy import stats
+from pymer4.models import lmer
+import bambi as bmb
+import arviz as az
+
+rng = np.random.default_rng(3)
+n_subj, n_trials = 40, 10
+subj = np.repeat(np.arange(n_subj), 2 * n_trials)
+c = np.tile(np.repeat([-0.5, 0.5], n_trials), n_subj)
+u0 = rng.normal(0, 50, n_subj)
+u1 = rng.normal(0, 25, n_subj)
+rt = 500 + u0[subj] + (0 + u1[subj]) * c + rng.normal(0, 100, subj.size)    # true effect 0 ms
+df = pl.DataFrame({"rt": rt, "c": c, "subj": [f"s{s}" for s in subj]})
+
+model = lmer("rt ~ c + (1 + c | subj)", data=df)
+model.fit()
+row = model.result_fit.filter(pl.col("term") == "c")
+est, se, dof = row["estimate"].item(), row["std_error"].item(), row["df"].item()
+
+low, high = -20, 20                                   # smallest effect of interest: 20 ms either way
+p_low = stats.t.sf((est - low) / se, dof)             # H0: effect <= -20
+p_high = stats.t.cdf((est - high) / se, dof)          # H0: effect >= +20
+ci90 = est + np.array([-1, 1]) * stats.t.ppf(0.95, dof) * se
+print(f"estimate {est:.1f} ms, 90% CI [{ci90[0]:.1f}, {ci90[1]:.1f}], df {dof:.1f}")
+print(f"TOST p = {max(p_low, p_high):.4f}")
+
+# BIC approximation to the Bayes factor for "no effect" (ML fits; a unit-information prior)
+m0 = lmer("rt ~ 1 + (1 + c | subj)", data=df, REML=False)
+m0.fit()
+m1 = lmer("rt ~ c + (1 + c | subj)", data=df, REML=False)
+m1.fit()
+bic0, bic1 = m0.result_fit_stats["BIC"].item(), m1.result_fit_stats["BIC"].item()
+print(f"BF01 = {np.exp((bic1 - bic0) / 2):.2f}")      # > 1 favours no effect
+
+# Bayes factor with an explicit prior on the effect (bambi), by the Savage-Dickey density ratio.
+# The prior says effects of about +-50 ms are plausible; a different prior gives a different BF.
+bmodel = bmb.Model("rt ~ c + (1 + c | subj)", df.to_pandas(), priors={"c": bmb.Prior("Normal", mu=0, sigma=50)})
+idata = bmodel.fit(draws=2000, chains=4, random_seed=1)
+prior = bmodel.prior_predictive(draws=4000, random_seed=1)
+bf = az.bayes_factor(idata, var_names="c", ref_vals=0, prior=prior["prior"])
+print(bf["c"].values)                                  # [BF10, BF01]
+```
+
+```r
+library(lme4)
+library(lmerTest)
+
+set.seed(3)
+n_subj <- 40; n_trials <- 10
+d <- expand.grid(trial = 1:n_trials, c = c(-0.5, 0.5), subj = 1:n_subj)
+u0 <- rnorm(n_subj, 0, 50); u1 <- rnorm(n_subj, 0, 25)
+d$rt <- 500 + u0[d$subj] + (0 + u1[d$subj]) * d$c + rnorm(nrow(d), 0, 100)   # true effect 0 ms
+d$subj <- factor(d$subj)
+
+fit <- lmer(rt ~ c + (1 + c | subj), data = d)
+ct <- summary(fit)$coefficients["c", ]
+est <- ct[["Estimate"]]; se <- ct[["Std. Error"]]; df <- ct[["df"]]
+low <- -20; high <- 20                                   # smallest effect of interest: 20 ms either way
+p_low  <- pt((est - low) / se, df, lower.tail = FALSE)   # H0: effect <= -20
+p_high <- pt((est - high) / se, df)                      # H0: effect >= +20
+c(estimate = est, lower90 = est - qt(0.95, df) * se, upper90 = est + qt(0.95, df) * se, df = df,
+  p_TOST = max(p_low, p_high))
+
+# BIC approximation to the Bayes factor for "no effect" (ML fits; a unit-information prior)
+m0 <- lmer(rt ~ 1 + (1 + c | subj), data = d, REML = FALSE)
+m1 <- lmer(rt ~ c + (1 + c | subj), data = d, REML = FALSE)
+exp((BIC(m1) - BIC(m0)) / 2)                             # BF01 > 1 favours no effect
+```
+
+</CodeTabs>
+
+For a Bayes factor with an explicit prior in R, fit both models with brms (`save_pars = save_pars(all = TRUE)`) and
+call `bayes_factor(fit0, fit1)`; we did not run this here.
+
+<Reporting>
+State Δ and its justification, the df method, the 90% CI and both one-sided p-values; for a Bayes factor, the prior
+and a sensitivity check:
+
+> *"We tested whether the congruency effect was smaller than our pre-registered smallest effect of interest of
+> ±20 ms with two one-sided t tests on the model coefficient (Satterthwaite df). The estimate was −5.7 ms, 90% CI
+> [−20.7, 9.3]; the effect was not significantly larger than −20 ms (p = .058), so equivalence could not be
+> established."*
+</Reporting>
+
+<References
+  ids={['schuirmann1987', 'lakens2017', 'lakens2018', 'wagenmakers2007', 'wagenmakers2010', 'gronau2017', 'rouder2012', 'schad2023', 'kuznetsova2017']}
+  notes={{
+    schuirmann1987: 'The two one-sided tests procedure, from bioequivalence studies.',
+    lakens2017: 'An accessible introduction to equivalence testing for psychologists, with software.',
+    lakens2018: 'Equivalence testing explained, with ways to choose the smallest effect size of interest.',
+    wagenmakers2007: 'The BIC approximation to the Bayes factor, and why p-values are a problem.',
+    wagenmakers2010: 'The Savage–Dickey density ratio as a way to compute Bayes factors for nested models.',
+    gronau2017: 'A tutorial on bridge sampling for marginal likelihoods and Bayes factors.',
+    rouder2012: 'Default Bayes factors for ANOVA designs, including designs with random effects of participants.',
+    schad2023: 'How to compute Bayes factors robustly: prior choice, sensitivity, and checking the estimates.',
+    kuznetsova2017: 'lmerTest: Satterthwaite and Kenward–Roger df for t tests of mixed-model coefficients.',
+  }}
+/>

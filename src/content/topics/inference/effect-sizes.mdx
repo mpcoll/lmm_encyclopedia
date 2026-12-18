@@ -1,0 +1,243 @@
+---
+description: Effect sizes for mixed models - marginal and conditional R² (Nakagawa and Schielzeth), standardized mean differences and the several standard deviations they can be divided by, why there is no single Cohen's d for a mixed model, and what to report instead.
+status: draft
+updated: 2026-12-18
+---
+import EffectSizesDemo from '../../../components/demos/inference/EffectSizesDemo.tsx';
+
+<TLDR>
+The most useful effect size from a mixed model is usually the unstandardized one: the estimated difference in the
+outcome's own units (ms, points, µV), with its confidence interval, next to the variance components. Standardized
+effect sizes need a denominator, and a mixed model has several standard deviations (trial-to-trial, between
+participants, of the effect across participants, of everything together), so the same data give a "d" of 0.2 or of
+1.0 depending on the choice, and some choices grow with the number of trials. If you report a d, say which SD it
+uses. The **marginal R²** (variance explained by the fixed effects) and **conditional R²** (fixed and random effects
+together) of <Cite id="nakagawa2013" narrative /> summarize the model; a small marginal R² does not make an effect
+unimportant.
+</TLDR>
+
+## Intuition
+
+In a between-participants experiment with one score per person, Cohen's d divides the difference between groups by
+the one SD there is: how much people differ. In a repeated-measures experiment with many trials per person, the
+outcome varies at several levels at once: trial to trial within a person (the residual SD), between people in their
+average (the intercept SD), between people in how large their effect is (the slope SD), and, in designs with stimuli,
+between items. Each of these, or a combination, can serve as the denominator, and each answers a different question:
+
+- **All the variance components together**, the SD of a single observation around its condition mean: how large is
+  the effect compared with the spread of single responses? This is the analogue of a between-participants d, the
+  proposal of <Cite id="westfall2014" narrative /> for experiments with participants and stimuli, and it does not
+  depend on how many trials you ran.
+- **The residual SD only**: how large is the effect compared with trial-to-trial noise? Larger than the first, since
+  it ignores the between-person variation.
+- **The SD of participants' difference scores** ($d_z$ in the terminology of <Cite id="lakens2013" narrative />): how
+  consistently does the effect show up across participants *in this design*? It includes the trial noise averaged over
+  the trials, so it grows as you add trials, and is a statement about the design's sensitivity as much as about the
+  effect.
+- **The SD of the true effect across participants**: how large is the average effect compared with how much people
+  differ in it? Infinite if everyone shows the same effect.
+
+None of these is "the" d. They are different quantities, and a d from one cannot be compared with a d from another,
+or fed to a power calculation built for another.
+
+<Demo
+  title="One effect, five standardized sizes"
+  todo="Move Trials per condition from 2 to 40 and watch which bars move. Then set SD of the effect across participants to 0, and then to its maximum."
+  insight="The denominators that include trial noise averaged over trials (condition means, difference scores) make d grow with the number of trials, although the effect has not changed; a d is only interpretable with its denominator named."
+  caption="Twenty simulated participants, each with the chosen number of trials in each of two conditions (c = −0.5, +0.5). True model: RT = 500 + participant intercept (SD 60 ms) + (mean difference + participant effect) × c + trial noise (SD 100 ms). Bars use the true values; dots use the estimates from rt ~ c + (1 + c | subj), fitted in your browser by REML to one simulated sample. Denominators: √(τ₀² + τ₁²/4 + σ²); σ; √(τ₀² + τ₁²/4 + σ²/n); √(τ₁² + 2σ²/n); τ₁, with τ₀ the intercept SD, τ₁ the SD of the effect, σ the residual SD and n the trials per condition. R² as in performance::r2_nakagawa (checked against R)."
+>
+  <EffectSizesDemo client:visible />
+</Demo>
+
+With the defaults (a 30 ms difference, τ₁ = 30 ms, 10 trials per condition) the "same" effect is a d of about 0.25
+against all variance components and about 0.6 against the difference scores. With 40 trials the difference-score
+d approaches 0.8 and the condition-means d also grows, while the first two stay where they were. The true marginal
+R² is 0.016 whatever the number of trials: a 30 ms effect is real and may matter, but it accounts for under 2% of the
+variance of single reaction times, most of which is trial noise and differences between people.
+
+## R² for mixed models
+
+<Cite id="nakagawa2013" narrative /> split the variance of the outcome into the variance of the fixed-effects
+predictions $\sigma^2_f$, the variance of the random effects $\sigma^2_\alpha$ and the residual variance
+$\sigma^2_\varepsilon$, and defined
+
+$$
+R^2_{\text{marginal}} = \frac{\sigma^2_f}{\sigma^2_f + \sigma^2_\alpha + \sigma^2_\varepsilon},
+\qquad
+R^2_{\text{conditional}} = \frac{\sigma^2_f + \sigma^2_\alpha}{\sigma^2_f + \sigma^2_\alpha + \sigma^2_\varepsilon}.
+$$
+
+The marginal R² is the share explained by the predictors; the conditional R² adds the share attributed to the
+grouping factors, so it mostly says how different participants (and items) are. For random slopes the random-effect
+variance depends on the predictor's values; <Cite id="johnson2014" narrative /> averaged it over the observations,
+and <Cite id="nakagawa2017" narrative /> extended the definitions to GLMMs, where the residual variance on the link
+scale depends on the family and link. These are the definitions behind `performance::r2_nakagawa()` (R) and the site's
+own implementation, which matches it on our test models. Other R² definitions for multilevel models exist and answer
+other questions; <Cite id="rights2019" narrative /> put them in one framework.
+
+<TheMath>
+**The variance components of R².** For a linear mixed model with fixed-effects design $\mathbf{X}$ and random-effect
+terms $k$ with model rows $\mathbf{z}_{ik}$ and covariance matrices $\boldsymbol\Sigma_k$,
+
+$$
+\sigma^2_f = \operatorname{var}\!\big(\mathbf{x}_i^\top\hat{\boldsymbol\beta}\big),
+\qquad
+\sigma^2_\alpha = \sum_k \frac{1}{n}\sum_{i=1}^n \mathbf{z}_{ik}^\top\boldsymbol\Sigma_k\,\mathbf{z}_{ik},
+\qquad
+\sigma^2_\varepsilon = \hat\sigma^2 .
+$$
+
+For a random intercept, $\mathbf{z}_{ik} = 1$ and the middle term is the intercept variance. For an intercept and a
+slope on $c = \pm 0.5$, it is $\tau_0^2 + \tau_1^2/4$ (plus $2\cdot$ the covariance times the mean of $c$, which is 0 here).
+
+**The standardized differences of the demo.** With $c = \pm 0.5$, $\beta_1$ the difference between the condition
+means and $n$ trials per condition and participant:
+
+| Denominator | SD | Grows with trials? |
+|---|---|---|
+| A single observation, all components | $\sqrt{\tau_0^2 + \tau_1^2/4 + \sigma^2}$ | no |
+| Residual | $\sigma$ | no |
+| Participants' condition means | $\sqrt{\tau_0^2 + \tau_1^2/4 + \sigma^2/n}$ | yes, d rises with $n$ |
+| Participants' difference scores ($d_z$) | $\sqrt{\tau_1^2 + 2\sigma^2/n}$ | yes; with $\tau_1 > 0$ it levels off at $\beta_1/\tau_1$ |
+| The true effect across participants | $\tau_1$ | no |
+
+$d_z$ is the effect divided by the SD of the participants' observed effects, so $d_z\sqrt{S}$ is (in a balanced
+design) the t statistic of a paired t test on $S$ participants. That is why it describes the test's sensitivity
+rather than the effect alone. With items as a second random factor, the item variance components enter the first
+denominator as well.
+</TheMath>
+
+<Choosing>
+- **Assumes:** a fitted model whose variance components you trust (with few participants, the variance estimates and
+  therefore every standardized effect are noisy; a [singular fit](../../estimation/singular-fits/) puts a component at
+  zero); for R², that the fixed and random parts are the ones you want to partition.
+- **Use it when:** a standardized size is needed for comparison across studies with different outcome scales, for
+  meta-analysis or for a power analysis, and the denominator matches the one the comparison or the power method
+  uses; R² to summarize how much the predictors explain.
+- **It fails when:** different studies standardize by different SDs; a d computed from a design with many trials per
+  participant is compared with one from a design with one observation per participant; the marginal R² is read as the
+  importance of an experimental effect.
+- **Alternatives:** the unstandardized estimate with its CI, in meaningful units, together with the SDs of the
+  variance components, from which readers can compute any standardized version; for power analyses, the variance
+  components themselves rather than a d (see [which effect size to power for](../../simulation/smallest-effect/)).
+</Choosing>
+
+<Decisions>
+| Decision | Recommended default | Trade-off |
+|---|---|---|
+| Main effect size to report | The unstandardized estimate in the outcome's units, with its 95% CI | Not comparable across outcome scales without the variance components |
+| A standardized difference | Divide by the SD of a single observation including all variance components, and say so <Cite id="westfall2014" /> | Comparable with between-participants d; smaller than the difference-score d that within-participant papers often report |
+| $d_z$ | Only as a description of the design's sensitivity, with the number of trials | Grows with trials per participant; not comparable across designs |
+| R² | Report marginal and conditional R² (Nakagawa) as a model summary, with the package and version | Several R² definitions exist; small marginal R² values are normal for experimental effects on trial-level data |
+| Variance components | Always report them (SDs of each random effect and the residual) | They let readers compute whichever standardized effect they need |
+</Decisions>
+
+<Pitfalls>
+- **Computing d from aggregated difference scores and calling it Cohen's d.** It is $d_z$; its size depends on the
+  number of trials and on how much the effect varies between participants.
+- **Plugging a d into a power calculation built for another design.** A between-participants d into a within-participant
+  power formula (or the reverse) gives the wrong sample size by a large factor; plan by
+  [simulation](../../simulation/power-simulation/) from the variance components instead.
+- **Reading a small marginal R² as a small effect.** A 30 ms effect on reaction times with SD 100 ms per trial
+  explains about 2% of the trial-level variance at most, and can still be large and important.
+- **Comparing R² across models with different random effects or data.** The denominators change with the model; R² is
+  a summary of one model on one dataset.
+- **Standardizing by an SD estimated from few participants without saying so.** With 10 participants the denominator's
+  own uncertainty is large; the d inherits it.
+</Pitfalls>
+
+<Pitfalls title="What the warning means">
+- **`Random effect variances not available. Returned R2 does not account for random effects.`** — printed by the
+  performance package (also through pymer4) for a [singular fit](../../estimation/singular-fits/), such as a variance
+  estimated at zero; the R² it returns then does not include the random effects. Look at the singular component before reporting an R².
+</Pitfalls>
+
+## Code
+
+Python uses pymer4 for the fit; pymer4's fit statistics did not include R² for these models in our runs (the columns
+were empty), so the R² comes from R's performance package, called through rpy2 on the lme4 model pymer4 fitted. The
+random draws differ between NumPy and R, so the numbers differ between the tabs.
+
+<CodeTabs>
+
+```python
+import numpy as np
+import polars as pl
+from pymer4.models import lmer
+from rpy2.robjects.packages import importr
+
+rng = np.random.default_rng(4)
+n_subj, n_trials = 20, 10                          # trials per condition
+effect, tau0, tau1, sigma = 30, 60, 30, 100        # mean difference; SDs of intercepts, of the effect, of trials
+subj = np.repeat(np.arange(n_subj), 2 * n_trials)
+c = np.tile(np.repeat([-0.5, 0.5], n_trials), n_subj)
+u0, u1 = rng.normal(0, tau0, n_subj), rng.normal(0, tau1, n_subj)
+rt = 500 + u0[subj] + (effect + u1[subj]) * c + rng.normal(0, sigma, subj.size)
+df = pl.DataFrame({"rt": rt, "c": c, "subj": [f"s{s}" for s in subj]})
+
+model = lmer("rt ~ c + (1 + c | subj)", data=df)
+model.fit()
+
+# Nakagawa's marginal and conditional R2, from R's performance package on the fitted lme4 model
+r2 = importr("performance").r2_nakagawa(model.r_model)
+print({name: round(v[0], 3) for name, v in zip(r2.names, r2)})
+
+# Standardized differences: the same estimate over different SDs
+b = model.result_fit.filter(pl.col("term") == "c")["estimate"].item()
+sd = {r["term"]: r["estimate"] for r in model.ranef_var.iter_rows(named=True)}
+s0, s1, s = sd["sd__(Intercept)"], sd["sd__c"], sd["sd__Observation"]
+print("d, all variance components:", round(b / np.sqrt(s0**2 + s1**2 / 4 + s**2), 2))
+print("d, residual SD only:       ", round(b / s, 2))
+print("d_z, difference scores:    ", round(b / np.sqrt(s1**2 + 2 * s**2 / n_trials), 2))
+```
+
+```r
+library(lme4)
+library(performance)   # r2_nakagawa()
+
+set.seed(4)
+n_subj <- 20; n_trials <- 10                       # trials per condition
+effect <- 30; tau0 <- 60; tau1 <- 30; sigma <- 100
+d <- expand.grid(trial = 1:n_trials, c = c(-0.5, 0.5), subj = 1:n_subj)
+u0 <- rnorm(n_subj, 0, tau0); u1 <- rnorm(n_subj, 0, tau1)
+d$rt <- 500 + u0[d$subj] + (effect + u1[d$subj]) * d$c + rnorm(nrow(d), 0, sigma)
+d$subj <- factor(d$subj)
+
+fit <- lmer(rt ~ c + (1 + c | subj), data = d)
+r2_nakagawa(fit)                                   # marginal and conditional R2
+
+b <- fixef(fit)[["c"]]
+sds <- attr(VarCorr(fit)$subj, "stddev")         # SDs of the participant intercepts and effects
+s0 <- sds[["(Intercept)"]]; s1 <- sds[["c"]]; s <- sigma(fit)
+c(d_total = b / sqrt(s0^2 + s1^2 / 4 + s^2),      # all variance components
+  d_resid = b / s,                                 # residual SD only
+  d_z     = b / sqrt(s1^2 + 2 * s^2 / n_trials))   # participants' difference scores
+```
+
+</CodeTabs>
+
+In our Python run the three d's were 0.16, 0.20 and 0.41 (marginal R² 0.007, conditional 0.36); in the R run, with
+an estimated effect of 47 ms, 0.42, 0.46 and 1.03 (marginal R² 0.043, conditional 0.20). Two samples from the same
+model, and the difference-score d is more than twice the others in both.
+
+<Reporting>
+Lead with the unstandardized effect; give standardized ones with their denominators, and the variance components:
+
+> *"Responses were 30 ms slower in the incongruent condition (95% CI [ , ]). The SDs of the participant intercepts,
+> of the participants' congruency effects and of the residual were …, … and … ms; relative to the SD of a single
+> response (the square root of the sum of the variance components; <Cite id="westfall2014" />) the effect was
+> d = …. Marginal and conditional R² (Nakagawa et al., computed with performance, version …) were … and …."*
+</Reporting>
+
+<References
+  ids={['nakagawa2013', 'johnson2014', 'nakagawa2017', 'westfall2014', 'lakens2013', 'brysbaert2018', 'rights2019']}
+  notes={{
+    nakagawa2013: 'Marginal and conditional R² for mixed models: the definitions most software implements.',
+    johnson2014: 'The extension of Nakagawa and Schielzeth’s R² to models with random slopes.',
+    nakagawa2017: 'R² and the ICC for GLMMs, with the link-scale residual variances for each family.',
+    westfall2014: 'Effect sizes and power for designs with participants and stimuli as random factors, and the case for standardizing by all variance components.',
+    lakens2013: 'The several d’s for within-participant designs (d_z, d_av, d_rm) and what each is for.',
+    brysbaert2018: 'A tutorial on effect sizes and power for mixed models in psychology, with typical variance components.',
+    rights2019: 'One framework for the many R² measures for multilevel models, and what each one measures.',
+  }}
+/>

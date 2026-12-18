@@ -1,0 +1,74 @@
+{
+ "K6": {
+  "groups": 6,
+  "perGroup": 8,
+  "tau": 40,
+  "sigma": 100,
+  "nsim": 1000,
+  "nboot": 199,
+  "propZeroML": 0.177,
+  "coverage": {
+   "waldSD": 1,
+   "waldSDUndefined": 0.218,
+   "waldSDNegativeLower": 0.6010230179028133,
+   "profileSD": 0.963,
+   "bootSD": 0.822,
+   "interceptWaldZ": 0.908,
+   "interceptSatterthwaiteT": 0.951
+  },
+  "medianWidth": {
+   "wald": 78.28596649634423,
+   "profile": 85.81516075473778,
+   "boot": 56.56425893348529
+  },
+  "mcse95": 0.006892024376045111
+ },
+ "K12": {
+  "groups": 12,
+  "perGroup": 8,
+  "tau": 40,
+  "sigma": 100,
+  "nsim": 1000,
+  "nboot": 199,
+  "propZeroML": 0.057,
+  "coverage": {
+   "waldSD": 0.9978070175438597,
+   "waldSDUndefined": 0.088,
+   "waldSDNegativeLower": 0.31140350877192985,
+   "profileSD": 0.935,
+   "bootSD": 0.827,
+   "interceptWaldZ": 0.935,
+   "interceptSatterthwaiteT": 0.957
+  },
+  "medianWidth": {
+   "wald": 58.4135642175913,
+   "profile": 64.10215256801561,
+   "boot": 56.39483371477633
+  },
+  "mcse95": 0.006892024376045111
+ },
+ "K30": {
+  "groups": 30,
+  "perGroup": 8,
+  "tau": 40,
+  "sigma": 100,
+  "nsim": 1000,
+  "nboot": 199,
+  "propZeroML": 0.001,
+  "coverage": {
+   "waldSD": 0.9889447236180905,
+   "waldSDUndefined": 0.005,
+   "waldSDNegativeLower": 0.04221105527638191,
+   "profileSD": 0.953,
+   "bootSD": 0.903,
+   "interceptWaldZ": 0.945,
+   "interceptSatterthwaiteT": 0.954
+  },
+  "medianWidth": {
+   "wald": 37.2869548757366,
+   "profile": 39.61717205166099,
+   "boot": 39.7385361180972
+  },
+  "mcse95": 0.006892024376045111
+ }
+}

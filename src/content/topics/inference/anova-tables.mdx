@@ -1,0 +1,221 @@
+---
+description: ANOVA tables from mixed models - what an F test of a model term tests, Type I, II and III hypotheses in unbalanced designs, why Type III tests need sum-to-zero or coding-invariant contrasts, and when an omnibus test is worth reporting.
+status: draft
+updated: 2026-12-18
+---
+import AnovaTypesDemo from '../../../components/demos/inference/AnovaTypesDemo.tsx';
+
+<TLDR>
+An ANOVA table from a mixed model has one F test per model term: all of that term's coefficients equal to zero
+together, with approximate denominator df (Satterthwaite or Kenward–Roger). In a balanced design every "type" of
+test gives the same answer. In an unbalanced design with an interaction, **Type III** tests a main effect averaged
+over the other factor's levels with equal weights, and **Type II** tests it averaged with weights that depend on the
+cell sizes, assuming the interaction away. Both are legitimate, they ask different questions, so say which one you
+report. And a Type III test is only the Type III test if it is computed in a coding-invariant way or with
+sum-to-zero contrasts: on a model with R's default treatment coding, `car::Anova(type = 3)` tests simple effects at
+the reference level, not main effects.
+</TLDR>
+
+## Intuition
+
+A term with one coefficient, a two-level factor or a slope, is tested by its t statistic, and the F test of the term
+is that t squared. The ANOVA table earns its place for terms with several coefficients: a four-level factor (three
+coefficients), or the interaction of two three-level factors (four coefficients). Its F test asks one question, "is
+any of these coefficients different from zero?", with one p-value, where the coefficients individually answer
+questions that depend on the [coding](../../specification/contrast-coding/).
+
+In a balanced design that is the whole story. With unequal numbers of participants per cell, a "main effect" of one
+factor in the presence of an interaction has to be an *average* of that factor's effect over the levels of the other
+factor, and there is more than one way to average:
+
+- **Type III** averages the simple effects with **equal weights**: the training effect is the mean of the training
+  effect in the young and in the old, however many of each you tested. This is the main effect of a balanced version
+  of your experiment, and the default of SPSS, SAS and lmerTest.
+- **Type II** tests each main effect after the other main effects but not after the interactions that contain it. When
+  there is no interaction, it is the more powerful test of the same thing. When there is one, the effect it tests is
+  a weighted average whose weights grow with the cell sizes, so the large groups dominate.
+- **Type I** (sequential) tests each term after the terms listed before it in the formula, so the answer depends on
+  the order of the formula. It is R's `anova()` for `lm`, and rarely what you want for an unbalanced experiment.
+
+<Demo
+  title="One unbalanced experiment, three ANOVA tables"
+  todo="Start with the defaults: training helps the young by 60 ms and the old not at all, and there are 24 young and 6 old participants per group. Compare the Training row across the three columns. Then make the design balanced (24 old per group), then set the two training effects equal."
+  insight="With an interaction and unequal cell sizes, Type II and Type III tests of a main effect estimate different averages of the simple effects; treatment-coded coefficient tests estimate a single simple effect. Balance or no interaction makes Types II and III agree; the treatment-coded column never tests a main effect."
+  caption="Simulated between-participant 2 × 2 design: training (control, trained) × age group (young, old); 24 young participants per training group and the chosen number of old ones, each with 6 trials. True model: RT = 600 + 60 (old) − training effect of the participant's age group (if trained) + participant intercept (SD 40) + trial noise (SD 80). Model rt ~ training * age + (1 | subj), fitted in your browser by REML. Type II and Type III F tests with Satterthwaite's df are computed as lmerTest's anova(type = 2) and anova(type = 3) (checked against R); the last column jointly tests the coefficients of each term in a treatment-coded fit, which is what car::Anova(type = 3) reports for such a fit. The averages under the plot are computed from the estimated cell means; the Type II weights for each age group are n_control × n_trained / (n_control + n_trained)."
+>
+  <AnovaTypesDemo client:visible />
+</Demo>
+
+With the default settings the training effect is about 60 ms in the young and about 0 in the old. Type III asks
+whether the plain average of the two, about 30 ms, differs from 0; Type II asks whether a weighted average dominated
+by the 48 young participants, closer to 50 ms, does, so its F is much larger. Neither is wrong, and with this
+interaction neither is the whole story: the honest summary is the two simple effects. The third column changes
+completely when you switch the reference age group, because with treatment coding the "training" coefficient *is*
+the training effect in the reference group, and the "age" coefficient is the age difference in the control group.
+
+<TheMath>
+**F test of a set of linear hypotheses.** For a term with contrast matrix $\mathbf{L}$ ($q$ rows),
+
+$$
+F = \frac{1}{q}\,(\mathbf{L}\hat{\boldsymbol\beta})^\top \left(\mathbf{L}\,\widehat{\operatorname{Var}}(\hat{\boldsymbol\beta})\,\mathbf{L}^\top\right)^{-1} (\mathbf{L}\hat{\boldsymbol\beta}),
+$$
+
+on $q$ numerator df and a denominator df from Satterthwaite's or Kenward–Roger's method (lmerTest, pbkrtest). The
+types differ only in $\mathbf{L}$.
+
+**In cell means.** For a 2 × 2 design with cell means $\mu_{ab}$ and cell sizes $n_{ab}$, the main effect of A
+($a = 1, 2$) is tested as
+
+$$
+\text{Type III: } \tfrac12\left[(\mu_{11} - \mu_{21}) + (\mu_{12} - \mu_{22})\right] = 0,
+\qquad
+\text{Type II: } \sum_b w_b\,(\mu_{1b} - \mu_{2b}) = 0,\;\; w_b = \frac{n_{1b}\,n_{2b}}{n_{1b} + n_{2b}},
+$$
+
+(for the Type II weights, in an ordinary linear model; with one random intercept per participant and equal numbers of
+trials, the model reduces to one on participant means and the same weights apply). If the interaction is zero the
+two hypotheses are the same, because $\mu_{1b} - \mu_{2b}$ does not depend on $b$. If the cell sizes are equal they
+are the same, because the weights are equal.
+
+**Why coding matters for "Type III".** Testing "all of the term's coefficients are zero" with sum-to-zero contrasts
+($\pm 1$, or $\pm 0.5$) gives the Type III hypothesis above. With treatment coding the coefficient of A is
+$\mu_{21} - \mu_{11}$, A's effect at the reference level of B, so the same procedure tests a simple effect. lmerTest's
+`anova()` and emmeans' `joint_tests()` construct the Type III hypotheses from the cell means and give the same result
+whatever the factor coding; `car::Anova(type = 3)` and hand-made comparisons of models with and without a term's
+columns test the coefficients as coded. The same issue arises with a numeric covariate in an interaction: the "main effect" of the
+other term is its effect at covariate = 0, so it depends on [centering](../../specification/centering-scaling/).
+
+**Type II and marginality.** Type II tests respect the principle of marginality: a main effect is not tested
+"after" an interaction that contains it, because a main effect in the presence of an interaction depends on how it is
+averaged. This is the argument of <Cite id="langsrud2003" narrative /> for Type II; the argument for Type III is that
+its hypotheses do not depend on the sample sizes.
+</TheMath>
+
+<Choosing>
+- **Assumes:** the same model assumptions as the coefficient tests, and a denominator df approximation; the F test of
+  a term is exact only in the limit, like the t tests.
+- **Use it when:** a term has several coefficients and the question is about the term as a whole (does prime type,
+  with three levels, matter? is there any interaction between two three-level factors?); or a field's reporting
+  conventions ask for an ANOVA table.
+- **It fails when:** the question is about a specific comparison: the omnibus test then spends power on directions you
+  do not care about, and a specific [contrast](../emmeans-contrasts/) is more powerful and more informative; or the
+  table is read without knowing which type, coding and df method produced it.
+- **Alternatives:** planned contrasts as coefficients ([contrast coding](../../specification/contrast-coding/)) or
+  after fitting ([EMMs and contrasts](../emmeans-contrasts/)); [likelihood-ratio tests](../wald-lrt/) between ML fits
+  with and without the term, which test a Type II- or Type III-like hypothesis depending on what else is in the
+  model and on the coding.
+</Choosing>
+
+<Decisions>
+| Decision | Recommended default | Trade-off |
+|---|---|---|
+| Type II or Type III | Type III with sum-to-zero contrasts for factorial experiments where the cells matter equally; Type II when there is no interaction to speak of, or when cell sizes reflect the population | Type III's hypotheses ignore the sample sizes but are less powerful; Type II is more powerful when the interaction is absent but averages over cells with sample-size weights when it is present |
+| Coding | Sum or deviation (±0.5) coding for every factor in an interaction | Treatment coding turns the lower-order rows of a Type III table into simple effects in tools that test coefficients as coded |
+| df method | Satterthwaite (`anova(fit)` in lmerTest; pymer4's default) or Kenward–Roger (`ddf = "Kenward-Roger"`) | Kenward–Roger is more accurate with few groups and much slower with large models; see [Satterthwaite and Kenward–Roger](../satterthwaite-kr/) |
+| What to report with a significant interaction | The simple effects, with CIs | Main effects averaged over an interaction may describe no group in the study |
+| Terms with one df | The t test of the coefficient (F = t²) | Reporting both is redundant |
+</Decisions>
+
+<Pitfalls>
+- **Type III on treatment-coded models.** `car::Anova(fit, type = 3)` on a model fitted with R's default contrasts
+  tests each lower-order term at the reference levels of the others. In our run of the code below it gave F = 22.3 for
+  training (the training effect in the young) where the Type III test gives F = 1.97. Set sum contrasts first, or use
+  lmerTest's `anova()`.
+- **Not saying which type.** "A significant main effect of training" can mean different hypotheses in SPSS (Type III),
+  `anova()` on an `lm` (Type I), `car::Anova()` (Type II by default) and lmerTest (Type III by default). Name the type
+  and the df method.
+- **Reading a main effect under a crossover interaction.** When the effect goes in opposite directions in two groups,
+  the main effect may be zero while both simple effects are large; the table does not tell you which.
+- **Wald χ² instead of F.** `car::Anova()` on an `lmer` fit reports Wald χ² tests unless you ask for
+  `test.statistic = "F"`, and χ² tests ignore the denominator df (anticonservative with few groups; see
+  [Wald and LRT](../wald-lrt/)).
+- **Centering forgotten for covariates in interactions.** With an uncentred covariate, the Type III test of the factor
+  it interacts with is the factor's effect at covariate = 0, which may be outside the data.
+</Pitfalls>
+
+## Code
+
+The demo's design with its default settings. pymer4's `anova()` calls emmeans' `joint_tests()`, which builds Type
+III hypotheses that do not depend on the coding; `auto_ss_3=False` passes the call to lmerTest's `anova()`, whose
+arguments go in `anova_kwargs`. The random draws differ between NumPy and R, so the numbers differ between the tabs.
+
+<CodeTabs>
+
+```python
+import numpy as np
+import polars as pl
+from pymer4.models import lmer
+
+rng = np.random.default_rng(1)
+n_cell = {("young", "control"): 24, ("young", "trained"): 24, ("old", "control"): 6, ("old", "trained"): 6}
+gain = {"young": 60, "old": 0}             # training speeds up the young only: an interaction
+rows = []
+for (age, training), n in n_cell.items():
+    for p in range(n):
+        u = rng.normal(0, 40)               # participant intercept
+        mu = 600 + (60 if age == "old" else 0) - (gain[age] if training == "trained" else 0)
+        for trial in range(6):
+            rows.append((f"{age}-{training}-{p}", age, training, mu + u + rng.normal(0, 80)))
+df = pl.DataFrame(rows, schema=["subj", "age", "training", "rt"], orient="row")
+
+model = lmer("rt ~ training * age + (1 | subj)", data=df)
+model.set_factors(["training", "age"])
+model.fit()
+model.anova()
+print(model.result_anova)                                     # Type III via emmeans::joint_tests (coding-invariant)
+model.anova(auto_ss_3=False, anova_kwargs={"type": 2})   # Type II via lmerTest's anova()
+print(model.result_anova)   # rows: training, age, training:age (pymer4 drops the term names here)
+```
+
+```r
+library(lme4)
+library(lmerTest)   # anova() with Type II/III F tests and Satterthwaite df
+
+set.seed(1)
+cells <- data.frame(age = c("young", "young", "old", "old"), training = c("control", "trained", "control", "trained"),
+                    n = c(24, 24, 6, 6))
+p <- cells[rep(1:4, cells$n), c("age", "training")]
+p$subj <- factor(seq_len(nrow(p)))
+p$u <- rnorm(nrow(p), 0, 40)                                   # participant intercepts
+d <- p[rep(seq_len(nrow(p)), each = 6), ]                      # 6 trials per participant
+gain <- ifelse(d$age == "young", 60, 0)                        # training speeds up the young only
+d$rt <- 600 + 60 * (d$age == "old") - gain * (d$training == "trained") + d$u + rnorm(nrow(d), 0, 80)
+d$age <- factor(d$age, levels = c("young", "old"))
+d$training <- factor(d$training)
+
+fit <- lmer(rt ~ training * age + (1 | subj), data = d)
+anova(fit, type = 3)        # lmerTest's default; the same with any contrast coding of the factors
+anova(fit, type = 2)        # main effects adjusted for each other, not for the interaction
+emmeans::joint_tests(fit)   # Type III tests from emmeans (what pymer4's anova() calls)
+
+# car::Anova(type = 3) tests the coefficients as coded: with R's default treatment contrasts the
+# "training" row is the training effect in the young (the reference level) only. Use sum contrasts:
+fit_sum <- lmer(rt ~ training * age + (1 | subj), data = d,
+                contrasts = list(training = contr.sum, age = contr.sum))
+# car::Anova(fit_sum, type = 3, test.statistic = "F")
+```
+
+</CodeTabs>
+
+In our R run, Type III gave F(1, 56) = 1.97, p = .17 for training and Type II F(1, 56) = 15.0, p < .001, with the
+same interaction test, F(1, 56) = 7.97, p = .007; `car::Anova(type = 3, test.statistic = "F")` gave F = 22.3 for
+training on the treatment-coded fit and F = 1.97 on `fit_sum`. In the Python run, Type III gave F = 3.88, p = .054
+and Type II F = 20.8, p < .001.
+
+<Reporting>
+Give the type of test, the coding and the df method, and report the simple effects when an interaction qualifies
+the main effects:
+
+> *"Fixed effects were tested with Type III F tests (sum-to-zero contrasts) with Satterthwaite's degrees of freedom
+> (lmerTest, version …). The training × age interaction was significant, F(1, 56) = …, p = …; training reduced
+> reaction times in younger participants (… ms, 95% CI [ , ]) but not in older participants (… ms, [ , ])."*
+</Reporting>
+
+<References
+  ids={['langsrud2003', 'kuznetsova2017', 'schad2020']}
+  notes={{
+    langsrud2003: 'A short, clear argument for Type II over Type III sums of squares in unbalanced designs, based on the principle of marginality.',
+    kuznetsova2017: 'lmerTest: how its anova() builds Type I, II and III hypotheses for mixed models, with Satterthwaite or Kenward–Roger df.',
+    schad2020: 'Contrast coding for experimental designs, including why sum-to-zero contrasts make lower-order terms main effects.',
+  }}
+/>

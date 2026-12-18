@@ -1,0 +1,240 @@
+---
+description: Testing whether a variance component is zero - why the null hypothesis lies on the boundary, the 50:50 chi-square mixtures, why the naive likelihood-ratio test is conservative, and exact (RLRsim) and parametric-bootstrap alternatives.
+status: draft
+updated: 2026-12-18
+---
+import BoundaryDemo from '../../../components/demos/inference/BoundaryDemo.tsx';
+
+<TLDR>
+"Is there any between-participant variance in this effect?" is a test of a variance against zero. A variance cannot
+be negative, so zero lies on the **boundary** of the possible values, and the usual theory for likelihood-ratio
+tests (LRTs) does not apply. Under the null, about half the datasets give an estimate of exactly zero and an LRT of
+exactly 0, so the statistic follows a **50:50 mixture** of χ² distributions rather than the χ² that software
+assumes. The naive p-value is too large (conservative): for one variance, halve it; for adding a correlated random
+slope, use the 50:50 mixture of χ²₁ and χ²₂. With few groups even the mixture is conservative; the exact restricted
+LRT (R package RLRsim) or a parametric bootstrap gives better-calibrated p-values. Whether a random effect should be
+in the model is often better decided by the design than by a test.
+</TLDR>
+
+## Intuition
+
+Take a model with random intercepts for groups and ask whether the groups really differ (τ² > 0) or not (τ² = 0). If
+τ² = 0, the group means still differ by chance, and the estimate of τ² is computed from how much they differ beyond
+what the residual noise predicts. Half the time they differ less than expected; an unconstrained estimate would then
+be negative, but a variance cannot be, so lme4 returns exactly zero (a [singular fit](../../estimation/singular-fits/)).
+The model with the random intercept then fits no better than the model without it, and the LRT is exactly 0.
+
+So under the null, the LRT is 0 about half the time and behaves like a χ²₁ statistic the other half. Comparing it
+with a χ²₁ distribution, as software does by counting one extra parameter, puts the critical value too high
+(3.84 instead of 2.71): the test rejects less often than it should and loses power. The demo simulates the LRT for a
+random intercept many times.
+
+<Demo
+  title="The likelihood-ratio test for a single variance"
+  todo="With true τ = 0, read the share of statistics that are exactly 0 and the two rejection rates. Change the number of groups and the criterion (REML or ML). Then set τ to 20 and 40 and compare the power of the two references."
+  insight="Under the null, more than half the statistics are exactly 0, so the naive χ²₁ test rejects far less than 5% of the time. The 50:50 mixture is closer to 5%, but still below it with few groups, especially with ML. Using the mixture also gives more power when τ > 0."
+  caption="Groups with a random intercept of SD τ and residual SD 100. For each of 1000 simulated datasets the model y ~ 1 + (1 | g) is compared with y ~ 1, by REML or ML, in your browser. Bars: histogram of the LRT statistic (the bar at 0 holds the statistics that are exactly 0, scaled as a share). Curves: the χ²₁ density of the naive test and half the χ²₁ density, the continuous part of the 50:50 mixture."
+>
+  <BoundaryDemo client:visible />
+</Demo>
+
+The pattern holds in a larger simulation (`data/sims/testing-random-effects.sim.ts`, results in
+`data/results/testing-random-effects.json`; 20,000 null datasets per row, groups of 6 observations, residual SD 100).
+With REML, the share of LRTs that were exactly 0 was 58% with 5 groups, 56% with 10 and 53% with 30; the naive χ²₁
+test rejected 1.6%, 1.9% and 2.1% of the time at α = .05, and the 50:50 mixture 3.3%, 4.0% and 4.4% (Monte Carlo
+standard errors about 0.1 points). With ML the point mass at zero was larger (68%, 63% and 57%) and both tests were
+more conservative (mixture: 2.2%, 2.7% and 3.3%). Power follows: with 10 groups and τ = 40 (an intraclass
+correlation of about .14), the REML test rejected 27% of the time with the naive reference and 36% with the mixture.
+
+The same holds for a random slope. With 30 groups of 10 observations (condition coded ±0.5, random-intercept SD 40,
+residual SD 100) and no slope variance, adding a correlated random slope was rejected in 2.5% of 5000 datasets with
+the naive χ²₂ reference and in 3.8% with the ½χ²₁ + ½χ²₂ mixture (with 10 groups: 1.7% and 2.6%); 62% of the fits with
+the slope were singular. With a true slope SD of 20 the test detected the slope variance in only 4.1% (naive) and 6.8%
+(mixture) of 2000 datasets; with a slope SD of 40, in 18% and 23%.
+
+<TheMath>
+**The boundary problem.** Standard LRT theory needs the true parameter to be inside the parameter space, so that
+the estimate can fall on either side of it. For $H_0: \tau^2 = 0$ against $\tau^2 > 0$ it is on the edge.
+<Cite id="self1987" narrative /> derived the large-sample distribution of the LRT for such cases: for one variance
+component it is the mixture
+
+$$
+\tfrac12 \chi^2_0 + \tfrac12 \chi^2_1, \qquad P(\text{LRT} > c) = \tfrac12 P(\chi^2_1 > c) \text{ for } c > 0,
+$$
+
+where $\chi^2_0$ is a point mass at zero. The p-value is half the naive one and the 5% critical value is 2.71.
+<Cite id="stram1994" narrative /> worked out the mixtures for variance components in longitudinal models: testing
+$q$ against $q + 1$ correlated random effects (for example, adding a random slope and its correlation with the
+random intercept) gives
+
+$$
+\tfrac12 \chi^2_q + \tfrac12 \chi^2_{q+1},
+$$
+
+so adding a correlated slope to a random intercept is tested against $\tfrac12\chi^2_1 + \tfrac12\chi^2_2$, not
+χ²₂. Removing several variances at once gives mixtures with other weights, which are harder to work out; a
+[parametric bootstrap](../parametric-bootstrap/) avoids the problem.
+
+**Finite samples.** The mixtures are large-sample results. With few groups the point mass at zero exceeds ½, so even
+the mixture is conservative, as the simulation above shows. <Cite id="crainiceanu2004" narrative /> derived the exact
+finite-sample null distributions of the LRT and the restricted (REML) LRT for one variance component, and showed
+that they can be far from the asymptotic mixture. <Cite id="scheipl2008" narrative /> compared tests for a zero
+variance by simulation; the simulated exact restricted LRT, implemented in RLRsim, did well in their comparisons.
+
+**REML or ML.** Both models must have the same fixed effects (the REML likelihoods are otherwise not comparable; see
+[model comparison](../model-comparison/)); then REML LRTs are valid and, in the simulation above, less conservative
+than ML LRTs.
+
+**Wald tests of variances.** Some programs print a z test for each variance (estimate divided by its standard error).
+Its sampling distribution is far from normal near zero, and the standard error is undefined at zero; see
+[confidence intervals](../confidence-intervals/).
+</TheMath>
+
+<Choosing>
+- **Assumes:** nested models with the same fixed effects, fitted to the same data; for the mixture p-values, enough
+  groups for the asymptotic result; for RLRsim's `exactRLRT`, a single variance component being tested (with other
+  random effects in the model, the full and null models are passed as `mA` and `m0`).
+- **Use it when:** the variance itself is the question (is there individual variation in the effect? do sites
+  differ?), or a [data-driven strategy](../../specification/random-structure-strategies/) for choosing the random
+  structure requires a test.
+- **It fails when:** the test is used to drop a random slope that the design calls for, then the fixed effect is
+  tested as if the slope had never been considered: the [Type I error of the fixed effect](../../specification/compare-random-structures/)
+  rises; or the fits are singular or did not converge, so the likelihoods are not maxima.
+- **Alternatives:** keep the random effect the design implies without testing it; report the variance with a
+  [profile or bootstrap confidence interval](../confidence-intervals/); compare the models by AIC; in a Bayesian model,
+  look at the posterior of the SD.
+</Choosing>
+
+<Decisions>
+| Decision | Recommended default | Trade-off |
+|---|---|---|
+| Test or not | Decide the random structure from the design; test variances only when they are a research question | Data-driven reduction can rescue convergence and power, but raises the risk for fixed-effect inference |
+| Reference distribution, one variance | Exact restricted LRT (`RLRsim::exactRLRT`) or half the naive p-value | The halved p-value is still conservative with few groups |
+| Reference distribution, correlated slope | 50:50 χ²₁:χ²₂ mixture, or a parametric bootstrap with few groups | The bootstrap takes many refits and inherits convergence problems |
+| REML or ML | REML, same fixed effects in both models | ML underestimates variances and is more conservative here |
+| α | Stated in advance; some strategies use a liberal α (e.g. .20) when deciding whether to keep a slope <Cite id="matuschek2017" /> | A liberal α keeps more slopes, protecting the fixed-effect tests at some cost in power |
+
+</Decisions>
+
+<Pitfalls>
+- **Reading the naive χ² p-value as exact.** R's `anova(m0, m1)`, `lmerTest::ranova()` and pymer4's `compare()` all
+  count parameters and use a χ² with that many df; the p-value is conservative for variance components.
+- **Halving the p-value for a correlated slope.** Adding `(1 + x | g)` to `(1 | g)` adds a variance and a correlation;
+  the reference is ½χ²₁ + ½χ²₂, not ½χ²₀ + ½χ²₁.
+- **Different fixed effects with REML.** The REML likelihoods are then of different data; keep the fixed effects
+  identical, or refit by ML.
+- **Using a non-significant test as proof of no variance.** With 10 groups the test has little power even for
+  moderate variances (36% with τ = 40 above). A non-significant result does not show that the random effect is
+  unnecessary.
+- **"Significance" of the random intercept with grouped data.** With dozens of observations per group, tiny
+  intraclass correlations are "significant"; the size of the variance matters more than its p-value.
+</Pitfalls>
+
+<Pitfalls title="What the warning means">
+- **`boundary (singular) fit: see help('isSingular')`** — at least one variance was estimated as exactly zero (or a
+  correlation as ±1). If the variance being tested is the one estimated as zero, the LRT is 0 and the p-value 1; this
+  is the point mass that the mixture accounts for. See [singular fits](../../estimation/singular-fits/).
+- **`refitting model(s) with ML (instead of REML)`** — `anova()` refits lmer models by ML unless `refit = FALSE`. For
+  random effects with identical fixed effects, pass `refit = FALSE` to keep the REML LRT.
+</Pitfalls>
+
+## Code
+
+Thirty groups of 10 observations, a condition effect that varies across groups with SD 20, and a test of that
+variation (the random slope and its correlation). Python computes the naive and mixture p-values and a parametric
+bootstrap with 200 simulations (8 minutes in our run); R adds the bootstrap of pbkrtest and RLRsim's exact test for
+the random intercept. The two languages draw different random numbers.
+
+In our Python run the LRT was 2.02: naive χ²₂ p = .365, mixture p = .260, bootstrap p = .209. In the R run the REML
+LRT was 2.58: naive p = .275, mixture p = .192; `PBmodcomp` (which refits by ML, LRT 2.38) gave a bootstrap p of .167
+from 1000 simulations. With a slope SD of 20 against a residual SD of 100 and 5 observations per condition and
+group, none of the tests detects the variation; in the simulation above, this design detected a slope SD of 20 in
+fewer than 7% of datasets. `exactRLRT` for the random intercept gave RLRT = 42.7,
+p < 2.2 × 10⁻¹⁶.
+
+<CodeTabs>
+
+```python
+import numpy as np
+import polars as pl
+from scipy.stats import chi2
+from pymer4.models import lmer
+
+rng = np.random.default_rng(7)
+n_groups, n_per_group = 30, 10
+g = np.repeat(np.arange(n_groups), n_per_group)
+c = np.tile([-0.5, 0.5], n_groups * n_per_group // 2)
+slope_sd = 20                                    # true SD of the effect of c across groups
+y = (500 + rng.normal(0, 40, n_groups)[g] + (30 + rng.normal(0, slope_sd, n_groups)[g]) * c
+     + rng.normal(0, 100, g.size))
+df = pl.DataFrame({"y": y, "c": c, "g": [f"g{j}" for j in g]})
+
+# Same fixed effects, so REML fits can be compared
+m0 = lmer("y ~ c + (1 | g)", data=df)
+m0.fit()
+m1 = lmer("y ~ c + (1 + c | g)", data=df)
+m1.fit()
+lrt = max(0.0, 2 * (m1.result_fit_stats["logLik"].item() - m0.result_fit_stats["logLik"].item()))
+print(f"LRT = {lrt:.2f}")
+print(f"naive chi2(2) p = {chi2.sf(lrt, 2):.4f}")
+print(f"50:50 chi2(1):chi2(2) p = {0.5 * chi2.sf(lrt, 1) + 0.5 * chi2.sf(lrt, 2):.4f}")
+
+# Parametric bootstrap: simulate from the null model, refit both models, recompute the statistic
+sims = m0.simulate(nsim=200)          # one column per simulated response
+boot = []
+for col in sims.columns:
+    d = df.with_columns(y=sims[col])
+    b0 = lmer("y ~ c + (1 | g)", data=d)
+    b0.fit()
+    b1 = lmer("y ~ c + (1 + c | g)", data=d)
+    b1.fit()
+    boot.append(2 * (b1.result_fit_stats["logLik"].item() - b0.result_fit_stats["logLik"].item()))
+print(f"bootstrap p = {(1 + np.sum(np.array(boot) >= lrt)) / (1 + len(boot)):.4f}")
+```
+
+```r
+library(lme4)
+library(RLRsim)     # exact restricted LRT for one variance
+library(pbkrtest)   # parametric-bootstrap LRT
+
+set.seed(7)
+n_groups <- 30; n_per_group <- 10
+d <- data.frame(g = factor(rep(1:n_groups, each = n_per_group)), c = rep(c(-0.5, 0.5), n_groups * n_per_group / 2))
+slope_sd <- 20                                  # true SD of the effect of c across groups
+d$y <- 500 + rnorm(n_groups, 0, 40)[d$g] + (30 + rnorm(n_groups, 0, slope_sd)[d$g]) * d$c + rnorm(nrow(d), 0, 100)
+
+m0 <- lmer(y ~ c + (1 | g), data = d)
+m1 <- lmer(y ~ c + (1 + c | g), data = d)
+a <- anova(m0, m1, refit = FALSE)               # REML fits: same fixed effects. Prints the naive chi2(2) p
+a
+lrt <- a$Chisq[2]
+0.5 * pchisq(lrt, 1, lower.tail = FALSE) + 0.5 * pchisq(lrt, 2, lower.tail = FALSE)   # 50:50 mixture p
+
+PBmodcomp(m1, m0, nsim = 1000)                  # parametric bootstrap (refits with ML)
+
+# One variance: is there any between-group variance at all? (exact test, simulated null distribution)
+exactRLRT(lmer(y ~ c + (1 | g), data = d))
+```
+
+</CodeTabs>
+
+<Reporting>
+Name the test, the reference distribution and the fits, and report the variance itself:
+
+> *"The by-group variation in the condition effect was tested with a restricted likelihood-ratio test comparing
+> models with and without the random slope and its correlation (identical fixed effects), against a 50:50 mixture
+> of χ²₁ and χ²₂ distributions (Stram & Lee, 1994): LRT = 2.58, p = .19. The estimated SD of the slope was …, 95%
+> profile CI […, …]."*
+</Reporting>
+
+<References
+  ids={['self1987', 'stram1994', 'crainiceanu2004', 'scheipl2008', 'matuschek2017', 'pinheiro2000']}
+  notes={{
+    self1987: 'The large-sample distribution of likelihood-ratio tests when the null value is on the boundary.',
+    stram1994: 'The mixtures for testing variance components in longitudinal mixed models.',
+    crainiceanu2004: 'Exact finite-sample null distributions of the LRT and restricted LRT for one variance component.',
+    scheipl2008: 'A simulation comparison of tests for a zero variance; the basis of RLRsim.',
+    matuschek2017: 'Selecting random slopes by LRTs (with a liberal α) to balance Type I error and power.',
+    pinheiro2000: 'The boundary problem and simulated null distributions for LRTs of variance components in nlme.',
+  }}
+/>

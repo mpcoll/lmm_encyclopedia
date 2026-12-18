@@ -1,0 +1,217 @@
+---
+description: Estimated marginal means and contrasts from a fitted mixed model - what the reference grid is, how EMMs differ from raw means, pairwise comparisons, multiplicity corrections (Tukey, Holm, Bonferroni, Šidák), degrees-of-freedom methods, and how to get them with pymer4 and R's emmeans.
+status: draft
+updated: 2026-12-18
+---
+import EmmeansDemo from '../../../components/demos/inference/EmmeansDemo.tsx';
+
+<TLDR>
+The coefficients of a fitted model answer the questions its [contrast coding](../../specification/contrast-coding/)
+asks. <Term id="emm">Estimated marginal means</Term> (EMMs) and contrasts let you ask your own questions afterwards:
+the model's estimate of each condition mean, averaged over the other factors with equal weights, and any difference
+or combination of them, each with a standard error from the fitted model and small-sample degrees of freedom. With
+several comparisons, decide in advance which family you test and adjust for it (Tukey for all pairwise comparisons,
+Dunnett against a control, Holm in general). Know your software's defaults: R's emmeans uses Kenward–Roger df for
+`lmer` fits and switches to z tests above 3,000 observations; pymer4 uses Satterthwaite df and a Šidák adjustment,
+even for the confidence intervals of the means.
+</TLDR>
+
+## Intuition
+
+A model with a four-level factor `cond` has four fixed-effect parameters, and with R's default coding they are the
+mean of A and the differences B − A, C − A and D − A. If what you want is D against the average of the others, or
+all six pairwise differences, or the mean of C with its confidence interval, you can refit with another coding, or
+you can compute them from the fitted model: every one of them is a linear combination of the coefficients,
+$\mathbf{L}^\top\hat{\boldsymbol\beta}$, and its standard error follows from the covariance matrix of the
+coefficients. That is all emmeans does, plus three conventions that matter.
+
+**The reference grid.** An EMM is a model prediction, not a raw average. emmeans builds a grid with every combination
+of the factors' levels (numeric covariates at their mean), predicts the outcome in each cell from the fixed effects,
+and averages the cells *with equal weights* to get the marginal mean of each level. In a balanced design this equals
+the raw mean. In an unbalanced one it does not: the raw mean of "trained" weights each age group by how many trained
+participants it has, the EMM weights them equally. The EMM answers "what would the mean be in a balanced design?",
+which is usually the question of an experiment; the raw mean answers "what was the average in this sample?". The old
+name for EMMs, least-squares means, and the "population marginal means" of <Cite id="searle1980" narrative /> are the
+same idea.
+
+**Degrees of freedom.** The SE of a contrast mixes variance components (a difference between conditions measured
+within participants is tested against the participant-by-condition variability, a difference between groups against
+the between-participant variance), so its t statistic needs approximate df, exactly as a coefficient does; see
+[Satterthwaite and Kenward–Roger](../satterthwaite-kr/).
+
+**Multiplicity.** Four means give six pairwise comparisons. If all four true means are equal and each comparison is
+tested at α = .05, the chance that at least one comes out significant is not 5% but about 20% (the six tests are
+correlated, so less than the 1 − 0.95⁶ = 26% of six independent tests). An adjustment controls this
+*family-wise* error rate, at the cost of power for each comparison.
+
+<Demo
+  title="Marginal means and six pairwise comparisons"
+  todo="Pick an adjustment and compare the two p columns. Then set True pattern to All equal and press Simulate 200 null experiments, and compare the share of experiments with at least one false positive under each adjustment."
+  insight="Unadjusted pairwise tests make at least one false discovery in about one experiment in five when nothing differs; Tukey, Holm, Bonferroni and Šidák bring that back to about 5%, Tukey with the most power for all pairwise comparisons."
+  caption="Each simulated experiment: the chosen number of participants, each with 8 trials in each of four conditions. True model: RT = 500 + condition effect + participant intercept (SD 50) + trial noise (SD 80). Patterns: all equal; D differs from A, B and C by the true difference; or a linear trend from A to D spanning the true difference. Model rt ~ cond + (1 | subj), fitted in your browser by REML; EMMs, SEs and Satterthwaite df computed as emmeans does with lmer.df = &quot;satterthwaite&quot; (checked against R). Tukey p-values use the studentized range distribution; Holm, Bonferroni and Šidák are applied to the six unadjusted p-values."
+>
+  <EmmeansDemo client:visible />
+</Demo>
+
+Run the null experiments a few times: with no adjustment the share of experiments with a false positive sits near
+20%, and every adjustment brings it to about 5% (Holm and Bonferroni flag the same experiments, because Holm's first
+step is Bonferroni's). With the D differs pattern, compare which comparisons survive each adjustment: Holm is never
+less powerful than Bonferroni, and for the full set of pairwise comparisons Tukey's method is usually the most
+powerful of the single-step methods, because it is built for exactly that family.
+
+<TheMath>
+**An EMM is a linear combination of the coefficients.** Let the reference grid have cells $g = 1, \dots, G$ with
+fixed-effects model rows $\mathbf{x}_g$ (covariates at their means). The EMM of level $a$ of a factor averages the
+cells that have that level:
+
+$$
+\widehat{\mu}_a = \frac{1}{|G_a|}\sum_{g \in G_a} \mathbf{x}_g^\top \hat{\boldsymbol\beta} = \mathbf{L}_a^\top\hat{\boldsymbol\beta},
+\qquad
+\operatorname{SE}(\widehat{\mu}_a) = \sqrt{\mathbf{L}_a^\top\, \widehat{\operatorname{Var}}(\hat{\boldsymbol\beta})\, \mathbf{L}_a}.
+$$
+
+A contrast among EMMs, $\sum_a c_a \widehat\mu_a$ with $\sum_a c_a = 0$, is again of the form
+$\mathbf{L}^\top\hat{\boldsymbol\beta}$, and is tested with $t = \mathbf{L}^\top\hat{\boldsymbol\beta} / \operatorname{SE}$ on
+Satterthwaite or Kenward–Roger df (emmeans' `lmer.df`), or on infinite df (z, `lmer.df = "asymptotic"`).
+
+**Adjustments for $m$ tests at level α.**
+
+| Method | Adjusted p | Controls the family-wise error rate |
+|---|---|---|
+| Bonferroni | $\min(1, m p)$ | always, conservatively |
+| Šidák | $1 - (1 - p)^m$ | exactly for independent tests; conservative when the tests are correlated |
+| Holm | step-down: sort the p-values, multiply the $j$-th smallest by $m - j + 1$, keep them monotone | always; never less powerful than Bonferroni |
+| Tukey | $P\!\left(Q_{k,\nu} > \sqrt2\,\lvert t\rvert\right)$, with $Q$ the studentized range of $k$ means | exactly for all $k(k-1)/2$ pairwise comparisons of independent, equally precise means; approximately otherwise |
+| Dunnett | multivariate t for $k-1$ comparisons with a control | comparisons against one reference |
+
+For the six pairwise comparisons of four equal means with α = .05 per test and large df, the family-wise error rate is
+$1 - P(Q_{4,\infty} < 1.96\sqrt 2) = 0.203$ (R: `1 - ptukey(1.96 * sqrt(2), 4, Inf)`).
+</TheMath>
+
+<Choosing>
+- **Assumes:** the fitted model is the one you trust (EMMs inherit its random-effects structure, coding of covariates
+  and every other assumption); the reference grid's equal weighting is the averaging you want.
+- **Use it when:** you need condition means with CIs for a plot or a table, comparisons that the coefficients do not
+  give directly (all pairs, each condition against a control, simple effects of one factor at each level of another,
+  custom contrasts), or the same comparisons from models with different codings.
+- **It fails when:** the comparisons are chosen after looking at the data without adjustment; a factor is involved in
+  an interaction and you average over the other factor anyway (the "main effect" EMM may describe no real condition);
+  degrees of freedom silently fall back to z with large datasets.
+- **Alternatives:** recode the factor so that the coefficients are the planned contrasts
+  ([contrast coding](../../specification/contrast-coding/)), which gives the same estimates and tests; an omnibus
+  [F test](../anova-tables/) when the question is "does the factor matter at all?"; Bayesian posteriors of the same
+  contrasts with no adjustment but explicit priors ([inference from posteriors](../../bayesian/bayesian-inference/)).
+</Choosing>
+
+<Decisions>
+| Decision | Recommended default | Trade-off |
+|---|---|---|
+| Which comparisons | The ones your hypotheses name, decided before seeing the data; all pairs only if all pairs are of interest | Fewer planned contrasts keep more power; testing every pair because the software offers it costs power and invites storytelling |
+| Adjustment | Tukey for all pairwise comparisons, Dunnett (`"trt.vs.ctrl"`) against one control, Holm for any other family; none for a single planned contrast | Without adjustment the family-wise error rate grows with the number of tests; with it, each test loses power |
+| What counts as a family | The comparisons that answer one question (e.g. the pairwise comparisons of one factor) | Adjusting across everything in a paper is very conservative; not adjusting within a question is liberal |
+| df method | Satterthwaite or Kenward–Roger, the same as for the coefficients | `asymptotic` (z) is too liberal with few participants or items; Kenward–Roger is slower with large models |
+| Averaging over other factors | Equal weights (the emmeans default) for experiments; `weights = "proportional"` when the sample proportions describe the population | Equal weights answer "in a balanced design"; proportional weights reproduce raw marginal means |
+| Main effects under an interaction | Report simple effects (`pairs(emmeans(fit, ~ a | b))`) when the interaction matters | A marginal mean averaged over an interaction can describe no real condition |
+</Decisions>
+
+<Pitfalls>
+- **Testing comparisons suggested by the data.** Picking the two most different means after looking and testing them
+  at α = .05 is a hidden multiple comparison of all pairs. Tukey's adjustment covers this case; an unadjusted test
+  does not.
+- **Mixing df methods without noticing.** In R, `emmeans()` on an `lmer` fit uses Kenward–Roger df by default (when
+  pbkrtest is installed), `summary()` from lmerTest uses Satterthwaite, and above 3,000 observations emmeans drops to
+  asymptotic z tests unless you raise `pbkrtest.limit` or `lmerTest.limit` (or choose `lmer.df = "satterthwaite"`).
+  pymer4 passes Satterthwaite and a high `lmerTest.limit`, so its df do not fall back.
+- **pymer4's adjusted confidence intervals for the means.** pymer4's `emmeans()` defaults to `p_adjust="sidak"`, and
+  emmeans applies the adjustment to the confidence intervals of the means too. In our run, the CI of a mean with 32
+  df was ±23.2 with `p_adjust="none"` and ±30.0 with the default. Pass `p_adjust="none"` for ordinary 95% CIs of
+  the means.
+- **Reading overlapping CIs of two means as "no difference".** For a within-participant factor, the CIs of the means
+  contain the between-participant variance, which cancels in the difference. Test the difference.
+- **Raw means in the table, EMMs in the test.** In unbalanced designs these differ; report the means that go with the
+  test (the EMMs) or say which you report.
+</Pitfalls>
+
+<Pitfalls title="What the warning means">
+- **`NOTE: Results may be misleading due to involvement in interactions`** — you asked for the EMMs of a factor that
+  interacts with another, so each EMM averages over the levels of the other factor. Fine if that average is the
+  question; otherwise ask for simple effects, `emmeans(fit, ~ a | b)`.
+- **`Note: D.f. calculations have been disabled because the number of observations exceeds 3000.`** — emmeans
+  switched to asymptotic (z) df to save time. Add `lmer.df = "satterthwaite"` (fast), or raise `lmerTest.limit` /
+  `pbkrtest.limit` as the message says. With many participants and items z is close to t anyway; with few, it is not.
+</Pitfalls>
+
+## Code
+
+The demo's design: four conditions within participants, D 30 ms slower than the others. Python uses pymer4, which
+calls R's emmeans; the random draws differ between NumPy and R, so the numbers differ between the tabs.
+
+<CodeTabs>
+
+```python
+import numpy as np
+import polars as pl
+from pymer4.models import lmer
+
+rng = np.random.default_rng(2)
+n_subj, n_trials = 20, 8
+conds = np.array(["A", "B", "C", "D"])
+mu = np.array([0, 0, 0, 30])                      # D differs from the others by 30 ms
+subj = np.repeat(np.arange(n_subj), 4 * n_trials)
+cond = np.tile(np.repeat(np.arange(4), n_trials), n_subj)
+rt = 500 + rng.normal(0, 50, n_subj)[subj] + mu[cond] + rng.normal(0, 80, subj.size)
+df = pl.DataFrame({"rt": rt, "cond": conds[cond], "subj": [f"s{s}" for s in subj]})
+
+model = lmer("rt ~ cond + (1 | subj)", data=df)
+model.set_factors("cond")
+model.fit()
+print(model.emmeans("cond", p_adjust="none"))           # marginal means, unadjusted 95% CIs (Satterthwaite df)
+print(model.emmeans("cond", contrasts="pairwise", p_adjust="tukey"))   # all pairwise differences
+print(model.emmeans("cond", contrasts="pairwise", p_adjust="holm"))
+print(model.emmeans("cond"))                            # default p_adjust="sidak": the CIs of the means are adjusted too
+```
+
+```r
+library(lme4)
+library(emmeans)
+
+set.seed(2)
+n_subj <- 20; n_trials <- 8
+d <- expand.grid(trial = 1:n_trials, cond = c("A", "B", "C", "D"), subj = 1:n_subj)
+mu <- c(A = 0, B = 0, C = 0, D = 30)                        # D differs from the others by 30 ms
+d$rt <- 500 + rnorm(n_subj, 0, 50)[d$subj] + mu[d$cond] + rnorm(nrow(d), 0, 80)
+d$subj <- factor(d$subj)
+
+fit <- lmer(rt ~ cond + (1 | subj), data = d)
+emm <- emmeans(fit, ~ cond)          # marginal means; df by Kenward-Roger (R's default for lmer)
+emm
+pairs(emm)                           # all pairwise differences, Tukey-adjusted
+pairs(emm, adjust = "holm")          # or "bonferroni", "sidak", "none", "mvt"
+contrast(emm, "trt.vs.ctrl", ref = "A")   # each condition against A (Dunnett-style adjustment)
+emmeans(fit, ~ cond, lmer.df = "satterthwaite")   # Satterthwaite df instead
+```
+
+</CodeTabs>
+
+In our R run the B − D difference was −27.7 ms (SE 9.2, Tukey-adjusted p = .0135) and the A − D difference −21.1 ms
+(adjusted p = .0985); in the Python run B − D was −35.7 ms (adjusted p < .001). With factors that interact, ask for
+the comparisons within each level of the other factor with `by` (pymer4: `model.emmeans("cond", by="group",
+contrasts="pairwise")`; R: `pairs(emmeans(fit, ~ cond | group))`).
+
+<Reporting>
+Name the means you report, the df method and the adjustment, and say which comparisons were planned:
+
+> *"Condition means are estimated marginal means from the mixed model (emmeans, version …, through pymer4, version
+> …). All pairwise comparisons were tested with t tests on Satterthwaite's degrees of freedom and Tukey's
+> adjustment for the six comparisons. Reaction times were 30 ms slower in condition D than in condition B
+> (95% CI [ , ], adjusted p = …)."*
+</Reporting>
+
+<References
+  ids={['searle1980', 'kuznetsova2017', 'schad2020']}
+  notes={{
+    searle1980: 'The definition of population marginal means (what emmeans calls EMMs) and why they differ from raw marginal means in unbalanced data.',
+    kuznetsova2017: 'lmerTest: the Satterthwaite df that pymer4 uses for EMMs and contrasts.',
+    schad2020: 'How to turn the comparisons you care about into contrasts, before or after fitting the model.',
+  }}
+/>

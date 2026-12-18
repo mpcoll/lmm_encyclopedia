@@ -1,0 +1,208 @@
+---
+description: Comparing mixed models with likelihood-ratio tests, AIC and BIC - nested and non-nested models, why REML fits cannot compare fixed effects, what lme4 counts as a parameter, conditional AIC, and the pymer4 compare() quirk.
+status: draft
+updated: 2026-12-18
+---
+import ModelComparisonDemo from '../../../components/demos/inference/ModelComparisonDemo.tsx';
+
+<TLDR>
+Two nested models can be compared with a **likelihood-ratio test** (LRT); any two models fitted to the same data, nested
+or not, can be compared with **AIC** (which favours the model expected to predict new data best) or **BIC** (which
+penalizes parameters more and favours smaller models). For models that differ in their fixed effects, all three must
+use **ML** fits: REML likelihoods of models with different fixed effects are likelihoods of different data, and they
+even change when you change the units of a predictor. For models that differ only in random effects, REML fits are
+fine, but the LRT is conservative at the [boundary](../testing-random-effects/). In lme4, the number of parameters
+counts the fixed effects, the variance-covariance parameters and the residual variance, never the individual random
+effects.
+</TLDR>
+
+## Intuition
+
+A model's log-likelihood says how probable the observed data are under its best-fitting parameters. A bigger model
+always fits at least as well, so the comparison has to charge for the extra parameters. The three tools charge
+differently:
+
+- **The LRT** asks whether the improvement is larger than chance would give if the extra parameters were zero:
+  $\chi^2 = 2(\log L_1 - \log L_0)$ on as many df as extra parameters. It needs nested models (the smaller one a
+  special case of the larger one) and gives a p-value. For fixed effects with few groups it is too liberal (see
+  [Wald and LRT](../wald-lrt/)); for variances it is conservative (see [testing random effects](../testing-random-effects/)).
+- **AIC** $= -2\log L + 2k$ estimates how well the model would predict new data from the same process; the model with
+  the smallest AIC is the best bet for prediction. Differences of a couple of points are within the noise.
+- **BIC** $= -2\log L + k\log n$ penalizes each parameter by $\log n$ instead of 2, so for $n \geq 8$ it prefers smaller
+  models than AIC does. It approximates a Bayes factor between the models under a particular vague prior
+  (see [equivalence tests](../equivalence/)).
+
+What makes mixed models special is *which* likelihood. REML maximizes the likelihood of the residuals after the fixed
+effects are removed ([ML vs REML](../../estimation/ml-reml/)). Change the fixed effects and you change what "the
+residuals" are, so two REML likelihoods with different fixed effects are not comparable, and the REML log-likelihood
+even depends on the scale of the predictors. The demo makes this visible.
+
+<Demo
+  title="Four candidate models, by ML and by REML"
+  todo="With Fitted by set to ML, switch the Unit of age between years, months and days: nothing changes. Then set Fitted by to REML and switch the unit again, and watch the last model's log-likelihood, AIC and rank."
+  insight="ML log-likelihoods do not depend on the units of the predictors; REML log-likelihoods do, by log(scale) for each rescaled column, so AIC, BIC and LRTs between REML fits with different fixed effects are arbitrary."
+  caption="Twenty simulated participants with 10 trials each; x is a stimulus duration from 0.2 to 0.8 s and age a participant-level covariate from 20 to 58 years with no true effect. True model: y = 500 + participant intercept (SD 50) + (effect of x + participant slope) × (x − 0.5) + noise (SD 80). Four models are fitted in your browser by ML or REML; AIC and BIC use the number of parameters as lme4 counts it (fixed effects + variance-covariance parameters + residual variance) and the number of observations (200) in BIC."
+>
+  <ModelComparisonDemo client:visible />
+</Demo>
+
+With ML fits, the comparison of M3 and M4 asks a sensible question: does adding age improve the fit enough? Usually
+not, since age has no effect. With REML fits, measuring age in months instead of years lowers M4's REML log-likelihood
+by log 12 ≈ 2.5, and in days by log 365 ≈ 5.9, so its AIC moves by 5 or 12 points although the model and the data are
+the same. Any conclusion that depends on such a comparison is an artifact. R's `anova()` protects you by refitting
+`lmer` models with ML before comparing them; hand-computed differences of `logLik()` or `AIC()` values of REML fits
+do not.
+
+<TheMath>
+**The criteria.** With $\hat\ell$ the maximized log-likelihood, $k$ the number of parameters and $n$ the number of
+observations,
+
+$$
+\text{LRT: } \chi^2 = 2(\hat\ell_1 - \hat\ell_0) \overset{H_0}{\sim} \chi^2_{k_1 - k_0},
+\qquad
+\text{AIC} = -2\hat\ell + 2k,
+\qquad
+\text{BIC} = -2\hat\ell + k\log n .
+$$
+
+<Cite id="akaike1974" narrative /> derived AIC from the expected Kullback–Leibler distance between the fitted model and
+the process that generated the data;
+<Cite id="schwarz1978" narrative /> derived BIC from a large-sample approximation to the marginal likelihood. In lme4,
+$k$ = (number of fixed effects) + (number of variance-covariance parameters) + 1 for the residual variance: a model
+with `(1 + x | subj)` has 3 variance-covariance parameters whatever the number of participants. $n$ in BIC is the
+number of observations, although with clustered data the information about some parameters grows with the number of
+groups instead, one of several reasons BIC for mixed models is only a rough guide <Cite id="muller2013" />.
+
+**Why REML depends on units.** The REML criterion contains $\log\lvert\mathbf{X}^\top\mathbf{V}^{-1}\mathbf{X}\rvert$.
+Multiplying a column of $\mathbf{X}$ by $s$ multiplies this determinant by $s^2$, so $-2\ell_{\text{REML}}$ increases
+by $2\log s$ and $\ell_{\text{REML}}$ falls by $\log s$; the estimates, fitted values and ML likelihood do not change.
+(In R, sleepstudy's `Days` in hours instead of days lowers the REML log-likelihood by exactly log 24 = 3.18.) For
+models with the same $\mathbf{X}$ the term is common to both and cancels, which is why REML comparisons of random
+effects are valid.
+
+**Marginal and conditional AIC.** The AIC that lme4 reports is *marginal*: it uses the likelihood with the random
+effects integrated out and counts each variance as one parameter. It targets prediction for new groups. For predicting
+new observations from the *same* groups, the *conditional* AIC <Cite id="vaida2005" /> uses the likelihood given the
+predicted random effects and an effective number of parameters (the trace of a hat matrix), which lies between the
+number of fixed effects and the number of fixed plus random effects. <Cite id="greven2010" narrative /> showed that the marginal AIC is biased when random effects
+are selected and favours models without them, and derived a corrected conditional AIC (R package cAIC4).
+</TheMath>
+
+<Choosing>
+- **Assumes:** both models fitted to exactly the same observations; ML fits whenever the fixed effects differ; for the
+  LRT, nested models and enough groups for the χ² approximation; for AIC and BIC, that the candidate set contains
+  models worth choosing between.
+- **Use it when:** choosing between specifications (a linear or a log effect of a covariate, which covariates to keep,
+  a random-effects structure in a [data-driven strategy](../../specification/random-structure-strategies/)), or testing
+  a set of terms jointly with an LRT.
+- **It fails when:** the fixed effects differ and REML fits are compared; rows were dropped from one model because of
+  missing values in a predictor only it uses; the selected model is then tested on the same data as if it had been
+  chosen in advance (the p-values and CIs after selection are too optimistic).
+- **Alternatives:** t and F tests of the coefficients of one pre-specified model with
+  [Satterthwaite or Kenward–Roger](../satterthwaite-kr/) df; [parametric bootstrap](../parametric-bootstrap/) LRTs
+  with few groups; cross-validation over participants for predictive comparisons; Bayes factors or LOO for Bayesian
+  models.
+</Choosing>
+
+<Decisions>
+| Decision | Recommended default | Trade-off |
+|---|---|---|
+| Comparing fixed effects | ML fits (`REML=False`, or R's `anova()`, which refits), then report the REML fit of the chosen model | ML variance components are biased downward with few groups, which matters for reporting, not for the comparison |
+| Comparing random effects with the same fixed effects | REML fits (`anova(m0, m1, refit = FALSE)`); the χ² p-value is conservative | ML works too; use a boundary-corrected or bootstrap p-value if the decision matters |
+| LRT or information criterion | LRT for a planned test between two nested models; AIC to choose among several models for prediction; BIC when you want to favour parsimony | The LRT gives a p-value but needs nesting; AIC and BIC rank models but do not test |
+| How big a difference matters | A common rule of thumb treats AIC differences below about 2 as no real preference <Cite id="burnham2004" /> | Differences are noisy; AIC weights and model averaging express the uncertainty |
+| Marginal or conditional AIC | Marginal (lme4's) for inference about new participants and items; conditional (cAIC4) for prediction within the same groups | They answer different predictive questions and can rank models differently |
+
+</Decisions>
+
+<Pitfalls>
+- **AIC or LRT between REML fits with different fixed effects.** Arbitrary, as the demo shows. R's `anova()` refits by
+  ML and says so; `AIC(m_reml0, m_reml1)` does not refit and does not warn.
+- **pymer4's `compare()` mixes REML and ML columns.** For REML fits it runs R's `anova()`, which refits by ML for the
+  test, but the AIC, BIC and logLik columns are taken from the models as you fitted them. In our run on sleepstudy,
+  the logLik column showed −871.8 (REML) next to a deviance of 1751.9, which is −2 × the ML log-likelihood of −876.0.
+  Fit with `REML=False` before comparing fixed effects.
+- **Different data in the two models.** A predictor with missing values drops rows from the model that contains it;
+  the likelihoods are then of different datasets. R's `anova()` stops with an error; AIC tables built by hand do not.
+- **Testing after selecting.** A model chosen by AIC or stepwise LRTs and then tested on the same data gives p-values
+  that are too small; pre-register the model or the selection procedure, and treat selected effects with caution.
+- **Counting random effects as parameters.** Thirty participants' random intercepts are one parameter (their variance)
+  in the marginal likelihood; counting thirty makes AIC and BIC meaningless.
+</Pitfalls>
+
+<Pitfalls title="What the warning means">
+- **`refitting model(s) with ML (instead of REML)`** — R's `anova()` refitted `lmer` fits with ML before comparing
+  them. Correct when the fixed effects differ; with identical fixed effects, `refit = FALSE` keeps REML.
+- **`models were not all fitted to the same size of dataset`** — an error from `anova()`: rows were dropped from at
+  least one model, usually because of missing values in a predictor. Fit all models to the same complete-case data.
+</Pitfalls>
+
+## Code
+
+lme4's sleepstudy data, with a likelihood-ratio test for the effect of days, an AIC comparison of a linear and a
+logarithmic effect (not nested), and an LRT of the random slope between REML fits. pymer4 runs lme4 in R, so both
+tabs give the same numbers: χ²(1) = 23.5 for days, AIC 1763.9 for the linear and 1785.3 for the log model.
+
+<CodeTabs>
+
+```python
+from pymer4 import load_dataset
+from pymer4.models import lmer, compare
+
+sleep = load_dataset("sleep")     # lme4's sleepstudy data
+
+# Fit by ML (REML=False) before comparing models that differ in their fixed effects
+m0 = lmer("Reaction ~ 1 + (Days | Subject)", data=sleep, REML=False)
+m1 = lmer("Reaction ~ Days + (Days | Subject)", data=sleep, REML=False)
+m2 = lmer("Reaction ~ log(Days + 1) + (Days | Subject)", data=sleep, REML=False)   # not nested in m1
+for m in (m0, m1, m2):
+    m.fit()
+
+print(compare(m0, m1, as_dataframe=True))      # LRT, with AIC, BIC and logLik of the ML fits
+for name, m in [("linear", m1), ("log", m2)]:   # non-nested: compare information criteria, not an LRT
+    stats = m.result_fit_stats
+    print(name, round(stats["AIC"].item(), 1), round(stats["BIC"].item(), 1))
+```
+
+```r
+library(lme4)
+
+data("sleepstudy", package = "lme4")
+m0 <- lmer(Reaction ~ 1 + (Days | Subject), data = sleepstudy)
+m1 <- lmer(Reaction ~ Days + (Days | Subject), data = sleepstudy)
+anova(m0, m1)                   # refits both by ML before the LRT, AIC and BIC
+
+# Non-nested models: information criteria of ML fits
+m1_ml <- update(m1, REML = FALSE)
+m2_ml <- lmer(Reaction ~ log(Days + 1) + (Days | Subject), data = sleepstudy, REML = FALSE)
+AIC(m1_ml, m2_ml)
+BIC(m1_ml, m2_ml)
+
+# Random effects only: keep REML, compare without refitting
+m3 <- lmer(Reaction ~ Days + (1 | Subject), data = sleepstudy)
+anova(m3, m1, refit = FALSE)    # the p-value is conservative (boundary): see Testing random effects
+```
+
+</CodeTabs>
+
+<Reporting>
+Say which models were compared, by which criterion, on ML or REML fits, and whether the comparison was planned:
+
+> *"The effect of sleep deprivation was tested with a likelihood-ratio test between maximum-likelihood fits of models
+> with and without days as a fixed effect (both with by-participant random intercepts and slopes), χ²(1) = 23.5,
+> p < .001. A logarithmic effect of days fitted worse than a linear one (AIC 1785.3 vs 1763.9). The final model was
+> refitted by REML for the reported estimates."*
+</Reporting>
+
+<References
+  ids={['akaike1974', 'schwarz1978', 'burnham2004', 'muller2013', 'vaida2005', 'greven2010', 'bates2015']}
+  notes={{
+    akaike1974: 'The original AIC paper.',
+    schwarz1978: 'The original BIC paper.',
+    burnham2004: 'A readable account of AIC and BIC, what each assumes, and model averaging.',
+    muller2013: 'A review of model selection for linear mixed models: information criteria, shrinkage methods, and their problems.',
+    vaida2005: 'Conditional AIC: model selection for predictions about the same clusters.',
+    greven2010: 'Why the usual AIC misbehaves when random effects are selected, and a corrected conditional AIC.',
+    bates2015: 'How lme4 computes the ML and REML criteria, and what it counts as parameters.',
+  }}
+/>
