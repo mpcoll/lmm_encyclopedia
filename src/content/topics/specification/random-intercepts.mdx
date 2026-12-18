@@ -1,0 +1,326 @@
+---
+description: Giving each participant or item its own baseline, what a random-intercept model estimates and assumes, and why it makes between-participant tests honest and within-participant tests more powerful.
+status: draft
+updated: 2026-12-18
+---
+import RandomInterceptsDemo from '../../../components/demos/specification/RandomInterceptsDemo.tsx';
+import SimulationArena from '../../../components/demos/arena/SimulationArena.tsx';
+
+<TLDR>
+A <Term id="random-intercept">random intercept</Term> gives each participant (or item, animal, school) its own
+baseline, drawn from a normal distribution whose SD the model estimates. It is the smallest change that makes a
+regression respect clustered data: trials from the same participant are no longer treated as independent. For a
+predictor that varies *between* participants, this makes the standard error honest (larger); for one that varies
+*within* participants, it removes the baseline differences from the noise (smaller). It assumes that the effects of
+the predictors are the same for everyone; if they are not, you also need [random slopes](../random-slopes/).
+</TLDR>
+
+## Intuition
+
+People differ in their overall speed. In a reaction-time experiment, a slow participant's trials are all slow and a
+fast participant's trials are all fast, whatever the condition. Ordinary regression ignores this: it treats the 20
+trials of one participant as 20 independent pieces of evidence, when part of what they share is simply who produced
+them.
+
+The random-intercept model, `rt ~ c + (1 | subj)`, writes each trial as the sum of three things: the fixed part
+(the average baseline plus the effect of `c`), the participant's own deviation from the average baseline, and
+trial-to-trial noise. The deviations are not estimated as 16 free parameters, one per participant. The model
+assumes they come from a normal distribution with mean 0 and an SD τ, and it estimates **only τ**, along with the
+residual SD σ and the fixed effects: three or four numbers, however many participants there are. What follows from
+that assumption:
+
+- **Trials from the same participant are correlated.** Any two trials of one participant share the same deviation,
+  so their correlation is the <Term id="icc">intraclass correlation</Term>, τ² / (τ² + σ²). The model knows that
+  the twentieth trial of a participant adds less new information than a first trial of a new participant.
+- **Each participant's baseline is a compromise.** The model's estimate of a participant's deviation, the
+  <Term id="blup">conditional mode</Term>, is their observed deviation <Term id="shrinkage">shrunk</Term> towards
+  zero: strongly when they have few trials or when participants are alike, hardly at all when they have many trials
+  or when participants differ a lot (see [partial pooling](../../foundations/pooling/)).
+- **What the intercepts do to a test depends on where the predictor varies.** This is the part people find
+  surprising, and the demo shows it.
+
+<Demo
+  title="Same data, with and without random intercepts"
+  todo="With the predictor between participants, compare the SE of the two analyses with the SE the design really has. Then switch to Within participants and compare again. Move Participant intercept SD and Trials per participant, and press New sample of participants a few times."
+  insight="Ignoring the participants makes a between-participant test overconfident (its SE is far too small, so false positives are common) and a within-participant test needlessly vague (its SE is too large). The random intercept fixes both, without changing the estimate."
+  caption="Sixteen simulated participants, no true effect of c. True model: RT = 500 + participant intercept (SD τ) + 0 × c + trial noise (SD 100 ms), c = ±0.5. Between: participants alternate between group A (c = −0.5) and group B (c = +0.5), all trials in their group. Within: every participant has half their trials in each condition. Ordinary regression is y ~ c fitted by least squares; the random-intercept model is fitted by REML in your browser with Satterthwaite df, as lmerTest. 'SE the design really has' is computed from the true τ and σ (see The math)."
+>
+  <RandomInterceptsDemo client:visible />
+</Demo>
+
+**Between participants.** With the default settings, ordinary regression reports an SE around 13 ms when the real
+uncertainty of a difference between two groups of eight participants is about 32 ms. Its p-values are far too
+small: it counts 320 trials as independent evidence about a difference between 16 people. The random-intercept
+model gives an SE near the true one, with about 14 degrees of freedom, the number of participants minus two, which
+is what a two-sample t test on the participant means would give. More trials per participant barely help it:
+the differences between people do not average out over trials.
+
+**Within participants.** Here the shortcut errs in the other direction. Every participant contributes to both
+conditions, so their baseline cancels out of the comparison, but ordinary regression leaves the baseline
+differences in its residual and so overstates the noise. The random-intercept model removes them, and its SE is the
+smaller, correct one. In both cases the estimate of the effect is exactly the same (the design is balanced); only
+the uncertainty changes.
+
+**The conditional modes** (filled dots) sit between each participant's observed mean (open circles) and their
+group's fixed-effect mean. Lower the intercept SD to 0 and they collapse onto the fixed-effect line: the model then
+estimates τ near zero, often exactly zero (a singular fit), and treats the participants as interchangeable.
+
+## How often the shortcut fails
+
+<Demo
+  title="False positives for a between-participant effect"
+  todo="Run the simulation with the defaults. Then set Participant intercept SD to 0 and run again, and then to 120."
+  insight="Treating trials as independent turns differences between people into false positives, more of them the larger the ICC. The random-intercept model and a t test on participant means both stay at the nominal 5%."
+  caption="Each simulated experiment: participants with 20 trials each, half in group A and half in group B (between participants), no true group effect. True model: RT = 500 + participant intercept (SD as set) + trial noise (SD 100 ms). Ordinary regression treats all trials as independent; the random-intercept model is fitted by REML with Satterthwaite df; the t test compares the participant means of the two groups. Intervals around the rates are 95% Wilson intervals for the Monte Carlo uncertainty."
+>
+  <SimulationArena
+    client:visible
+    spec={{ nSubj: 16, nItem: 0, reps: 10, layout: 'between-subjects', beta: [500, 0], subj: { int: 60, slope: 0, cor: 0 }, item: { int: 0, slope: 0, cor: 0 }, sigma: 100 }}
+    analyses={[
+      { id: 'lm', label: 'Ordinary regression', kind: 'lm' },
+      { id: 'ri', label: 'Random intercepts: (1 | subj)', kind: 'lmer', formula: 'y ~ c + (1 | subj)' },
+      { id: 'agg', label: 't test on participant means', kind: 'aggregate', by: 'subj' },
+    ]}
+    controls={['subj.int', 'nSubj']}
+    nsimOptions={[100, 250, 500, 1000]}
+  />
+</Demo>
+
+This is [pseudoreplication](../../foundations/pseudoreplication/): the replication unit for a between-participant
+effect is the participant, and the random intercept is what tells the model so. In a balanced design like this one,
+the random-intercept model and the t test on participant means give the same answer (unless τ is estimated at
+zero); the model earns its keep when
+the design is unbalanced, has several predictors, has missing trials, or has predictors at both levels.
+
+<TheMath>
+The random-intercept model for trial $i$ of participant $j$ is
+
+$$
+y_{ij} = \beta_0 + \beta_1 x_{ij} + u_j + \varepsilon_{ij},
+\qquad u_j \sim \mathcal{N}(0, \tau^2),
+\qquad \varepsilon_{ij} \sim \mathcal{N}(0, \sigma^2),
+$$
+
+with the $u_j$ independent of each other, of the $\varepsilon_{ij}$ and of the predictors. Its parameters are
+$\beta_0$, $\beta_1$, $\tau$ and $\sigma$; the $u_j$ are not parameters but random variables, predicted after the
+fit.
+
+**The covariance it implies.** Integrating out $u_j$, the trials of one participant have
+
+$$
+\operatorname{Var}(y_{ij}) = \tau^2 + \sigma^2,
+\qquad
+\operatorname{Cov}(y_{ij}, y_{i'j}) = \tau^2 \;(i \neq i'),
+\qquad
+\rho_{\text{ICC}} = \frac{\tau^2}{\tau^2 + \sigma^2},
+$$
+
+and trials of different participants are independent. Every pair of trials from one participant has the same
+correlation, whatever their order in time: this is the compound-symmetry structure of repeated-measures ANOVA. If
+nearby trials are more alike than distant ones, see [residual autocorrelation](../../diagnostics/autocorrelation/).
+
+**Conditional modes.** With the parameters known, a participant with $n_j$ trials and mean residual
+$\bar r_j = \overline{y_{\cdot j} - \beta_0 - \beta_1 x_{\cdot j}}$ gets
+
+$$
+\hat u_j = \frac{\tau^2}{\tau^2 + \sigma^2 / n_j}\,\bar r_j ,
+$$
+
+a fraction of their observed deviation that grows with $n_j$ and with $\tau^2$.
+
+**Between-participant predictor.** With $J$ participants, half in each group ($x = \pm 0.5$), and $n$ trials each,
+the estimate is the difference between the two groups' means of participant means, so
+
+$$
+\operatorname{Var}(\hat\beta_1) = \frac{4\,(\tau^2 + \sigma^2/n)}{J}.
+$$
+
+Ordinary regression instead uses $4(\tau^2 + \sigma^2)/(nJ)$, as if all $nJ$ trials were independent. The ratio of
+the two is the [design effect](../../design/design-effect/), $1 + (n - 1)\rho_{\text{ICC}}$. For the demo's defaults
+($J = 16$, $n = 20$, $\tau = 60$, $\sigma = 100$, so $\rho_{\text{ICC}} = 0.26$) the design effect is 6.0, the true
+SE is 32.0 ms, the regression SE about 13.0 ms, and a nominal 5% test rejects a true null about 42% of the time
+(normal approximation).
+
+**Within-participant predictor.** If every participant has $n/2$ trials at each value of $x = \pm 0.5$, the
+participant deviations cancel out of $\hat\beta_1$ and
+
+$$
+\operatorname{Var}(\hat\beta_1) = \frac{4\,\sigma^2}{nJ},
+$$
+
+while ordinary regression uses $\tau^2 + \sigma^2$ in place of $\sigma^2$: its SE is too large by a factor
+$\sqrt{1 + \tau^2/\sigma^2}$ (11.2 against 13.0 ms with the defaults). This holds only if the effect of $x$ is
+the same for every participant; if it varies, the correct variance has an extra term, and the random-intercept model
+misses it (see [random slopes](../random-slopes/)).
+</TheMath>
+
+<ClassicResult cite="aarts2014" title="Nested data in neuroscience">
+#### The study
+Aarts and colleagues reviewed 314 papers from five high-profile journals and counted how many reported data with
+several observations per research object, such as many neurons recorded from each animal. They then showed, with
+simulations and worked examples, what happens when such data are analysed with conventional tests that assume every
+observation is independent, and how a multilevel model with a random intercept per animal handles the dependency.
+
+#### What they found
+More than half of the papers (53%) involved such nested data. Treating the observations as independent made the
+probability of a false positive far higher than the nominal 5%, up to about 80% in their scenarios, and the
+inflation grew with the intraclass correlation and the number of observations per animal. They also showed that
+designs are nearly always improved by collecting more independent units (animals) rather than more observations
+from each one.
+
+#### Why it matters for this method
+The problem they describe is exactly the between-participant case of the demo above, with animals in place of
+participants and cells in place of trials. A random intercept per animal is the minimal correction; aggregating to
+one value per animal is a valid alternative when the design is simple, at the cost of discarding information about
+the within-animal variance.
+
+#### Later critique
+The diagnosis is widely accepted; <Cite id="lazic2010" narrative /> had made the same argument for neuroscience a
+few years earlier, in terms of the experimental unit. The practical difficulty is that experiments with few animals give a poorly estimated between-animal variance, so the
+random intercept protects the false-positive rate but cannot create power the design does not have; see
+[few animals, many cells](../../scenarios/few-animals/).
+</ClassicResult>
+
+<Choosing>
+- **Assumes:** the unit-level deviations are normal, independent of each other and of the predictors; all trials of
+  a unit are equally correlated (compound symmetry); the effects of the predictors are the same in every unit.
+- **Use it when:** observations are grouped by participant, item, animal, site or class, and you test predictors
+  that vary between those units; or as the starting point to which you add [random slopes](../random-slopes/) for
+  predictors that vary within them.
+- **It fails when:** the effect of a within-unit predictor varies between units (false positives; add slopes);
+  the unit means are correlated with a predictor (the estimate mixes within- and between-unit effects; see
+  [separating within and between effects](../within-between-decomposition/)); there are very few units (fewer than
+  about five or six), so τ cannot be estimated.
+- **Alternatives:** fixed effects for each unit (dummy variables), which control for every unit-level confounder but
+  cannot estimate between-unit predictors; aggregating to unit means and a t test or ANOVA, exact for simple balanced
+  designs; [random slopes](../random-slopes/) when effects vary; [nested](../nested-random-effects/) or
+  [crossed](../crossed-random-effects/) intercepts when there are several grouping factors.
+</Choosing>
+
+<Decisions>
+| Decision | Recommended default | Trade-off |
+|---|---|---|
+| Random or fixed unit effects | Random intercepts for participants, items and other sampled units | Fixed (dummy) unit effects make no distributional assumption and absorb unit-level confounding, but use one parameter per unit, give no shrinkage and cannot test between-unit predictors |
+| Which grouping factors | Every factor whose levels are a sample you want to generalize beyond: participants, and items or stimuli if any | Leaving out a grouping factor that has variance makes tests of predictors that vary at its level anticonservative (see [crossed random effects](../crossed-random-effects/)) |
+| Number of levels | As many units as the design allows; fewer than about five or six makes τ very uncertain | With few units, consider fixed unit effects or a Bayesian prior on τ; see [few groups](../../estimation/few-groups/) |
+| Estimation | REML for the final model <Cite id="bates2015" /> | ML is needed to compare models with different fixed effects; with few units it underestimates τ (see [ML vs REML](../../estimation/ml-reml/)) |
+| Grouping variable | A factor with one unique label per unit (e.g. `s01`, `s02`) | Numeric IDs are converted to factors by lme4 and bambi, but labels reused in different groups silently merge units (see [nested random effects](../nested-random-effects/)) |
+</Decisions>
+
+<Pitfalls>
+- **Intercepts only for a within-participant predictor whose effect varies.** The intercepts fix the baselines, not
+  the effects: the test of the predictor is then anticonservative. This is the most common error in published
+  mixed models; see [random slopes](../random-slopes/).
+- **Reading τ̂ = 0 as "no differences between participants".** With few participants or a small ICC, the estimate of
+  τ is often exactly zero (a singular fit) even when the true τ is not. The model then behaves like ordinary
+  regression for that factor; the test of a between-participant effect is still usually acceptable, but report it.
+- **Treating the conditional modes as data.** The estimated baselines are shrunk towards the mean, so their spread
+  is smaller than τ̂, and using them as outcomes or predictors in a second analysis understates uncertainty; see
+  [conditional modes](../../estimation/blups/).
+- **Unit means confounded with a predictor.** If participants who are, on average, more anxious are also slower, a
+  trial-level anxiety predictor mixes the within-participant and between-participant associations into one
+  coefficient. Split it into a participant mean and a deviation ([within and between effects](../within-between-decomposition/)).
+- **Forgetting a level of the hierarchy.** Cells within slices within animals need an intercept for every level
+  whose variance is not negligible; leaving out the animal level makes the slices pseudoreplicates.
+</Pitfalls>
+
+<Pitfalls title="What the warning means">
+- **`boundary (singular) fit: see help('isSingular')`** — τ was estimated at exactly 0: the data show no more
+  variation between participants than the trial noise alone would produce. Common with few units or a small ICC.
+  See [singular fits](../../estimation/singular-fits/).
+- **`Error: number of levels of each grouping factor must be < number of observations`** — every observation is its
+  own group, so the random intercept cannot be told apart from the residual. Usually a wrong grouping variable (a
+  trial ID instead of a participant ID).
+- **`Error: grouping factors must have > 1 sampled level`** — the grouping variable has one value; often the data were
+  filtered to one participant or the wrong column was used.
+</Pitfalls>
+
+## Code
+
+Simulate a design with one predictor between participants (`group`) and one within (`cond`), and fit ordinary
+regression and the random-intercept model to the same data.
+
+<CodeTabs>
+
+```python
+import numpy as np
+import polars as pl
+from pymer4.models import lm, lmer
+
+rng = np.random.default_rng(1)
+n_subj, n_trials = 20, 20     # participants, trials per participant (half in each condition)
+tau, sigma = 60, 100          # SD of the participant intercepts, trial-to-trial SD (ms)
+
+subj = np.repeat(np.arange(n_subj), n_trials)
+group = np.where(subj % 2 == 0, -0.5, 0.5)            # between participants: each is in one group
+cond = np.tile([-0.5, 0.5], n_subj * n_trials // 2)   # within participants: every participant does both
+u = rng.normal(0, tau, n_subj)                        # one random intercept per participant
+rt = 500 + u[subj] + 0 * group + 0 * cond + rng.normal(0, sigma, subj.size)  # no true effects
+
+df = pl.DataFrame({"rt": rt, "group": group, "cond": cond, "subj": [f"s{s}" for s in subj]})
+
+ols = lm("rt ~ group + cond", data=df)           # every trial treated as independent
+ols.fit()
+ri = lmer("rt ~ group + cond + (1 | subj)", data=df)
+ri.fit()
+print(ols.result_fit)
+print(ri.result_fit)   # SE of group larger, SE of cond smaller than in ols
+print(ri.ranef_var)    # estimated tau and sigma
+vc = ri.ranef_var["estimate"].to_list()
+print(f"ICC = {vc[0]**2 / (vc[0]**2 + vc[1]**2):.2f}")
+```
+
+```r
+library(lme4)
+library(lmerTest)  # Satterthwaite df and p-values in summary()
+
+set.seed(1)
+n_subj <- 20; n_trials <- 20   # participants, trials per participant (half in each condition)
+tau <- 60; sigma <- 100        # SD of the participant intercepts, trial-to-trial SD (ms)
+
+d <- data.frame(subj = rep(1:n_subj, each = n_trials))
+d$group <- ifelse(d$subj %% 2 == 0, -0.5, 0.5)                 # between participants
+d$cond <- rep(c(-0.5, 0.5), length.out = nrow(d))               # within participants
+u <- rnorm(n_subj, 0, tau)                                      # one random intercept per participant
+d$rt <- 500 + u[d$subj] + rnorm(nrow(d), 0, sigma)              # no true effects
+d$subj <- factor(d$subj)
+
+ols <- lm(rt ~ group + cond, data = d)                          # every trial treated as independent
+ri <- lmer(rt ~ group + cond + (1 | subj), data = d)
+summary(ols)$coefficients
+summary(ri)$coefficients   # SE of group larger, SE of cond smaller than in ols
+vc <- as.data.frame(VarCorr(ri))
+vc
+vc$vcov[1] / sum(vc$vcov)  # ICC
+```
+
+</CodeTabs>
+
+In one run of the Python code, ordinary regression gave the same SE, 9.95 ms, for both predictors. The
+random-intercept model gave 17.3 ms with 18 df for `group` and 9.47 ms with 379 df for `cond`. The estimated
+participant SD was 32 ms, well below the true 60 ms: with 20 participants, τ is estimated imprecisely, which is
+normal. The R run (different random draws) gave τ̂ = 53 ms and SEs of 25.8 and 9.7 ms against 11.0 for both in
+ordinary regression.
+
+<Reporting>
+Name every grouping factor and what varies by it, and give the variance estimates:
+
+> *"Reaction times were analysed with a linear mixed model with group and condition as fixed effects and random
+> intercepts for participants, fitted by REML with lme4 (version …) through pymer4 (version …). Fixed effects were
+> tested with t tests using Satterthwaite's degrees of freedom (lmerTest, version …). The between-participant SD of
+> the intercepts was … ms (residual SD … ms; ICC = …)."*
+
+If the model has random intercepts only for a within-participant predictor, say why slopes were not included (for
+example, a preregistered reduction after a singular fit), because readers will ask.
+</Reporting>
+
+<References
+  ids={['laird1982', 'aarts2014', 'lazic2010', 'gelman2007', 'bates2015']}
+  notes={{
+    laird1982: 'The random-effects model for repeated measures in its modern form.',
+    aarts2014: 'How common nested data are in neuroscience, and how much ignoring the dependency inflates false positives.',
+    lazic2010: 'Pseudoreplication in neuroscience, and what the experimental unit is.',
+    gelman2007: 'The clearest textbook account of varying intercepts, partial pooling and group-level predictors.',
+    bates2015: 'How lme4 fits the model, and what its output means.',
+  }}
+/>

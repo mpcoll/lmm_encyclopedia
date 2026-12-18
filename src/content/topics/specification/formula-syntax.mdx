@@ -1,0 +1,192 @@
+---
+description: The same mixed models written in pymer4 and lme4, bambi, glmmTMB and brms - what (1 | g), (x | g), (0 + x | g), (x || g), g1/g2 and g1:g2 mean, the differences between packages that change the model silently, and what statsmodels can and cannot express.
+status: draft
+updated: 2026-12-18
+---
+import FormulaTranslator from '../../../components/demos/specification/FormulaTranslator.tsx';
+
+<TLDR>
+lme4's formula syntax is the common language: pymer4 passes it to lme4 unchanged, and glmmTMB and brms read almost
+all of it the same way. The random part is a list of terms `(effects | grouping factor)`: `(1 | subj)` for random
+intercepts, `(1 + c | subj)` for intercepts and slopes with their correlation, `(1 + c || subj)` for the same without
+the correlation, `(1 | school/class)` for classes nested in schools. Two differences change the model without any
+error: **bambi never estimates correlations** (its `(1 + c | subj)` is lme4's `(1 + c || subj)`, and `||` itself is a
+parse error), and **lme4's `||` does not remove correlations for factors**. statsmodels' `MixedLM` handles one grouping
+factor (with variance components inside it), so crossed participants and items are out of practical reach.
+</TLDR>
+
+## The pieces
+
+A mixed-model formula has a fixed part, written as in ordinary regression, and one or more random-effect terms in
+parentheses. Inside a term, the left of the bar says *what* varies and the right says *between what*.
+
+| Syntax | Meaning | Variance parameters |
+|---|---|---|
+| `(1 \| subj)` | a random intercept per participant | 1 SD |
+| `(1 + c \| subj)` or `(c \| subj)` | random intercept and slope for `c`, and their correlation (the intercept is implicit) | 2 SDs + 1 correlation |
+| `(0 + c \| subj)` or `(-1 + c \| subj)` | random slope only, no random intercept in this term | 1 SD |
+| `(1 + c \|\| subj)` | intercept and slope, uncorrelated: shorthand for `(1 \| subj) + (0 + c \| subj)` | 2 SDs |
+| `(1 \| subj) + (1 \| item)` | two grouping factors; crossed or nested depending on the IDs in the data | 2 SDs |
+| `(1 \| school/class)` | classes nested in schools: shorthand for `(1 \| school) + (1 \| school:class)` | 2 SDs |
+| `(1 \| school:class)` | one intercept per observed school–class combination | 1 SD |
+| `(1 + c * d \| subj)` | intercept, both slopes and their interaction, all correlated | 4 SDs + 6 correlations |
+
+The number of correlations grows quadratically: *k* random effects for one factor have *k*(*k* − 1)/2 of them, which is
+why they are the first thing to go when a model does not converge (see [random-effect correlations](../random-correlations/)).
+Whether two factors are crossed or nested is decided by the data, not by the formula; `/` only builds the
+combination for you (see [nested random effects](../nested-random-effects/)).
+
+The fixed part uses the usual operators: `c * d` is `c + d + c:d`; `-1` or `0 +` removes the intercept. How factors
+are coded (treatment, sum, custom contrasts) is set outside the formula in every package; see
+[contrast coding](../contrast-coding/).
+
+<Demo
+  title="One model, five packages"
+  todo="Pick a grouping structure and a random-effects structure, and read the formula in each package. Look at the notes for bambi under Slopes, correlated, and at statsmodels under Participants × items."
+  insight="The same words do not always mean the same model: in bambi (1 + c | subj) has no correlation, in lme4 || with a factor keeps correlations, and statsmodels cannot express crossed random slopes at all."
+  caption="Formulas for a two-condition predictor c (numeric, ±0.5) varying within participants and items, or a pupil-level predictor x with classrooms nested in schools. 'Run for this page': the formula was fitted to simulated data with pymer4 0.9.3 / lme4 1.1-35, bambi 0.22 or statsmodels 0.15, and for statsmodels compared with the lme4 fit of the same model. glmmTMB and brms formulas follow their documentation and were not run here."
+>
+  <FormulaTranslator client:visible />
+</Demo>
+
+## Package by package
+
+**pymer4 and lme4.** pymer4 sends the formula string to R's lme4 (and lmerTest for the tests), so everything in the
+table above works and gives lme4's numbers. One trap belongs to lme4 itself: `||` is expanded on the variables of the
+formula, not on the columns of the model matrix, so for a factor `f`, `(1 + f || subj)` becomes
+`(1 | subj) + (0 + f | subj)`, and the second term still estimates correlations among the levels of `f`. Use numeric
+contrast columns (as `c` here) or `afex::lmer_alt()` in R. We checked all nine formulas of the demo with pymer4.
+
+**bambi.** bambi reads the same `|` syntax, including `/` and `:` in grouping terms: `(1 | school/class)` builds
+`1|school` and `1|school:class` terms, as in lme4. Two differences, both checked with bambi 0.22:
+
+- `||` is a parse error (`ParseError: Don't know how to parse '|'`).
+- `(1 + c | subj)` creates two *independent* terms, `1|subj` and `c|subj`, each with its own SD and no correlation
+  parameter. So in bambi `(1 + c | subj)` is the zero-correlation model, and there is no formula for the correlated one.
+  If you need the correlation in a Bayesian model, use brms in R (or write the model directly in PyMC).
+
+bambi also puts priors on every parameter by default, scaled to the data; see
+[priors for variance components](../../bayesian/priors-variance/).
+
+**glmmTMB.** Same `|` syntax and the same `/` and `:` grouping, with covariance structures as wrappers around the term:
+`us()` is the default unstructured matrix, `diag(1 + c | subj)` independent effects, and others such as `cs()`
+(compound symmetry) and `ar1()` (autoregressive, for time-ordered effects). It fits by ML unless `REML = TRUE`, so
+default glmmTMB and lmer fits of the same model differ slightly <Cite id="brooks2017" />. It is the R package to use for
+GLMMs that lme4 does not cover (negative binomial, zero-inflated, beta). We could not run it for this page.
+
+**brms.** brms accepts lme4 formulas, `||` included (and for factors it does remove the correlations), and `/` for
+nesting. Correlations get an LKJ prior, and a term such as `(1 + c | p | subj)` correlates the participant effects
+across several parts of a model, for example the mean and the SD of a [location-scale model](../../beyond-gaussian/location-scale/)
+<Cite id="burkner2017" />. Not run here either.
+
+**statsmodels.** `MixedLM` has a single grouping factor, given by `groups=`. Within it, `re_formula` gives correlated
+random effects (`re_formula="~c"` is lme4's `(1 + c | subj)`), and `vc_formula` adds independent variance components
+inside each group, which covers zero-correlation slopes (`vc_formula={"c": "0 + c"}`) and classes nested in schools
+(`vc_formula={"classroom": "0 + C(classroom)"}`, where reused class IDs are fine because components live inside each
+school). In our checks these models gave the same estimates and likelihood as lme4, except the nested models with
+slopes, which stopped at a lower likelihood. What it cannot do in practice: crossed factors (the only route is to put
+all data in one group and declare participants and items as variance components, which reproduced lme4's crossed
+intercepts model but is slow and does not extend to crossed slopes), frequentist GLMMs (there are approximate Bayesian
+binomial and Poisson mixed GLMs), and small-sample tests (it reports Wald z tests, with no Satterthwaite or
+Kenward–Roger df). This is why this site uses pymer4 and bambi for Python.
+
+<Pitfalls>
+- **Moving a model from lme4 to bambi.** `(1 + c | subj)` silently loses its correlation; the estimates of the SDs and
+  of the fixed effects are usually close, but the models are not the same.
+- **`||` with a factor in lme4 or pymer4.** Check `VarCorr()` or `ranef_var`: if a `Corr` column (or a `cor__` row) is
+  still there, the correlations were not removed.
+- **A slope written without its intercept.** `(c | subj)` includes the random intercept; `(0 + c | subj)` does not.
+  Removing the intercept by accident forces every participant's baseline to be the same.
+- **A factor on the left of the bar.** `(1 + cond | subj)` with a three-level factor adds two slopes (coded with
+  the contrasts the factor carries, treatment by default), three SDs and three correlations. Use numeric
+  contrast columns if you want control over what the slopes mean.
+- **Reused IDs with `(1 | school) + (1 | class)`.** Crossed by accident; `/` or unique IDs avoid it.
+- **statsmodels defaults.** With `vc_formula` and no `re_formula`, our nested model had no school intercept; pass
+  `re_formula="1"` explicitly.
+</Pitfalls>
+
+## Code
+
+The maximal and zero-correlation models for a participants × items experiment, in each package. In Python, both
+models come from pymer4, and bambi fits its own (uncorrelated) version.
+
+<CodeTabs>
+
+```python
+import arviz as az
+import numpy as np
+import polars as pl
+import bambi as bmb
+from pymer4.models import lmer
+
+# One experiment: 24 participants x 16 items, condition c (-0.5/+0.5) counterbalanced
+rng = np.random.default_rng(5)
+subj, item = np.meshgrid(np.arange(24), np.arange(16), indexing="ij")
+subj, item = subj.ravel(), item.ravel()
+c = np.where((subj + item) % 2 == 0, -0.5, 0.5)
+S = rng.normal(0, [60, 40], (24, 2))           # participant (intercept, slope)
+I = rng.normal(0, [40, 30], (16, 2))           # item (intercept, slope)
+rt = 500 + S[subj, 0] + I[item, 0] + (30 + S[subj, 1] + I[item, 1]) * c + rng.normal(0, 100, c.size)
+df = pl.DataFrame({"rt": rt, "c": c, "subj": [f"s{s}" for s in subj], "item": [f"i{i}" for i in item]})
+
+# pymer4 passes the formula to lme4 unchanged: |, ||, / and : all work
+maximal = lmer("rt ~ c + (1 + c | subj) + (1 + c | item)", data=df)    # with correlations
+maximal.fit()
+zcp = lmer("rt ~ c + (1 + c || subj) + (1 + c || item)", data=df)      # without correlations
+zcp.fit()
+print(maximal.ranef_var)
+print(zcp.ranef_var)
+
+# bambi: same | syntax, but no || (a parse error) and no correlations:
+# (1 + c | subj) here is the zero-correlation model, with priors on the SDs
+bayes = bmb.Model("rt ~ c + (1 + c | subj) + (1 + c | item)", df.to_pandas())
+idata = bayes.fit(random_seed=1)
+print(az.summary(idata, var_names=["c", "1|subj_sigma", "c|subj_sigma", "1|item_sigma", "c|item_sigma", "sigma"], kind="stats"))
+```
+
+```r
+library(lme4)
+library(lmerTest)
+
+# One experiment: 24 participants x 16 items, condition c (-0.5/+0.5) counterbalanced
+set.seed(5)
+d <- expand.grid(subj = 1:24, item = 1:16)
+d$c <- ifelse((d$subj + d$item) %% 2 == 0, -0.5, 0.5)
+S <- cbind(rnorm(24, 0, 60), rnorm(24, 0, 40))   # participant (intercept, slope)
+I <- cbind(rnorm(16, 0, 40), rnorm(16, 0, 30))   # item (intercept, slope)
+d$rt <- 500 + S[d$subj, 1] + I[d$item, 1] + (30 + S[d$subj, 2] + I[d$item, 2]) * d$c + rnorm(nrow(d), 0, 100)
+d$subj <- factor(d$subj); d$item <- factor(d$item)
+
+# lme4
+maximal <- lmer(rt ~ c + (1 + c | subj) + (1 + c | item), data = d)
+zcp <- lmer(rt ~ c + (1 + c || subj) + (1 + c || item), data = d)
+VarCorr(maximal); VarCorr(zcp)
+
+# glmmTMB: same | syntax; diag() for uncorrelated effects; ML unless REML = TRUE
+library(glmmTMB)
+tmb_max <- glmmTMB(rt ~ c + (1 + c | subj) + (1 + c | item), data = d, REML = TRUE)
+tmb_zcp <- glmmTMB(rt ~ c + diag(1 + c | subj) + diag(1 + c | item), data = d, REML = TRUE)
+
+# brms: same syntax as lme4, || included; correlations get an LKJ prior
+library(brms)
+bayes <- brm(rt ~ c + (1 + c | subj) + (1 + c | item), data = d, seed = 1)
+```
+
+</CodeTabs>
+
+In the Python run, lme4's maximal model estimated the participant and item intercept–slope correlations at −0.17
+and 0.46, and the zero-correlation model gave almost the same SDs (participants 55.9 and 29.9 ms, items 43.2 and
+47.7 ms, residual 95.7 ms). bambi's posterior means for the same SDs were 59, 29, 47 and 51 ms (residual 96 ms), with
+wide 89% intervals for the slope SDs (4 to 57 ms for participants). The R code's lme4 part was run; the glmmTMB and brms
+lines were not run for this page.
+
+<References
+  ids={['bates2015', 'jolly2018', 'capretto2022', 'brooks2017', 'burkner2017']}
+  notes={{
+    bates2015: 'The lme4 paper, with a table of formula syntax and what each term fits.',
+    jolly2018: 'pymer4: running lme4 from Python.',
+    capretto2022: 'bambi: the formula interface to Bayesian mixed models in PyMC.',
+    brooks2017: 'glmmTMB: lme4-style formulas for a wider range of distributions, with covariance structures.',
+    burkner2017: 'brms: lme4-style formulas for Bayesian multilevel models in Stan.',
+  }}
+/>

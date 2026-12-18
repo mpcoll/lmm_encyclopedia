@@ -1,0 +1,257 @@
+---
+description: Keep it maximal, start maximal and simplify only when the model fails, or select the random effects by model comparison - the arguments for each strategy, what the simulation evidence shows, and how to choose and report one.
+status: draft
+updated: 2026-12-18
+---
+import StrategyStepsDemo from '../../../components/demos/specification/StrategyStepsDemo.tsx';
+
+<TLDR>
+There are three mainstream strategies for choosing random effects. **Keep it maximal**: fit every random slope and
+correlation the design justifies and test the fixed effects in that model <Cite id="barr2013" />. **Simplify only on
+failure**: start maximal and remove terms, in a planned order, only if the model is singular or does not converge
+<Cite id="brauer2018" />. **Select by the data**: compare simpler models with likelihood-ratio tests or AIC and keep
+the simplest one the data do not reject <Cite id="bates2015parsimonious" /> <Cite id="matuschek2017" />. They agree on
+the costly error (leaving out slope variance that exists) and differ on how much power to give up to avoid it. A
+lenient selection rule (α = .2) keeps false positives near the nominal rate while recovering much of the maximal
+model's lost power. Whatever you choose, choose it before seeing the results, and report every step.
+</TLDR>
+
+## The problem
+
+A [random slope](../random-slopes/) protects the test of a fixed effect against variation of that effect between
+participants or items. The [maximal model](../compare-random-structures/) includes every slope the design allows,
+with all their correlations. For a 2 × 2 design within participants and items, that is 4 random effects per factor,
+10 variances and correlations each, 20 in total, estimated from perhaps 30 participants and 24 items. Such models
+often end with a <Term id="singular-fit">singular fit</Term> or a convergence warning, and when the slope variances
+are small they spend power estimating parameters the data cannot pin down.
+
+So the practical question is not *whether* random slopes matter, which is settled, but what to do between two
+mistakes: leaving out variance that exists (false positives) and keeping variance that does not (lost power and
+failed fits).
+
+## Three strategies
+
+**Keep it maximal.** <Cite id="barr2013" narrative /> showed by simulation that random-intercept models are badly
+anticonservative when slopes vary, and recommended "the maximal random effects structure justified by the design"
+for confirmatory tests. The logic is that of a pre-registered analysis: the random effects follow from the design,
+not from the data, so there is nothing to select and no selection to distort the p-value. Its cost is power when the
+slope variances are small and convergence trouble when there are many of them. Barr and colleagues discussed fallbacks
+for models that do not converge, which leads to the second strategy.
+
+**Start maximal, simplify only on failure.** <Cite id="brauer2018" narrative /> recommend fitting the maximal model
+and, only if it does not converge or is singular, simplifying in a principled order: first try remedies that do not
+change the model (another optimizer, rescaled predictors), then remove the correlations (a
+[zero-correlation model](../random-correlations/)), then remove random slopes for terms that are not of interest
+before those that are. The final model is the most complex one that the data can support, and the simplification
+rule is fixed in advance.
+
+**Select by the data.** <Cite id="bates2015parsimonious" narrative /> argued that maximal models are often
+"overparameterized": their estimated covariance matrices are degenerate, which a principal-components analysis of the
+random effects (`rePCA()` in lme4) makes visible, and a degenerate model is not a better description of the data than
+a simpler one. They proposed reducing the structure until it is supported by the data: zero-correlation models first,
+then dropping variance components that contribute nothing, checked with likelihood-ratio tests.
+<Cite id="matuschek2017" narrative /> tested this by simulation. When slope variances were small, maximal models lost
+substantial power; backward selection by likelihood-ratio tests or AIC kept the false-positive rate close to nominal
+while recovering power, provided the selection was lenient (they recommended α = .2 for the likelihood-ratio tests,
+rather than .05).
+
+A fourth route sidesteps the choice: Bayesian models with weakly informative priors on the SDs and correlations keep
+every term, never produce a singular fit, and let the data shrink small variances towards zero (see
+[Bayesian mixed models](../../bayesian/)).
+
+## One experiment, three strategies
+
+<Demo
+  title="Where each strategy ends"
+  todo="With the defaults, see which model each strategy chooses and how the p-value of c differs. Press New experiment several times. Then set both slope SDs to 0, and then both to 80; switch α to .05."
+  insight="The strategies differ only when the slope variances are small or the data are few: selection then drops slopes that a maximal analysis keeps, which buys power when the slopes really are absent and costs validity when they are present but undetected. A strict α makes that second case more likely."
+  caption="One simulated experiment: 24 participants × 16 items, every participant sees every item once, condition counterbalanced. True model: RT = 500 + participant intercept (SD 60) + item intercept (SD 40) + (effect + participant slope + item slope) × c + noise (SD 100), c = ±0.5, uncorrelated random effects. All four models are fitted by REML in your browser; the effect of c is tested with Satterthwaite's df; the likelihood-ratio tests compare REML fits, as anova(…, refit = FALSE). The sequence of models is the one used on the compare page."
+>
+  <StrategyStepsDemo client:visible />
+</Demo>
+
+A single experiment shows the mechanics, not the error rates. For those, the
+[comparison of random-effects structures](../compare-random-structures/) runs the same four models and the selection
+procedure on thousands of simulated experiments.
+
+## What the evidence says
+
+The simulations on the [compare page](../compare-random-structures/#the-arena) (24 participants × 16 items, 1,000
+experiments per setting) reproduce the published pattern:
+
+| | Slopes present, no effect: false positives | No slopes, effect 25 ms: power |
+|---|---|---|
+| Maximal | 4.0% | 53% |
+| Zero-correlation | 4.4% | 55% |
+| Selected by LRT (α = .2) | 5.5% | 61% |
+| Intercepts only | 22.9% | 69% |
+
+- **Leaving out slopes that exist is the expensive error.** Intercepts only rejected a true null in almost a quarter of
+  experiments. All strategies avoid it in principle; selection avoids it only as long as the tests detect the slopes.
+- **Keeping slopes that do not exist costs power, not validity.** The maximal model was conservative and found a 25 ms
+  effect in 53% of experiments against 69% for the (then correct) intercepts-only model. It was singular in 85% of
+  those experiments: "singular" is what a maximal model looks like when slope variances are small, and its tests remain
+  valid.
+- **Lenient selection is a reasonable compromise.** It stayed near the nominal rate when slopes existed and recovered
+  most of the power when they did not, as <Cite id="matuschek2017" narrative /> found.
+- **Strict selection is not.** With α = .05, the tests drop slope variances that are real but not significant more
+  often, and the false-positive rate rises towards that of the simpler models. A slope variance that is "not
+  significant" is not shown to be zero.
+
+These results come from balanced, complete designs with normal random effects. With real data, missing cells and
+non-normal outcomes tend to make the simpler models look worse, not better.
+
+## How to choose
+
+<Choosing>
+- **Confirmatory test, adequate sample, model converges:** keep the maximal model. Its tests are valid whatever the
+  slope variances are, and with enough participants and items the power cost is small.
+- **Confirmatory test, maximal model singular or not converging:** follow a simplification plan written in advance:
+  remove correlations, then slopes of terms you do not test, then others, one at a time; or use lenient selection
+  (α = .2) with a fixed order of candidate models <Cite id="matuschek2017" />. Keep the slope of the effect you test
+  as long as the model allows it.
+- **Small samples where power matters:** lenient selection or a Bayesian model; and plan more participants and items,
+  because no strategy creates information the design does not have (see [power by simulation](../../simulation/power-simulation/)).
+- **Exploratory analysis:** fit several structures, treat the estimated variances as results, and report every model
+  you fitted.
+- **Never:** choose the structure after looking at which one gives the p-value you hoped for.
+</Choosing>
+
+<Decisions>
+| Decision | Recommended default | Trade-off |
+|---|---|---|
+| Starting point | The maximal structure justified by the design <Cite id="barr2013" /> | Starting smaller risks never testing slopes that matter |
+| When to simplify | Only when the model is singular or does not converge, or by a lenient pre-planned selection | Simplifying a model that fits loses protection for no gain in validity |
+| Order of simplification | Fitting remedies first (optimizer, scaling), then correlations, then slopes of terms not tested, before any slope of a tested term <Cite id="brauer2018" /> | A different order can end on a different model; fix it in advance |
+| Selection criterion | LRT on REML fits at α = .2, or AIC <Cite id="matuschek2017" /> | α = .05 keeps simpler models more often and is more anticonservative when slopes exist |
+| Reporting | Starting model, every step and its reason, final model | Without it, readers cannot judge how the test was protected <Cite id="meteyard2020" /> |
+</Decisions>
+
+<Pitfalls>
+- **Dropping the slope of the tested effect because it is "not significant".** The test of a variance has low power,
+  and removing the term is exactly the route to inflated false positives.
+- **Treating a singular fit as an error to be fixed at any cost.** A singular maximal model still gives valid,
+  slightly conservative fixed-effect tests. Simplifying it is about power and interpretability, not validity; see
+  [singular fits](../../estimation/singular-fits/).
+- **Selecting the random effects with ML fits and different fixed effects.** Random-effects comparisons should use
+  models with the same fixed effects, compared on their REML fits (`anova(m1, m2, refit = FALSE)` in R).
+- **Undocumented trial and error.** Fitting structures until one converges and reporting only that one is a hidden
+  forking path. If you had to iterate, say so.
+- **Claiming "maximal" for a model that is not.** Maximal means every slope the design justifies, for participants
+  *and* items, including interactions of within-unit factors; see [random slopes](../random-slopes/).
+</Pitfalls>
+
+<Pitfalls title="What the warning means">
+- **`boundary (singular) fit: see help('isSingular')`** — not a reason by itself to abandon the maximal model. If your
+  plan says to simplify on singularity, follow the plan; otherwise report it and keep the model.
+- **`Model failed to converge with max|grad| = …`** — first try `allFit()` (R) to see whether other optimizers agree;
+  if they do, the warning is a false alarm and no simplification is needed. See
+  [convergence warnings](../../estimation/convergence/).
+</Pitfalls>
+
+## Code
+
+Backward selection over the same sequence of models as the demo and the compare page, with REML likelihood-ratio tests
+at α = .2, on one simulated experiment.
+
+<CodeTabs>
+
+```python
+import numpy as np
+import polars as pl
+from pymer4.models import lmer
+from scipy.stats import chi2
+
+rng = np.random.default_rng(11)
+n_subj, n_item = 24, 16
+subj, item = np.meshgrid(np.arange(n_subj), np.arange(n_item), indexing="ij")
+subj, item = subj.ravel(), item.ravel()
+c = np.where((subj + item) % 2 == 0, -0.5, 0.5)                 # counterbalanced
+S = rng.normal(0, [60, 30], size=(n_subj, 2))                   # participant (intercept, slope)
+I = rng.normal(0, [40, 20], size=(n_item, 2))                   # item (intercept, slope)
+rt = 500 + S[subj, 0] + I[item, 0] + (0 + S[subj, 1] + I[item, 1]) * c + rng.normal(0, 100, c.size)
+df = pl.DataFrame({"rt": rt, "c": c, "subj": [f"s{s}" for s in subj], "item": [f"i{i}" for i in item]})
+
+candidates = [                                                  # from the most to the least complex
+    "rt ~ c + (1 + c | subj) + (1 + c | item)",
+    "rt ~ c + (1 + c || subj) + (1 + c || item)",
+    "rt ~ c + (1 + c || subj) + (1 | item)",
+    "rt ~ c + (1 | subj) + (1 | item)",
+]
+alpha = 0.2
+current = lmer(candidates[0], data=df)
+current.fit()
+for formula in candidates[1:]:
+    simpler = lmer(formula, data=df)
+    simpler.fit()
+    # Likelihood-ratio test on the REML fits (same fixed effects): one df per variance or correlation dropped
+    stat = 2 * (current.result_fit_stats["logLik"].item() - simpler.result_fit_stats["logLik"].item())
+    p = chi2.sf(stat, len(current.ranef_var) - len(simpler.ranef_var))
+    print(f"{formula}: LRT p = {p:.3f}")
+    if p < alpha:                                               # the simplification loses too much: stop
+        break
+    current = simpler
+print("Chosen:", current.formula)
+print(current.result_fit.filter(pl.col("term") == "c"))
+```
+
+```r
+library(lme4)
+library(lmerTest)
+
+set.seed(11)
+n_subj <- 24; n_item <- 16
+d <- expand.grid(subj = 1:n_subj, item = 1:n_item)
+d$c <- ifelse((d$subj + d$item) %% 2 == 0, -0.5, 0.5)            # counterbalanced
+S <- cbind(rnorm(n_subj, 0, 60), rnorm(n_subj, 0, 30))           # participant (intercept, slope)
+I <- cbind(rnorm(n_item, 0, 40), rnorm(n_item, 0, 20))           # item (intercept, slope)
+d$rt <- 500 + S[d$subj, 1] + I[d$item, 1] + (S[d$subj, 2] + I[d$item, 2]) * d$c + rnorm(nrow(d), 0, 100)
+d$subj <- factor(d$subj); d$item <- factor(d$item)
+
+candidates <- c(                                                 # from the most to the least complex
+  "rt ~ c + (1 + c | subj) + (1 + c | item)",
+  "rt ~ c + (1 + c || subj) + (1 + c || item)",
+  "rt ~ c + (1 + c || subj) + (1 | item)",
+  "rt ~ c + (1 | subj) + (1 | item)"
+)
+alpha <- 0.2
+current <- lmer(as.formula(candidates[1]), data = d)
+for (f in candidates[-1]) {
+  simpler <- lmer(as.formula(f), data = d)
+  p <- anova(simpler, current, refit = FALSE)[["Pr(>Chisq)"]][2]  # LRT on the REML fits
+  cat(f, ": LRT p =", round(p, 3), "\n")
+  if (p < alpha) break                                            # the simplification loses too much: stop
+  current <- simpler
+}
+formula(current)
+summary(current)$coefficients["c", ]
+```
+
+</CodeTabs>
+
+In the Python run, no simplification was rejected (the estimated slope SDs were close to zero, although the true
+ones were 30 and 20 ms), so selection ended at the intercepts-only model: c = −12.7 ms, SE 10.4, 344 df, p = .22. In the
+R run (different random draws), removing the correlations gave p = .15, below .2, so selection kept the maximal model:
+c = −18.3 ms, SE 15.2, 22 df, p = .24. pymer4's `compare()` calls R's `anova()`, which refits the models by ML; the
+Python code therefore computes the REML likelihood-ratio test from the two log-likelihoods directly.
+
+<Reporting>
+Report the strategy as part of the method, before the results:
+
+> *"We planned to use the maximal random-effects structure justified by the design (by-participant and by-item random
+> intercepts and slopes for condition, with correlations). If this model was singular or did not converge, we planned
+> to remove, in order, the correlations, the by-item slope and the by-participant slope, stopping at the first
+> simplification that a likelihood-ratio test of the REML fits rejected at α = .2 <Cite id="matuschek2017" />. The
+> maximal model was singular; the final model was … ."*
+</Reporting>
+
+<References
+  ids={['barr2013', 'bates2015parsimonious', 'matuschek2017', 'brauer2018', 'meteyard2020']}
+  notes={{
+    barr2013: 'The case for the maximal structure in confirmatory tests, with simulations of the alternatives.',
+    bates2015parsimonious: 'The case for models supported by the data: degenerate covariance matrices, rePCA, and iterative reduction.',
+    matuschek2017: 'The simulation study behind lenient selection: Type I error and power of maximal and selected models.',
+    brauer2018: 'A practical guide to which slopes a design needs and how to simplify a model that fails, in a fixed order.',
+    meteyard2020: 'How researchers actually choose and report random effects, and best-practice recommendations.',
+  }}
+/>

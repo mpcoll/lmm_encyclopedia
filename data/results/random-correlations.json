@@ -1,0 +1,167 @@
+{
+ "subj12": {
+  "spec": {
+   "nSubj": 12,
+   "nItem": 0,
+   "reps": 20,
+   "layout": "within",
+   "beta": [
+    500,
+    30
+   ],
+   "subj": {
+    "int": 60,
+    "slope": 40,
+    "cor": 0.3
+   },
+   "item": {
+    "int": 0,
+    "slope": 0,
+    "cor": 0
+   },
+   "sigma": 100
+  },
+  "nsim": 1000,
+  "summary": {
+   "n": 1000,
+   "median": 0.3161649536750134,
+   "q05": -0.5513857104611816,
+   "q95": 0.999999999891205,
+   "atBoundary": 0.093,
+   "singular": 0.091
+  },
+  "nonConverged": 0
+ },
+ "subj24": {
+  "spec": {
+   "nSubj": 24,
+   "nItem": 0,
+   "reps": 20,
+   "layout": "within",
+   "beta": [
+    500,
+    30
+   ],
+   "subj": {
+    "int": 60,
+    "slope": 40,
+    "cor": 0.3
+   },
+   "item": {
+    "int": 0,
+    "slope": 0,
+    "cor": 0
+   },
+   "sigma": 100
+  },
+  "nsim": 1000,
+  "summary": {
+   "n": 1000,
+   "median": 0.3159325367066088,
+   "q05": -0.17438578010782294,
+   "q95": 0.7418177766558319,
+   "atBoundary": 0.006,
+   "singular": 0.005
+  },
+  "nonConverged": 0
+ },
+ "subj48": {
+  "spec": {
+   "nSubj": 48,
+   "nItem": 0,
+   "reps": 20,
+   "layout": "within",
+   "beta": [
+    500,
+    30
+   ],
+   "subj": {
+    "int": 60,
+    "slope": 40,
+    "cor": 0.3
+   },
+   "item": {
+    "int": 0,
+    "slope": 0,
+    "cor": 0
+   },
+   "sigma": 100
+  },
+  "nsim": 1000,
+  "summary": {
+   "n": 1000,
+   "median": 0.3039977858289068,
+   "q05": -0.01786234112426638,
+   "q95": 0.6005348545004421,
+   "atBoundary": 0,
+   "singular": 0
+  },
+  "nonConverged": 0
+ },
+ "subj96": {
+  "spec": {
+   "nSubj": 96,
+   "nItem": 0,
+   "reps": 20,
+   "layout": "within",
+   "beta": [
+    500,
+    30
+   ],
+   "subj": {
+    "int": 60,
+    "slope": 40,
+    "cor": 0.3
+   },
+   "item": {
+    "int": 0,
+    "slope": 0,
+    "cor": 0
+   },
+   "sigma": 100
+  },
+  "nsim": 1000,
+  "summary": {
+   "n": 1000,
+   "median": 0.305498384197881,
+   "q05": 0.08303277500552467,
+   "q95": 0.5106852538820775,
+   "atBoundary": 0,
+   "singular": 0
+  },
+  "nonConverged": 0
+ },
+ "subj24_slope20": {
+  "spec": {
+   "nSubj": 24,
+   "nItem": 0,
+   "reps": 20,
+   "layout": "within",
+   "beta": [
+    500,
+    30
+   ],
+   "subj": {
+    "int": 60,
+    "slope": 20,
+    "cor": 0.3
+   },
+   "item": {
+    "int": 0,
+    "slope": 0,
+    "cor": 0
+   },
+   "sigma": 100
+  },
+  "nsim": 1000,
+  "summary": {
+   "n": 1000,
+   "median": 0.3659601735857243,
+   "q05": -0.9999999546062018,
+   "q95": 0.9999999999982779,
+   "atBoundary": 0.245,
+   "singular": 0.245
+  },
+  "nonConverged": 0
+ }
+}

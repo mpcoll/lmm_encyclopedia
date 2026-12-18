@@ -1,0 +1,260 @@
+---
+description: Three-level mixed models (pupils in classes in schools, trials in sessions in participants, cells in slices in animals), what (1 | school/class) expands to, and how reused IDs silently turn a nested design into a crossed one.
+status: draft
+updated: 2026-12-18
+---
+import NestedDemo from '../../../components/demos/specification/NestedDemo.tsx';
+
+<TLDR>
+When groups sit inside groups (pupils in classes in schools, cells in slices in animals, trials in sessions in
+participants), give each level whose variance matters its own random intercept. In lme4, `(1 | school/class)` is
+shorthand for `(1 | school) + (1 | school:class)`: one effect per school, and one per class *within* its school. The
+trap is in the data, not the formula: if class IDs are reused across schools (class "1" in every school), then
+`(1 | school) + (1 | class)` fits a crossed model with four "classes" instead of 32, the class variance vanishes into
+the residual, and class-level effects get false positives. Give every unit a unique ID and the problem disappears.
+</TLDR>
+
+## Intuition
+
+In a two-level model, observations are grouped once: trials by participant. Many data sets have a third level.
+Pupils are taught in classes and classes belong to schools; neurons are recorded in slices cut from animals; trials
+are run in sessions, several sessions per participant. Each level can add its own variation: some schools do better
+than others, and within a school some classes do better than others, because of the teacher, the timetable or the
+mix of pupils.
+
+The levels are <Term id="nested">nested</Term>: each class belongs to exactly one school, so "class 2" of school A
+and "class 2" of school B are different classes that happen to share a number. A model for such data has a random
+intercept per school and a random intercept per class, and the class intercepts are deviations from their own
+school's mean. Two pupils in the same class share both; two pupils in different classes of the same school share only
+the school's.
+
+The level that matters most for a test is the level at which the predictor varies. A teaching method assigned to
+whole classes is replicated by classes, not by pupils: 32 classes, not 320 pupils. If the model has no class level,
+the class-to-class variation goes into the residual and is divided by the number of pupils, the classic
+[pseudoreplication](../../foundations/pseudoreplication/) error one level up. The page on
+[nested and crossed factors](../../design/nested-crossed/) introduces the distinction from the design side; this page
+is about writing and checking the model.
+
+<Demo
+  title="The reused-ID trap"
+  todo="With Reused IDs, compare the 'Groups lme4 sees' and the Class SD of the first two formulas. Switch to Unique IDs and compare again. Then press Simulate 200 studies under each setting."
+  insight="lme4 decides whether factors are nested or crossed from the IDs in the data, not from the formula. With IDs reused across schools, (1 | school) + (1 | class) estimates the variance of four labels instead of 32 classes, and the test of a class-level effect is as wrong as if the classes had been ignored."
+  caption="Eight simulated schools × four classes × ten pupils. A teaching method is given to two randomly chosen classes in each school (solid boxes); it has no true effect. True model: score = 500 + school effect (SD as set) + class effect (SD as set) + pupil noise (SD 50). The three formulas are fitted by REML in your browser; df and p from Satterthwaite's method. The simulation draws new schools, classes and pupils for each study (same assignment of the method) and counts p < .05; intervals are 95% Wilson intervals."
+>
+  <NestedDemo client:visible />
+</Demo>
+
+With **reused IDs**, the first formula, `(1 | school/class)`, still sees 32 classes, because `school/class` builds the
+combination `class:school` itself. The second sees eight schools and four "classes": every pupil in a class labelled
+`1`, whichever school, is treated as belonging to the same class. Its "class" SD is the spread between those four
+pooled labels, which reflects real classes only by accident, and its residual absorbs the real class variation. The
+test of the teaching method then behaves like the third model, which ignores classes altogether: the SE is too
+small and the df are in the hundreds, as if pupils had been randomized.
+
+With **unique IDs**, the first two formulas are the same model and give identical results.
+
+We ran the demo's simulation with 1,000 studies per setting and reused IDs
+(`data/sims/nested-random-effects.sim.ts`):
+
+| Setting | `(1 \| school/class)` | `(1 \| school) + (1 \| class)` | `(1 \| school)` |
+|---|---|---|---|
+| Defaults: school SD 30, class SD 20, 10 pupils per class | 5.9% | **21.7%** | **21.5%** |
+| 25 pupils per class | 6.5% | **38.6%** | **38.4%** |
+| No class variance (class SD 0) | 3.0% | 4.3% | 4.3% |
+
+False-positive rates for the teaching method (true effect 0). The Monte Carlo uncertainty is about ±1.5 points near 5%
+and ±3 points near 30%. Across studies the estimate of the effect varied with an SD of 9.3 points; the nested model
+reported SEs of 8.9 on average, the other two 5.9. Adding pupils makes the wrong models worse, because their SE keeps
+shrinking while the class-level uncertainty does not. The nested model is slightly above 5% with 32 classes; with
+few units at the level of the effect, Satterthwaite tests are approximate (see [few groups](../../estimation/few-groups/)).
+
+<TheMath>
+For pupil $i$ in class $j$ of school $k$,
+
+$$
+y_{ijk} = \beta_0 + \beta_1 x_{jk} + s_k + c_{jk} + \varepsilon_{ijk},
+\qquad s_k \sim \mathcal{N}(0, \tau_s^2),\quad c_{jk} \sim \mathcal{N}(0, \tau_c^2),\quad \varepsilon_{ijk} \sim \mathcal{N}(0, \sigma^2).
+$$
+
+The class effects are indexed by both $j$ and $k$: there is one per class *in* a school. Two pupils in the same class
+have correlation $(\tau_s^2 + \tau_c^2)/(\tau_s^2 + \tau_c^2 + \sigma^2)$; two pupils in different classes of the same
+school, $\tau_s^2/(\tau_s^2 + \tau_c^2 + \sigma^2)$; pupils in different schools, 0.
+
+**What the formulas expand to.** lme4 rewrites `(1 | school/class)` as `(1 | school) + (1 | school:class)`, where
+`school:class` is the grouping factor whose levels are the observed combinations of school and class. It reports it as
+`class:school`. With slopes, `(1 + x | school/class)` becomes `(1 + x | school) + (1 + x | school:class)`.
+`(1 | school) + (1 | class)` uses the class IDs as they are: if each ID occurs in one school only, `class` and
+`school:class` have the same levels and the two models are identical; if IDs are reused, `class` has fewer levels,
+each spanning several schools, and the model is crossed.
+
+**A class-level predictor.** If the method $x = \pm 0.5$ goes to half of the $J$ classes in every school, with $n$
+pupils per class, the school effects cancel out of $\hat\beta_1$ and
+
+$$
+\operatorname{Var}(\hat\beta_1) = \frac{4}{J_{\text{total}}}\left(\tau_c^2 + \frac{\sigma^2}{n}\right),
+$$
+
+where $J_{\text{total}}$ is the total number of classes. A model without a valid class level puts $\tau_c^2$ into the
+residual, where it is divided by $n$ as well. With the demo's defaults ($J_{\text{total}} = 32$, $n = 10$,
+$\tau_c = 20$, $\sigma = 50$) the true SE is 9.0 points; the models without classes report about 6.0. With
+$n = 25$ the true SE barely moves (7.9) while the wrong SE falls to about 3.8.
+
+**Few top-level units.** Eight schools give a poorly estimated $\tau_s$, but for a predictor that varies *within*
+schools, as here, that matters little. For a school-level predictor (a policy that differs between schools), the
+schools are the replication units and eight of them are not many.
+</TheMath>
+
+<Choosing>
+- **Assumes:** each level's effects are normal and independent of the other levels' and of the predictors; units at
+  each level are a sample you want to generalize from; IDs identify units uniquely (or the formula builds unique
+  combinations with `/` or `:`).
+- **Use it when:** the data have more than one level of grouping, and the predictor of interest varies at a level
+  above the observation (a class-level intervention, a slice-level drug application, a session-level manipulation),
+  or when the level's variance is large enough to matter.
+- **It fails when:** a level has very few units (two or three slices per animal, two sessions per participant), so its
+  variance is barely estimable; the model is then often singular at that level, which is usually harmless for
+  predictors at other levels.
+- **Alternatives:** aggregating to the level of the predictor (class means, then a model with school intercepts), which
+  is exact for balanced designs; fixed effects for the top level when it has few units and no predictor varies at
+  that level (school as a fixed factor, class as random); [crossed random effects](../crossed-random-effects/) when the
+  factors really cross (raters who score every school).
+</Choosing>
+
+<Decisions>
+| Decision | Recommended default | Trade-off |
+|---|---|---|
+| Unit IDs | Unique at every level (`A1`, `A2`, … or `school_class`); check with `isNested()` in R | With unique IDs, `(1 \| school) + (1 \| class)` and `(1 \| school/class)` agree, and nothing depends on remembering the slash |
+| Which levels get intercepts | Every level above the observation at which the predictors of interest vary, plus any level with substantial variance <Cite id="schielzeth2013" /> | Leaving out a level above the predictor makes its test anticonservative; a level with near-zero variance only costs a singular fit |
+| A level with very few units | Keep it if a predictor varies at or below it; consider a fixed effect if it has fewer than about five units and no predictor varies at its level | Few levels make its variance poorly estimated; a fixed effect gives up generalizing over that level |
+| Random slopes in nested models | For predictors that vary within a level, a slope at that level and the levels above it, as for any random slope | The number of parameters grows quickly; see [random slopes](../random-slopes/) |
+</Decisions>
+
+<Pitfalls>
+- **Reused IDs with `(1 | school) + (1 | class)`.** The model is silently crossed. Nothing errors; the only sign is
+  `ngrps()` (or the "Number of obs: …, groups: …" line of the summary) showing too few classes. Always check it.
+- **Participant IDs restarting in each group or site.** Participant 1 at site A and participant 1 at site B become one
+  "participant" with twice the data. In multi-site studies, build a unique ID (`site_subject`) before anything else.
+- **Nesting inside a fixed factor.** Participants nested in two experimental groups do not need
+  `(1 | group/subj)`: that adds a random effect for a factor with two levels. With unique participant IDs, write
+  `group` as a fixed effect and `(1 | subj)`.
+- **Treating a crossed design as nested.** If the same items are used in every school, items are crossed with
+  schools; `(1 | school/item)` would give each school its own item effects and lose the information that item 3 is
+  the same everywhere.
+- **Forgetting the middle level.** Cells within slices within animals: a model with `(1 | animal)` only treats every
+  cell of a slice as independent evidence about the slice-level manipulation.
+</Pitfalls>
+
+<Pitfalls title="What the warning means">
+- **`boundary (singular) fit: see help('isSingular')`** — common in nested models: a level whose variance is estimated
+  at 0 (often the top level with few units, or a middle level with few units per parent). Predictors at other levels
+  are usually tested correctly; see [singular fits](../../estimation/singular-fits/).
+- **`Error: number of levels of each grouping factor must be < number of observations`** — a level has one
+  observation per unit (for example `(1 | subj/trial)` with one row per trial), so its intercept cannot be told apart
+  from the residual. Drop that level: the residual already is the bottom level.
+</Pitfalls>
+
+## Code
+
+Simulate pupils in classes in schools with class IDs reused in every school, and fit the nested model, the same model
+with unique IDs, and the accidentally crossed model.
+
+<CodeTabs>
+
+```python
+import numpy as np
+import polars as pl
+from pymer4.models import lmer
+
+rng = np.random.default_rng(7)
+n_school, n_class, n_pupil = 8, 4, 10
+sd_school, sd_class, sigma = 30, 20, 50     # SDs of schools, classes within schools, pupils (score points)
+
+school = np.repeat(np.arange(n_school), n_class * n_pupil)
+klass = np.tile(np.repeat(np.arange(n_class), n_pupil), n_school)       # 0-3 within each school
+# The new method goes to two randomly chosen classes in each school.
+treated = np.concatenate([rng.permutation([0.5, 0.5, -0.5, -0.5]) for _ in range(n_school)])
+treat = treated[school * n_class + klass]
+u_school = rng.normal(0, sd_school, n_school)
+u_class = rng.normal(0, sd_class, n_school * n_class)                    # one effect per class, not per label
+score = 500 + 0 * treat + u_school[school] + u_class[school * n_class + klass] + rng.normal(0, sigma, school.size)
+
+df = pl.DataFrame({
+    "score": score, "treat": treat,
+    "school": [f"S{s}" for s in school],
+    "class": [str(k + 1) for k in klass],                                 # reused: "1"-"4" in every school
+}).with_columns(class_id=pl.col("school") + "_" + pl.col("class"))        # unique: "S0_1", ..., "S7_4"
+
+for formula in [
+    "score ~ treat + (1 | school/class)",            # nested: right whatever the labels
+    "score ~ treat + (1 | school) + (1 | class_id)", # the same model, with unique IDs
+    "score ~ treat + (1 | school) + (1 | class)",    # wrong: 4 "classes" crossed with 8 schools
+]:
+    m = lmer(formula, data=df)
+    m.fit()
+    print(formula)
+    print(m.ranef_var.select("group", "estimate"))
+    print(m.result_fit.filter(pl.col("term") == "treat").select("estimate", "std_error", "df", "p_value"))
+
+# Check the coding: how many schools does each class label occur in?
+print(df.group_by("class").agg(pl.col("school").n_unique()))     # 8 schools per label: reused
+print(df.group_by("class_id").agg(pl.col("school").n_unique())["school"].max())  # 1: unique
+```
+
+```r
+library(lme4)
+library(lmerTest)
+
+set.seed(7)
+n_school <- 8; n_class <- 4; n_pupil <- 10
+sd_school <- 30; sd_class <- 20; sigma <- 50   # SDs of schools, classes within schools, pupils (score points)
+
+d <- expand.grid(pupil = 1:n_pupil, class = 1:n_class, school = 1:n_school)  # class: 1-4 in every school
+# The new method goes to two randomly chosen classes in each school.
+treated <- as.vector(replicate(n_school, sample(c(0.5, 0.5, -0.5, -0.5))))
+k <- (d$school - 1) * n_class + d$class                                     # which of the 32 classes
+d$treat <- treated[k]
+u_school <- rnorm(n_school, 0, sd_school)
+u_class <- rnorm(n_school * n_class, 0, sd_class)                           # one effect per class, not per label
+d$score <- 500 + u_school[d$school] + u_class[k] + rnorm(nrow(d), 0, sigma)
+d$school <- factor(d$school)
+d$class <- factor(d$class)                                                  # reused labels
+d$class_id <- interaction(d$school, d$class)                               # unique: "1.1", ..., "8.4"
+
+nested <- lmer(score ~ treat + (1 | school/class), data = d)
+same <- lmer(score ~ treat + (1 | school) + (1 | class_id), data = d)       # identical to nested
+wrong <- lmer(score ~ treat + (1 | school) + (1 | class), data = d)         # 4 "classes" crossed with schools
+ngrps(nested); ngrps(wrong)
+summary(nested)$coefficients["treat", ]
+summary(wrong)$coefficients["treat", ]
+VarCorr(wrong)   # "class" SD: differences between labels 1-4 pooled over schools, not between classes
+
+# Check the coding: TRUE only if every class label belongs to one school
+isNested(d$class, d$school)     # FALSE: labels are reused
+isNested(d$class_id, d$school)  # TRUE
+```
+
+</CodeTabs>
+
+In the Python run, the nested model and the unique-ID model gave identical results (class SD 13.5, school SD 27.8,
+SE of the method 7.06 with 23 df), while the crossed-by-mistake model estimated a "class" SD of 2.8 and an SE of 5.38
+with 264 df, and even a slightly different estimate. In the R run (different random draws), the SEs were 7.77
+(23 df) and 5.39 (309 df).
+
+<Reporting>
+Name every level, how many units each has, and the variance at each:
+
+> *"Scores were analysed with a linear mixed model with teaching method (deviation coded) as a fixed effect and random
+> intercepts for schools (8) and for classes within schools (32), fitted by REML with lme4 (version …) through pymer4
+> (version …). The method, assigned to classes, was tested with Satterthwaite's degrees of freedom. The SDs were … points
+> between schools, … between classes within schools and … between pupils."*
+</Reporting>
+
+<References
+  ids={['schielzeth2013', 'aarts2014', 'gelman2007', 'bates2015']}
+  notes={{
+    schielzeth2013: 'Nested and crossed random effects in practice, and why unique (explicitly nested) IDs prevent coding errors.',
+    aarts2014: 'Nested data in neuroscience (cells in animals) and the false positives of ignoring a level.',
+    gelman2007: 'Multilevel models with predictors at several levels, worked through in detail.',
+    bates2015: 'The formula syntax of lme4, including / and : in grouping terms.',
+  }}
+/>

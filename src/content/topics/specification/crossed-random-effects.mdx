@@ -1,0 +1,325 @@
+---
+description: Participants and items as crossed random factors in one mixed model - why both are needed to generalize beyond the stimuli you happened to use, how to write the model, and what goes wrong when items are ignored.
+status: draft
+updated: 2026-12-18
+---
+import CrossedDemo from '../../../components/demos/specification/CrossedDemo.tsx';
+import SimulationArena from '../../../components/demos/arena/SimulationArena.tsx';
+
+<TLDR>
+In most experiments with stimuli, every participant responds to many items and every item is seen by many
+participants. Participants and items are then <Term id="crossed">crossed</Term> grouping factors, and the standard
+model gives each its own random effects: `rt ~ c + (1 + c | subj) + (1 + c | item)`. Items need random effects for
+the same reason participants do: they are a sample, and the conclusion is meant to hold for other words, faces or
+pictures. Leave them out and the test of any effect that varies between items is anticonservative, and neither more
+participants nor more items fix it: only modelling the items does.
+</TLDR>
+
+## Intuition
+
+Lay the data out as a table with participants in the rows and items in the columns. Some participants are slow on
+every item (a dark row); some items are hard for everyone (a dark column). Each response sits at the crossing of one
+row and one column, and it shares something with every response in its row and with every response in its column.
+Neither factor is inside the other: item 3 is the same item for participant 1 and for participant 12. That is what
+*crossed* means, as opposed to [nested](../nested-random-effects/), where each pupil belongs to one class only.
+
+A model with random intercepts for participants only, `(1 | subj)`, explains the rows. The columns are left in the
+residual, where they look like noise but are not: every response to a hard item is slow for the same reason. The
+crossed model, `(1 | subj) + (1 | item)`, gives each item its own deviation too, drawn from a normal distribution with
+its own SD.
+
+<Demo
+  title="Two sources of variation at once"
+  todo="Switch the rows and columns to Sorted by their means, then move Item SD between 0 and 100 and compare the two models in the table."
+  insight="Item differences do not disappear when the model ignores them: they move into the residual, and the model then thinks it knows the average more precisely than it does, because it treats the items as fixed rather than as a sample."
+  caption="Sixteen simulated participants × twelve items, one response per cell, no conditions. True model: RT = 500 + participant intercept (SD as set) + item intercept (SD as set) + noise (SD as set). Both models are fitted by REML in your browser. 'SE of the mean' is the standard error of the estimated average RT; the true value is √(τ²subj/16 + τ²item/12 + σ²/192). Moving a slider rescales the same simulated participants, items and noise."
+>
+  <CrossedDemo client:visible />
+</Demo>
+
+The last column of the table is the point. With items ignored, the model's standard error of the average RT covers
+only the participants and the noise: it describes the average over *these twelve items*. The crossed model's SE adds
+the uncertainty from having sampled twelve items out of many, and it stays large however many participants you add,
+because twelve items remain twelve items.
+
+## Why both
+
+<Cite id="clark1973" narrative /> called the habit of generalizing to "language" from a handful of words, while
+treating the words as fixed, the *language-as-fixed-effect fallacy*. Which item effects matter depends on the design.
+
+**Items that belong to one condition** (a word is either high or low frequency): item intercepts are confounded with
+the condition, so any difference between the two sets of items looks like an effect. The page on
+[stimuli as a random factor](../../design/stimuli-random/) runs this design in its own arena: with 24 participants and
+16 items, a model with participants only rejected a true null in 27.5% of simulated experiments, and in 52% with 96
+participants, while the crossed model stayed at 5%. The math below shows why: the item part of the uncertainty does
+not shrink with more participants.
+
+**Items seen in both conditions** (counterbalanced across participants): item intercepts cancel out of the condition
+effect, but items can still differ in the *size* of the effect. Participants can too. The arena below asks the
+question of this page directly: what happens if the model includes only one of the two random factors?
+
+<Demo
+  title="Participants, items, or both"
+  todo="Run the simulation with the defaults (no true effect). Then set Item slope SD to 0 and run again; then put it back and set Participant slope SD to 0."
+  insight="Each analysis that leaves out one random factor is valid only when that factor does not vary in the effect. The crossed model does not need to know in advance which factor varies: it stays at or a little below 5% in every case."
+  caption="Each simulated experiment: 24 participants × 16 items, every participant sees every item once, in one condition, counterbalanced so that each participant and each item contributes to both conditions. True model: RT = 500 + participant intercept (SD 60) + item intercept (SD 40) + (effect + participant slope + item slope) × c + noise (SD 100), c = ±0.5, uncorrelated random effects. Mixed models are fitted by REML in your browser and tested with Satterthwaite t tests. F1 and F2 are paired t tests on participant or item condition means. Intervals around the rates are 95% Wilson intervals for the Monte Carlo uncertainty."
+>
+  <SimulationArena
+    client:visible
+    spec={{ nSubj: 24, nItem: 16, reps: 1, layout: 'within', beta: [500, 0], subj: { int: 60, slope: 50, cor: 0 }, item: { int: 40, slope: 40, cor: 0 }, sigma: 100 }}
+    analyses={[
+      { id: 'both', label: 'Participants and items', kind: 'lmer', formula: 'y ~ c + (1 + c | subj) + (1 + c | item)' },
+      { id: 'subj', label: 'Participants only', kind: 'lmer', formula: 'y ~ c + (1 + c | subj)' },
+      { id: 'item', label: 'Items only', kind: 'lmer', formula: 'y ~ c + (1 + c | item)' },
+      { id: 'f1', label: 'By-participant t test (F1)', kind: 'aggregate', by: 'subj' },
+      { id: 'f2', label: 'By-item t test (F2)', kind: 'aggregate', by: 'item' },
+    ]}
+    controls={['subj.slope', 'item.slope', 'nSubj', 'nItem', 'effect']}
+    nsimOptions={[100, 250, 500, 1000]}
+  />
+</Demo>
+
+**What to look for.** With 1000 simulated experiments per row (no true effect, run by
+`data/sims/crossed-random-effects.sim.ts`), the share of experiments with *p* < .05 was:
+
+| True slope SDs | Participants and items | Participants only | Items only | F1 | F2 |
+| --- | --- | --- | --- | --- | --- |
+| Participants 50, items 40 (defaults) | 4.0% | 8.8% | 6.7% | 8.9% | 7.5% |
+| Participants 50, items 0 | 3.3% | 3.7% | 6.5% | 3.8% | 9.8% |
+| Participants 0, items 40 | 4.0% | 9.4% | 3.4% | 11.7% | 3.3% |
+
+- An analysis that has only one random factor is fine exactly when the other factor does not vary in the effect:
+  participants only and F1 hold their level when item slopes are 0, items only and F2 when participant slopes are 0.
+  In the other rows they reject too often.
+- The crossed model is the only analysis that stays at or below 5% in all three rows. It is a little conservative
+  when one slope SD is truly 0, and then most of its fits are singular (66% and 64% of fits in the second and third
+  rows, against 15% with the defaults), because the model estimates a variance whose true value is 0.
+- The reason is the SE. With the defaults, the estimated effect varied with an SD of 17.2 ms across experiments. The
+  crossed model's SE averaged 17.4 ms; participants only averaged 14.8 ms and items only 15.5 ms.
+- In this counterbalanced design the excess is moderate (up to about 12% here), because each item's intercept cancels
+  out of the condition effect. In the between-items design of the [Clark arena](../../design/stimuli-random/) the item
+  intercepts do not cancel, and leaving items out costs far more.
+
+The arena on [random slopes](../random-slopes/) adds the intermediate case, a model with both random intercepts but
+participant slopes only; the [comparison of random-effects structures](../compare-random-structures/) puts all the
+usual structures side by side.
+
+<TheMath>
+For participant $s$ and item $i$, with $c = \pm 0.5$, the crossed model with random intercepts and slopes is
+
+$$
+y_{si} = \beta_0 + S_{0s} + I_{0i} + (\beta_1 + S_{1s} + I_{1i})\,c_{si} + \varepsilon_{si},
+$$
+
+$$
+\begin{pmatrix} S_{0s} \\ S_{1s} \end{pmatrix} \sim \mathcal{N}(\mathbf 0, \boldsymbol\Sigma_S),
+\qquad
+\begin{pmatrix} I_{0i} \\ I_{1i} \end{pmatrix} \sim \mathcal{N}(\mathbf 0, \boldsymbol\Sigma_I),
+\qquad
+\varepsilon_{si} \sim \mathcal{N}(0, \sigma^2),
+$$
+
+with participant effects, item effects and residuals mutually independent. Two responses share covariance
+$\operatorname{Var}(S_{0})$ (plus slope terms) if they come from the same participant, $\operatorname{Var}(I_{0})$ if
+they come from the same item, and both if they are the same participant–item pair repeated. In matrix form,
+$\mathbf Z$ has one block of columns per grouping factor, and $\boldsymbol\Lambda_\theta$ is block diagonal across the
+two; nothing in the model requires one factor to be inside the other.
+
+**Clark's design.** If each of $m$ items belongs to one condition ($m/2$ per condition) and each of $S$ participants
+sees all of them once, the estimate of $\beta_1$ is the difference between the mean of the B items and the mean of
+the A items, and
+
+$$
+\operatorname{Var}(\hat\beta_1) = \frac{4\,\tau_{I0}^2}{m} + \frac{\tau_{S1}^2}{S} + \frac{4\,\sigma^2}{S\,m}.
+$$
+
+The first term is the sampling of items. It does not depend on $S$: with infinitely many participants, the
+uncertainty is that of a two-sample comparison of $m/2$ against $m/2$ items. A model without item effects moves
+$\tau_{I0}^2$ into the residual, where it is divided by $Sm$ instead of $m$. For the defaults of the arena on the stimuli page ($S = 24$,
+$m = 16$, $\tau_{I0} = 40$, $\tau_{S1} = 30$, $\sigma = 100$) the real SE is 23.3 ms, of which the items contribute
+more than two thirds of the variance, while a participants-only model reports about 12.6 ms.
+
+**Counterbalanced design.** If every item appears in both conditions (each participant sees half the items in each),
+$I_{0i}$ cancels out of $\hat\beta_1$ and
+
+$$
+\operatorname{Var}(\hat\beta_1) \approx \frac{\tau_{S1}^2}{S} + \frac{\tau_{I1}^2}{m} + \frac{4\,\sigma^2}{S\,m}.
+$$
+
+The item term is now the variance of the item *slopes*, and it shrinks only with the number of items, just as the
+participant term shrinks only with the number of participants. For the defaults of the arena above
+($\tau_{S1} = 50$, $\tau_{I1} = 40$, $\sigma = 100$, $S = 24$, $m = 16$) the three terms are about equal, and the
+real SE is 17.6 ms. A model with only one of the two factors is missing one of the first two terms.
+
+**In lme4,** crossed random effects need no special syntax: `(1 | subj) + (1 | item)` is crossed as long as the item
+labels identify the same item across participants. What makes a design crossed or nested is the data, not the
+formula; see [nested random effects](../nested-random-effects/).
+</TheMath>
+
+<ClassicResult cite="baayen2008" title="Subjects and items in one model">
+#### The study
+Baayen, Davidson and Bates introduced psycholinguists to mixed-effects models with crossed random effects for
+subjects and items, fitted with the then-new lme4. They worked through examples from reading and lexical decision
+experiments, and used simulation studies to compare the mixed model with the analyses then in use: by-subject
+analyses (F1), the combination of by-subject and by-item analyses (F1 and F2), quasi-F ratios and min F′ (Clark's
+solutions), and "random regression" (a regression per participant, then a test on the coefficients).
+
+#### What they found
+One model with both random factors replaced the pair of F1 and F2 analyses. In their simulations, it controlled
+false positives without the loss of power of the quasi-F approaches, and it handled what F1/F2 handle poorly:
+missing data, unbalanced designs, and continuous predictors at the item level (word frequency, length) alongside
+predictors at the participant level.
+
+#### Why it matters for this method
+The paper made crossed random effects the default for experiments with stimuli. It is the reason a psycholinguistic
+results section today reports one mixed model rather than F1 and F2 and min F′.
+
+#### Later critique
+Most of the paper's examples had random intercepts only. <Cite id="barr2013" narrative /> showed that crossed
+random-intercept models are still anticonservative when the effect varies between participants or items, which
+led to the "keep it maximal" advice (see [random slopes](../random-slopes/)). The paper's p-values came from MCMC
+sampling of the posterior (`mcmcsamp` in lme4 at the time), which was later removed from lme4; Satterthwaite and
+Kenward–Roger tests are now used instead (see [p-values](../../inference/compare-pvalue-methods/)).
+</ClassicResult>
+
+<Choosing>
+- **Assumes:** the items are a sample from a population of items you want to generalize to; item effects are normal
+  and independent of participant effects; item labels identify the same item across participants.
+- **Use it when:** participants respond to stimuli (words, faces, pictures, sounds, vignettes, trials drawn from a
+  pool) and you want the conclusion to hold for other stimuli of the same kind. Also for any two grouping factors that
+  cross: raters × targets, participants × sessions run by several experimenters.
+- **It fails when:** there are very few items (fewer than about 6 to 10 per condition), so the item variance is
+  barely estimable; the items are the whole population (the 12 months of the year, all the vowels of a language),
+  in which case fixed item effects or none are appropriate.
+- **Alternatives:** F1 and F2 or min F′ <Cite id="clark1973" /> (outdated and less flexible); item effects as fixed
+  dummies (only when the items are not a sample); aggregating over items (only valid if you do not want to generalize
+  beyond them); Bayesian crossed models when variances are poorly estimated.
+</Choosing>
+
+<Decisions>
+| Decision | Recommended default | Trade-off |
+|---|---|---|
+| Item random intercepts | Always, when items are a sample | Without them, any effect confounded with item differences is anticonservative |
+| Item random slopes | For every predictor that varies within items (each item seen in several conditions) <Cite id="barr2013" /> | Same trade-off as participant slopes: protection against false positives against parameters and convergence |
+| Number of items | Plan it like the number of participants; power depends on both <Cite id="westfall2014" /> | Items are often cheaper to add than participants, and only items reduce the item part of the uncertainty |
+| Item covariates | Add item-level predictors (frequency, length) as fixed effects, keep the item random intercept | They explain item variance; the intercept keeps the residual item variance honest |
+| Coding item IDs | One label per distinct item, shared across participants and lists | A label reused for different items (item "1" in each list) merges them; a label that differs between lists for the same item splits it |
+</Decisions>
+
+<Pitfalls>
+- **Averaging over items first.** A by-participant analysis on condition means (F1) is the participants-only model in
+  disguise: it treats the items as fixed and is anticonservative when items vary.
+- **Reporting F1 and F2 separately and calling the effect significant if both are.** Each ignores one random factor;
+  passing both tests does not give a valid test of generalization to both <Cite id="clark1973" />.
+- **Item slopes for a between-item predictor.** If each item has one value of the predictor (a word has one frequency),
+  a by-item slope cannot be estimated; only the by-item intercept is needed.
+- **Too few items.** Eight items per condition give a poorly estimated item variance and little power, however many
+  participants are tested; this is the most common design weakness in experiments with stimuli <Cite id="westfall2014" />.
+- **Item labels that are not unique.** If lists 1 and 2 each have an item called `1` but they are different sentences,
+  lme4 treats them as one item; see [nested random effects](../nested-random-effects/) for the same trap with classes
+  and schools.
+</Pitfalls>
+
+<Pitfalls title="What the warning means">
+- **`boundary (singular) fit: see help('isSingular')`** — common in crossed models: often the item slope SD is
+  estimated at 0 or an intercept–slope correlation at ±1, because there are fewer items than participants. See
+  [singular fits](../../estimation/singular-fits/) and [random-effect correlations](../random-correlations/).
+- **`Model failed to converge with max|grad| = …`** — more common as random slopes are added to both factors; check with
+  `allFit()` before simplifying ([convergence warnings](../../estimation/convergence/)).
+</Pitfalls>
+
+## Code
+
+Simulate Clark's design (each item in one condition, no true effect) and fit the crossed model and the model that
+ignores items.
+
+<CodeTabs>
+
+```python
+import numpy as np
+import polars as pl
+from pymer4.models import lmer
+
+rng = np.random.default_rng(3)
+n_subj, n_item = 24, 16
+sd_subj = [60, 30]     # participant intercept and slope SDs (ms)
+sd_item = 40           # item intercept SD (ms); items belong to one condition, so they have no slope
+sigma = 100            # trial-to-trial SD (ms)
+
+# Every participant sees every item once; items 0-7 are condition A, items 8-15 condition B.
+subj, item = np.meshgrid(np.arange(n_subj), np.arange(n_item), indexing="ij")
+subj, item = subj.ravel(), item.ravel()
+c = np.where(item < n_item // 2, -0.5, 0.5)
+
+S = rng.normal(0, sd_subj, size=(n_subj, 2))   # (intercept, slope) for each participant
+I = rng.normal(0, sd_item, size=n_item)        # intercept for each item
+rt = 500 + S[subj, 0] + I[item] + (0 + S[subj, 1]) * c + rng.normal(0, sigma, c.size)  # no true effect
+
+df = pl.DataFrame({"rt": rt, "c": c, "subj": [f"s{s}" for s in subj], "item": [f"i{i}" for i in item]})
+
+crossed = lmer("rt ~ c + (1 + c | subj) + (1 | item)", data=df)
+crossed.fit()
+subj_only = lmer("rt ~ c + (1 + c | subj)", data=df)   # items ignored
+subj_only.fit()
+print(crossed.result_fit)     # SE of c includes the item variance; df close to the number of items
+print(subj_only.result_fit)   # same estimate, much smaller SE
+print(crossed.ranef_var)
+```
+
+```r
+library(lme4)
+library(lmerTest)
+
+set.seed(3)
+n_subj <- 24; n_item <- 16
+sd_subj <- c(60, 30)   # participant intercept and slope SDs (ms)
+sd_item <- 40          # item intercept SD (ms); items belong to one condition, so they have no slope
+sigma <- 100           # trial-to-trial SD (ms)
+
+# Every participant sees every item once; items 1-8 are condition A, items 9-16 condition B.
+d <- expand.grid(subj = 1:n_subj, item = 1:n_item)
+d$c <- ifelse(d$item <= n_item / 2, -0.5, 0.5)
+
+S <- cbind(rnorm(n_subj, 0, sd_subj[1]), rnorm(n_subj, 0, sd_subj[2]))  # (intercept, slope) per participant
+I <- rnorm(n_item, 0, sd_item)                                          # intercept per item
+d$rt <- 500 + S[d$subj, 1] + I[d$item] + S[d$subj, 2] * d$c + rnorm(nrow(d), 0, sigma)  # no true effect
+d$subj <- factor(d$subj)
+d$item <- factor(d$item)
+
+crossed <- lmer(rt ~ c + (1 + c | subj) + (1 | item), data = d)
+subj_only <- lmer(rt ~ c + (1 + c | subj), data = d)   # items ignored
+summary(crossed)$coefficients     # SE of c includes the item variance; df close to the number of items
+summary(subj_only)$coefficients   # same estimate, much smaller SE
+VarCorr(crossed)
+```
+
+</CodeTabs>
+
+The two runs show both sides. In the Python run, the crossed model gave an SE of 17.6 ms for `c` with 14
+Satterthwaite df (p = .53), the participants-only model 10.7 ms with 23 df (p = .31). In the R run, the item sample
+happened to differ more between the conditions: the participants-only model found a "significant" effect of 37 ms
+(SE 11.3, p = .002) where there was none, and the crossed model did not (SE 19.0, 15 df, p = .07). The R fits also
+printed singular-fit messages: in the crossed model, the participant intercept–slope correlation was estimated at +1, a common symptom of
+a slope SD that is small relative to the noise.
+
+<Reporting>
+Name both random factors and their random slopes, and give the number of items as prominently as the number of
+participants:
+
+> *"Response times were analysed with a linear mixed model with condition (deviation coded) as a fixed effect and
+> crossed random effects for participants (N = …) and items (N = … per condition): by-participant random intercepts and
+> slopes for condition, with their correlation, and by-item random intercepts (items appeared in one condition only).
+> The model was fitted by REML with lme4 (version …) through pymer4 (version …), and the fixed effect was tested with
+> Satterthwaite's degrees of freedom. The by-item SD was … ms."*
+</Reporting>
+
+<References
+  ids={['clark1973', 'baayen2008', 'judd2012', 'westfall2014', 'barr2013']}
+  notes={{
+    clark1973: 'The language-as-fixed-effect fallacy: why stimuli must be treated as a random factor.',
+    baayen2008: 'The paper that brought crossed random effects for subjects and items into psycholinguistics.',
+    judd2012: 'The same argument for social psychology, with the stimulus variance that most studies ignore.',
+    westfall2014: 'Power with participants and stimuli both random, and why the number of stimuli often limits it.',
+    barr2013: 'Random slopes for both factors, and the false-positive cost of leaving them out.',
+  }}
+/>

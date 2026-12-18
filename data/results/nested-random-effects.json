@@ -1,0 +1,152 @@
+{
+ "default": {
+  "spec": {
+   "nSchool": 8,
+   "nClass": 4,
+   "nPupil": 10,
+   "beta": [
+    500,
+    0
+   ],
+   "sdSchool": 30,
+   "sdClass": 20,
+   "sigma": 50
+  },
+  "nsim": 1000,
+  "results": [
+   {
+    "formula": "y ~ treat + (1 | school/class)",
+    "falsePositiveRate": 0.059,
+    "wilson95": [
+     0.04601429821280047,
+     0.07536090277145915
+    ],
+    "sdEstimate": 9.30213008834746,
+    "meanSE": 8.872826968482677,
+    "singularRate": 0.012
+   },
+   {
+    "formula": "y ~ treat + (1 | school) + (1 | class)",
+    "falsePositiveRate": 0.217,
+    "wilson95": [
+     0.19256080207751963,
+     0.24360514322530458
+    ],
+    "sdEstimate": 9.302130088347452,
+    "meanSE": 5.871997156424545,
+    "singularRate": 0.322
+   },
+   {
+    "formula": "y ~ treat + (1 | school)",
+    "falsePositiveRate": 0.215,
+    "wilson95": [
+     0.19065343629137976,
+     0.2415278160453867
+    ],
+    "sdEstimate": 9.302130088347452,
+    "meanSE": 5.911428519014585,
+    "singularRate": 0.001
+   }
+  ]
+ },
+ "pupils25": {
+  "spec": {
+   "nSchool": 8,
+   "nClass": 4,
+   "nPupil": 25,
+   "beta": [
+    500,
+    0
+   ],
+   "sdSchool": 30,
+   "sdClass": 20,
+   "sigma": 50
+  },
+  "nsim": 1000,
+  "results": [
+   {
+    "formula": "y ~ treat + (1 | school/class)",
+    "falsePositiveRate": 0.065,
+    "wilson95": [
+     0.051323770569062045,
+     0.0820055093133709
+    ],
+    "sdEstimate": 8.22380373036798,
+    "meanSE": 7.771018905023754,
+    "singularRate": 0.005
+   },
+   {
+    "formula": "y ~ treat + (1 | school) + (1 | class)",
+    "falsePositiveRate": 0.386,
+    "wilson95": [
+     0.35631736299485905,
+     0.41655513793984755
+    ],
+    "sdEstimate": 8.223803730367985,
+    "meanSE": 3.7102666268730324,
+    "singularRate": 0.186
+   },
+   {
+    "formula": "y ~ treat + (1 | school)",
+    "falsePositiveRate": 0.384,
+    "wilson95": [
+     0.35435414144032196,
+     0.4145336665283268
+    ],
+    "sdEstimate": 8.223803730367985,
+    "meanSE": 3.7349267277802207,
+    "singularRate": 0
+   }
+  ]
+ },
+ "noClassVariance": {
+  "spec": {
+   "nSchool": 8,
+   "nClass": 4,
+   "nPupil": 10,
+   "beta": [
+    500,
+    0
+   ],
+   "sdSchool": 30,
+   "sdClass": 0,
+   "sigma": 50
+  },
+  "nsim": 1000,
+  "results": [
+   {
+    "formula": "y ~ treat + (1 | school/class)",
+    "falsePositiveRate": 0.03,
+    "wilson95": [
+     0.0210937388288347,
+     0.042503414147587126
+    ],
+    "sdEstimate": 5.438517899109064,
+    "meanSE": 5.891756399578518,
+    "singularRate": 0.57
+   },
+   {
+    "formula": "y ~ treat + (1 | school) + (1 | class)",
+    "falsePositiveRate": 0.043,
+    "wilson95": [
+     0.03207865341171336,
+     0.057419003844084014
+    ],
+    "sdEstimate": 5.438517899109064,
+    "meanSE": 5.588953169538468,
+    "singularRate": 0.676
+   },
+   {
+    "formula": "y ~ treat + (1 | school)",
+    "falsePositiveRate": 0.043,
+    "wilson95": [
+     0.03207865341171336,
+     0.057419003844084014
+    ],
+    "sdEstimate": 5.438517899109064,
+    "meanSE": 5.597672965463551,
+    "singularRate": 0.001
+   }
+  ]
+ }
+}

@@ -1,0 +1,280 @@
+---
+description: The correlation between random intercepts and random slopes - what it means, why it depends on how the predictor is coded, why it is so hard to estimate, and when and how to fit zero-correlation models with ||.
+status: draft
+updated: 2026-12-18
+---
+import RandomCorrelationsDemo from '../../../components/demos/specification/RandomCorrelationsDemo.tsx';
+import CorrelationPrecisionDemo from '../../../components/demos/specification/CorrelationPrecisionDemo.tsx';
+
+<TLDR>
+A model with a random intercept and a <Term id="random-slope">random slope</Term>, `(1 + c | subj)`, also estimates
+their correlation: do participants with a higher baseline show a larger effect? Its meaning depends on where the
+predictor is zero, so it changes with the coding, and it is the least precisely estimated parameter of the model:
+with a couple of dozen participants, almost any value is compatible with the data, and estimates of exactly ±1
+(singular fits) are common. Dropping it with `(1 + c || subj)` rarely changes the test of the fixed effect, but a
+zero-correlation model is only sensible for a coding in which "no correlation" is plausible, and in lme4 `||` only
+works with numeric predictors.
+</TLDR>
+
+## Intuition
+
+In a two-condition experiment, every participant has two random effects: a deviation in their baseline (the
+intercept) and a deviation in their effect of condition (the slope). The model treats the pair as drawn from a
+two-dimensional normal distribution, with two SDs and one correlation.
+
+With the condition coded −0.5 and +0.5, the intercept is the participant's overall mean, the average of their two
+conditions. A positive correlation then means that slower participants show larger effects: the participants' lines
+fan out from fast to slow. A negative correlation means that slow participants show smaller effects, and the lines
+converge. This kind of pattern is common in reaction times, where everything, including effects, tends to scale with
+overall slowness.
+
+Now code the same condition 0 and 1. The intercept is no longer the overall mean but the mean in condition A, and the
+correlation now asks a different question: do participants who are slow *in condition A* show larger effects? These
+are different quantities, and their correlations differ, even though the participants, the data and the model's fit
+are the same.
+
+<Demo
+  title="One correlation, two meanings"
+  todo="Set the True correlation to 0 and switch the coding to A = 0, B = 1: watch the right-hand plot and the true correlation in the readout. Then compare the log-likelihoods and SEs of the two models across codings."
+  insight="The correlation describes intercepts at the point where the predictor is zero, so changing the coding changes it. The full model is the same model under any coding (same fit, same test); the zero-correlation model is not, because 'zero correlation' is a different assumption under each coding."
+  caption="Twenty-four simulated participants, 20 trials in each of two conditions. True model, with c = ±0.5: RT = 500 + u0 + (30 + u1) × c + noise (SD 100 ms), with u0 SD 60 ms, u1 SD 40 ms and their correlation as set. With A = 0, B = 1 the intercept becomes u0 − 0.5 u1, whose SD and correlation with u1 the readout gives. The right-hand plot shows each participant's observed intercept (overall mean or mean in A) against their observed effect; observed values include trial noise, so their correlation is weaker than that of the true random effects. Models are fitted by REML in your browser; p from Satterthwaite t tests."
+>
+  <RandomCorrelationsDemo client:visible />
+</Demo>
+
+Three things to take from the demo:
+
+- **With the full model, coding is cosmetic.** `(1 + c | subj)` gives the same log-likelihood, the same residual SD,
+  the same slope SD and the same test of the condition effect under either coding. Only the intercept SD and the
+  correlation change, exactly as the algebra says they should (see The math).
+- **Zero in one coding is not zero in another.** With the true correlation at 0 under ±0.5 coding, the correlation
+  under 0/1 coding is −0.32: participants who are slow in A tend to have smaller B − A effects, simply because a slow A
+  mean pulls the difference down. Conversely, a true correlation of 0.3 under ±0.5 coding is about −0.03 under 0/1
+  coding.
+- **The zero-correlation model depends on the coding.** `(1 + c || subj)` assumes the correlation is zero *in the
+  coding you used*. Its log-likelihood and its SE for the condition effect change when you recode, usually slightly.
+  The model that fits better is the one whose coding makes the zero assumption closer to true.
+
+## Why it is hard to estimate
+
+A correlation between two random effects is a correlation between quantities that are never observed. The model
+infers it from how participants' intercepts and effects co-vary, after accounting for the trial noise in both. With
+few participants, or with a slope SD that is small compared with the noise in each participant's effect, the data
+carry very little information about it.
+
+<Demo
+  title="How precisely is the correlation estimated?"
+  todo="Press Simulate 100 experiments with the defaults. Then set Participants to 12 and run again, then to 80. Finally set Trials per condition to 5."
+  insight="With a few dozen participants, an estimated intercept–slope correlation tells you almost nothing about the true one, and estimates of exactly ±1 are a symptom of that, not a discovery."
+  caption="Each experiment: participants × 2 conditions × trials per condition. True model: RT = 500 + u0 + (30 + u1) × c + noise (SD 100 ms), c = ±0.5, u0 SD 60 ms, u1 SD 40 ms, correlation as set. The model y ~ c + (1 + c | subj) is fitted by REML in your browser to every simulated experiment. Estimates with |r| > 0.99 are counted at ±1. Experiment k uses seed k, so the same settings give the same histogram."
+>
+  <CorrelationPrecisionDemo client:visible />
+</Demo>
+
+We ran the same simulation with 1,000 experiments per setting (`data/sims/random-correlations.sim.ts`), with a true
+correlation of 0.3, 20 trials per condition, intercept SD 60 ms and slope SD 40 ms:
+
+| Participants | Median estimate | 90% of estimates between | Estimates at ±1 |
+|---|---|---|---|
+| 12 | 0.32 | −0.55 and 1.00 | 9.3% |
+| 24 | 0.32 | −0.17 and 0.74 | 0.6% |
+| 48 | 0.30 | −0.02 and 0.60 | 0% |
+| 96 | 0.31 | 0.08 and 0.51 | 0% |
+| 24, slope SD 20 ms | 0.37 | −1.00 and 1.00 | 24.5% |
+
+The estimate is roughly unbiased, but with 24 participants a single experiment could easily report −0.2 or +0.7, and
+with 12 participants or a small slope SD it is often exactly ±1. That is a [singular fit](../../estimation/singular-fits/):
+lme4 has put the estimate on the edge of the parameter space because the data cannot place it anywhere in
+particular. A reported correlation of 1.00 almost never means the intercepts and slopes are perfectly related.
+
+<TheMath>
+With one predictor $c$, the by-participant random effects are
+
+$$
+\begin{pmatrix} u_{0s} \\ u_{1s} \end{pmatrix} \sim \mathcal{N}\!\left(\mathbf 0,
+\begin{pmatrix} \tau_0^2 & \rho\tau_0\tau_1 \\ \rho\tau_0\tau_1 & \tau_1^2 \end{pmatrix}\right),
+\qquad
+y_{si} = \beta_0 + u_{0s} + (\beta_1 + u_{1s})\,c_{si} + \varepsilon_{si}.
+$$
+
+**Shifting the predictor.** Write $c = t - a$ (for 0/1 coding of a ±0.5 predictor, $a = 0.5$). Then
+
+$$
+y_{si} = (\beta_0 - a\beta_1) + (u_{0s} - a\,u_{1s}) + (\beta_1 + u_{1s})\,t_{si} + \varepsilon_{si},
+$$
+
+so the new intercept effect is $u'_{0s} = u_{0s} - a\,u_{1s}$, with
+
+$$
+\operatorname{Var}(u'_0) = \tau_0^2 - 2a\rho\tau_0\tau_1 + a^2\tau_1^2,
+\qquad
+\operatorname{Cov}(u'_0, u_1) = \rho\tau_0\tau_1 - a\tau_1^2 .
+$$
+
+The slope variance is unchanged; the intercept variance and the correlation change. With $\rho = 0$, $\tau_0 = 60$,
+$\tau_1 = 40$ and $a = 0.5$: $\operatorname{Var}(u'_0) = 3600 + 400$, so $\tau'_0 = 63.2$, and the correlation is
+$-800 / (63.2 \times 40) = -0.32$. The full model is the same family of distributions under either coding (any
+covariance matrix maps to another one), so its likelihood and its fixed-effect tests are identical. A zero-correlation
+model fixes $\operatorname{Cov}(u'_0, u_1) = 0$ in the coding used; since a zero covariance in one coding is a non-zero
+covariance in another (unless $\tau_1 = 0$), the zero-correlation models under two codings are different models. For a
+continuous predictor, the same holds for centring: the correlation is that of the intercepts *at $x = 0$*; see
+[centering and scaling](../centering-scaling/).
+
+**The `||` syntax.** In lme4, `(1 + c || subj)` is shorthand for `(1 | subj) + (0 + c | subj)`: two independent
+random-effect terms for the same grouping factor, each with its own variance. The expansion works on the columns of
+the formula, not of the model matrix, so for a *factor* `f`, `(1 + f || subj)` becomes `(1 | subj) + (0 + f | subj)`,
+and the second term has one effect per level of `f`, with a full covariance matrix among them. To remove all
+correlations for a factor, create numeric contrast columns and use those, or use `afex::lmer_alt()`, which expands
+factors for you.
+
+**Why ±1 happens.** lme4 estimates the Cholesky factor of the covariance matrix, $\boldsymbol\Lambda_\theta$, and a
+correlation of ±1 is the point where that factor loses rank: one random effect is an exact linear function of the
+other. When the likelihood is nearly flat in the correlation, the optimum often lands on that boundary.
+</TheMath>
+
+<Choosing>
+- **Assumes (full model):** the intercepts and slopes are jointly normal; there is enough information to estimate
+  their covariance, which typically needs several dozen units with reliable slopes.
+- **Assumes (zero-correlation model):** in the coding used, intercepts and slopes are uncorrelated. Plausible when the
+  predictor is centred (±0.5 coding, sum coding, centred covariates) and there is no reason to expect effects to
+  scale with the baseline; implausible with treatment coding, where it amounts to a specific negative correlation
+  between the overall level and the effect.
+- **Use the full model when:** it converges and is not singular; or when the correlation is itself a question
+  (do slower people show larger effects?), in which case plan many participants for it.
+- **Use the zero-correlation model when:** the full model is singular or does not converge because of the
+  correlations, as the first step of a simplification <Cite id="matuschek2017" /> <Cite id="brauer2018" />. In the
+  arena of the [comparison of random-effects structures](../compare-random-structures/), the zero-correlation model's
+  false-positive rate and power were within Monte Carlo error of the maximal model's.
+- **Alternatives:** Bayesian models with an LKJ prior on the correlation matrix, which keeps correlations away from
+  ±1 without fixing them at 0 (see [priors for variance components](../../bayesian/priors-variance/)).
+</Choosing>
+
+<Decisions>
+| Decision | Recommended default | Trade-off |
+|---|---|---|
+| Estimate the correlations? | Yes, if the model converges without a singular fit | Each correlation costs a parameter that is hard to estimate; several slopes per factor mean many correlations (3 slopes: 6) |
+| Coding before dropping a correlation | Centred: ±0.5 or sum coding, centred covariates | With treatment coding, a zero-correlation model makes an implausible assumption and depends on the reference level |
+| Writing the zero-correlation model in lme4 | `(1 + c \|\| subj)` with a numeric `c` | With a factor, `\|\|` leaves correlations among the factor's dummies; use numeric contrasts or `afex::lmer_alt()` |
+| Interpreting an estimated correlation | Only with many units, and with an interval (profile or bootstrap) | Point estimates of correlations from small samples are close to meaningless, and ±1 means "not identified" |
+</Decisions>
+
+<Pitfalls>
+- **Interpreting r = 1.00 or −1.00 substantively.** It is almost always a sign that the correlation cannot be
+  estimated, not a finding. Report it as a singular fit.
+- **Dropping correlations in a treatment-coded model.** `(1 + cond || subj)` with `cond` coded 0/1 assumes that the
+  participants' means in the reference condition are uncorrelated with their effects, which is rarely what anyone
+  means by "no correlation". Recode first.
+- **Using `||` with a factor in lme4.** It does not remove the correlations among the factor's levels; check the
+  `VarCorr()` output, which will still show a `Corr` column.
+- **Reading the correlation as an individual-differences finding.** "People with high baselines have larger
+  effects" can be a scaling artefact: on a log scale, the same proportional effect makes larger absolute effects for
+  slower people. Check the conclusion on the scale you care about.
+- **Comparing correlations across studies with different codings.** They answer different questions.
+</Pitfalls>
+
+<Pitfalls title="What the warning means">
+- **`boundary (singular) fit: see help('isSingular')`** — often a correlation estimated at ±1. The fixed-effect
+  test is usually still fine; if you simplify, drop the correlation first. See
+  [singular fits](../../estimation/singular-fits/).
+- **`Model failed to converge with max|grad| = …`** — correlations make the likelihood surface flat in some
+  directions, which the optimizer struggles with. Try `allFit()` before changing the model
+  ([convergence warnings](../../estimation/convergence/)).
+</Pitfalls>
+
+## Code
+
+Simulate participants with correlated intercepts and slopes, then fit the full and the zero-correlation models under
+deviation (±0.5) and treatment (0/1) coding.
+
+<CodeTabs>
+
+```python
+import numpy as np
+import polars as pl
+from pymer4.models import lmer
+
+rng = np.random.default_rng(4)
+n_subj, n_trials = 30, 20          # participants, trials per condition
+tau0, tau1, rho = 60, 40, 0.3      # intercept SD, slope SD, their correlation (with +/-0.5 coding)
+sigma = 100
+
+cov = [[tau0**2, rho * tau0 * tau1], [rho * tau0 * tau1, tau1**2]]
+u = rng.multivariate_normal([0, 0], cov, size=n_subj)    # (intercept, slope) per participant
+subj = np.repeat(np.arange(n_subj), 2 * n_trials)
+c = np.tile(np.repeat([-0.5, 0.5], n_trials), n_subj)    # deviation coding: A = -0.5, B = +0.5
+rt = 500 + u[subj, 0] + (30 + u[subj, 1]) * c + rng.normal(0, sigma, c.size)
+
+df = pl.DataFrame({"rt": rt, "c": c, "t": c + 0.5, "subj": [f"s{s}" for s in subj]})  # t: treatment coding, A = 0
+
+for formula in ["rt ~ c + (1 + c | subj)", "rt ~ t + (1 + t | subj)",     # full: same model, two codings
+                "rt ~ c + (1 + c || subj)", "rt ~ t + (1 + t || subj)"]:  # zero-correlation: two different models
+    m = lmer(formula, data=df)
+    m.fit()
+    print(formula)
+    print(m.ranef_var.select("term", "estimate"))
+    print(m.result_fit.select("term", "estimate", "std_error", "p_value")[1])
+    print(m.result_fit_stats.select("logLik"))
+```
+
+```r
+library(lme4)
+library(lmerTest)
+library(MASS)  # mvrnorm
+
+set.seed(4)
+n_subj <- 30; n_trials <- 20          # participants, trials per condition
+tau0 <- 60; tau1 <- 40; rho <- 0.3    # intercept SD, slope SD, their correlation (with +/-0.5 coding)
+sigma <- 100
+
+Sigma <- matrix(c(tau0^2, rho * tau0 * tau1, rho * tau0 * tau1, tau1^2), 2)
+u <- mvrnorm(n_subj, c(0, 0), Sigma)                     # (intercept, slope) per participant
+d <- expand.grid(trial = 1:n_trials, cond = c("A", "B"), subj = 1:n_subj)
+d$c <- ifelse(d$cond == "A", -0.5, 0.5)                  # deviation coding
+d$t <- d$c + 0.5                                         # treatment coding: A = 0, B = 1
+d$rt <- 500 + u[d$subj, 1] + (30 + u[d$subj, 2]) * d$c + rnorm(nrow(d), 0, sigma)
+d$subj <- factor(d$subj)
+
+full_c <- lmer(rt ~ c + (1 + c | subj), data = d)
+full_t <- lmer(rt ~ t + (1 + t | subj), data = d)        # same model: same logLik and test of the effect
+zcp_c <- lmer(rt ~ c + (1 + c || subj), data = d)
+zcp_t <- lmer(rt ~ t + (1 + t || subj), data = d)        # a different model from zcp_c
+VarCorr(full_c); VarCorr(full_t)
+sapply(list(full_c = full_c, full_t = full_t, zcp_c = zcp_c, zcp_t = zcp_t), logLik)
+
+# With a factor, || does not remove the correlations: use numeric codes (as above), or afex::lmer_alt()
+d$cond <- factor(d$cond)
+VarCorr(lmer(rt ~ cond + (1 + cond || subj), data = d))  # still estimates a correlation (condA, condB)
+```
+
+</CodeTabs>
+
+In the Python run, the full model estimated the correlation at 0.47 with ±0.5 coding and 0.07 with 0/1 coding, with
+identical log-likelihoods (−7304.23) and SEs for the effect (10.43 ms). The two zero-correlation models had
+log-likelihoods of −7306.36 (±0.5 coding) and −7304.27 (0/1 coding) and SEs of 10.43 and 10.52 ms: here the 0/1 coding
+happened to be the one in which the correlation was near zero, so its zero-correlation model fitted better. The last
+line of the R code shows `||` with a factor still estimating a correlation (0.63) between the `condA` and `condB`
+effects.
+
+<Reporting>
+Say whether correlations were estimated, and give them with the SDs; if a correlation was estimated at ±1, say so:
+
+> *"The model included by-participant random intercepts and random slopes for condition (deviation coded, ±0.5) and
+> their correlation. The by-participant SDs were … ms (intercept) and … ms (condition effect), and their correlation
+> was … ."*
+
+or, after simplification:
+
+> *"Because the maximal model was singular (intercept–slope correlation estimated at 1), we removed the correlation
+> parameters, as planned, and fitted random intercepts and slopes as independent terms (deviation-coded predictors).
+> Fixed-effect estimates and tests were virtually unchanged."*
+</Reporting>
+
+<References
+  ids={['barr2013', 'matuschek2017', 'brauer2018', 'bates2015']}
+  notes={{
+    barr2013: 'The maximal structure includes the correlations; the paper also discusses dropping them when models do not converge.',
+    matuschek2017: 'Simulations in which structures selected by model comparison keep the false-positive rate close to nominal and gain power over the maximal model.',
+    brauer2018: 'Practical strategies for simplifying a model that does not converge, including removing the correlations.',
+    bates2015: 'How lme4 parametrizes the covariance matrices (the Cholesky factor θ), and what the || syntax expands to.',
+  }}
+/>

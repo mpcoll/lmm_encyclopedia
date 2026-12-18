@@ -269,11 +269,15 @@ function RatePlot(props: { analyses: Analysis[]; summaries: AnalysisSummary[] | 
                 <line x1={sx(lo)} x2={sx(Math.min(hi, xmax))} y1={y(j)} y2={y(j)} stroke="var(--text-muted)" strokeWidth={2} strokeLinecap="round" />
                 <circle cx={sx(Math.min(s.rejectRate, xmax))} cy={y(j)} r={6} fill={inflated ? 'var(--c-pitfall)' : 'var(--accent)'} stroke="var(--bg-elev)" strokeWidth={2} />
                 {(() => {
-                  // Value label right of the interval, or left of it when it would run off the plot.
-                  const text = `${pct(s.rejectRate)}${inflated ? ' · too many false positives' : ''}`;
-                  const width = text.length * 6.2;
+                  // Value label right of the interval. If the long flag does not fit, fall back to a short
+                  // one, then to the value alone, and only then to the left of the interval.
                   const right = sx(Math.min(hi, xmax)) + 8;
-                  const fits = right + width <= W - 4;
+                  const options = inflated
+                    ? [`${pct(s.rejectRate)} · too many false positives`, `${pct(s.rejectRate)} · too many`, pct(s.rejectRate)]
+                    : [pct(s.rejectRate)];
+                  const fitting = options.find((t) => right + t.length * 6.2 <= W - 4);
+                  const fits = fitting !== undefined;
+                  const text = fitting ?? options[options.length - 1];
                   return (
                     <text x={fits ? right : sx(lo) - 8} y={y(j) + 4} className="tick" textAnchor={fits ? 'start' : 'end'}>
                       {text}
